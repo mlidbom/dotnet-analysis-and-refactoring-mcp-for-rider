@@ -6,7 +6,7 @@ param(
    [string]$Solution,
    [ValidateRange(1,65535)][int]$RemoteDevPort,
    [ValidateRange(1,65526)][int]$RoyderPort,
-   [ValidateRange(128,131072)][int]$HeapMiB = 768,
+   [ValidateRange(128,131072)][int]$HeapMiB = 2048,
    [string]$ToolsBuild,
    [string]$ToolsFolder,
    [string[]]$ExtraPlugin = @(),

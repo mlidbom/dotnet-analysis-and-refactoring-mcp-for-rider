@@ -30,7 +30,7 @@ $launch = @{
    Solution      = $solution
    RemoteDevPort = 24931
    RoyderPort    = 24941
-   HeapMiB       = 768
+   HeapMiB       = 2048
    ToolsBuild    = '2026-11-22_04-26-01-2911330'
 }
 
