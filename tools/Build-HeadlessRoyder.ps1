@@ -16,7 +16,8 @@ try {
    $plugin = [IO.Directory]::CreateDirectory((Join-Path $stage "input/$name")).FullName
    $backend = [IO.Directory]::CreateDirectory((Join-Path $plugin dotnet)).FullName
    Copy-Item -LiteralPath (Join-Path $installed lib) -Destination (Join-Path $plugin lib) -Recurse
-   & dotnet build "$root/src/$name.Tools/$name.Tools.csproj" -c Release --nologo -v:q
+   # At most 8 MSBuild nodes, as the builds hook gives agents' own builds: 32, MSBuild's default here, built slower.
+   & dotnet build "$root/src/$name.Tools/$name.Tools.csproj" -c Release -maxCpuCount:8 --nologo -v:q
    if($LASTEXITCODE) { throw 'Building the Royder tools failed.' }
    $hostAssembly = "$root/src/$name/bin/Release/net472/$name.dll"
    $toolsAssembly = "$root/src/$name.Tools/bin/Release/net472/$name.Tools.dll"
@@ -27,7 +28,7 @@ try {
    [IO.File]::WriteAllText((Join-Path $tools host.sha256), $hash)
    $build = 'primary-' + (Get-FileHash -LiteralPath $toolsAssembly).Hash.Substring(0,16).ToLowerInvariant()
    $output = Join-Path $stage package
-   & dotnet publish "$root/src/Royder.Primary/Royder.Primary.csproj" -c Release -o $output --nologo -v:q
+   & dotnet publish "$root/src/Royder.Primary/Royder.Primary.csproj" -c Release -o $output -maxCpuCount:8 --nologo -v:q
    if($LASTEXITCODE) { throw 'Building the standalone primary failed.' }
    & "$root/src/Royder.Primary/Hosting/Stage-SharedRider.ps1" -RiderHome $RiderHome -OutputDirectory (Join-Path $output RiderHost) -ToolsBuild $build -RoyderPlugin $plugin -ToolsDirectory $tools
    # A directory with a file open in it can't be moved, and a file just written is held for a moment, as by a virus

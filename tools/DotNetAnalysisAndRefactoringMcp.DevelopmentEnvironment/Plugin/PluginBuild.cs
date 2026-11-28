@@ -63,9 +63,12 @@ public sealed class PluginBuild
    string HostAssembly => Path.Combine(_repositoryRoot, "src", Host, "bin", "Release", "net472", Host + ".dll");
    string ToolsAssembly => Path.Combine(_repositoryRoot, "src", Tools, "bin", "Release", "net472", Tools + ".dll");
 
-   /// <remarks>The tools project references the host's, so building it builds both.</remarks>
+   /// <remarks>
+   ///   The tools project references the host's, so building it builds both. With at most 8 MSBuild nodes, as the builds
+   ///   hook gives agents' own builds: with 32, MSBuild's default on this machine, a build took longer (2026-11-29).
+   /// </remarks>
    void BuildTheBackend() =>
-      ExternalCommand.Run("dotnet", ["build", Path.Combine("src", Tools, Tools + ".csproj"), "-c", "Release", "-v", "quiet", "-nologo"], _repositoryRoot);
+      ExternalCommand.Run("dotnet", ["build", Path.Combine("src", Tools, Tools + ".csproj"), "-c", "Release", "-maxCpuCount:8", "-v", "quiet", "-nologo"], _repositoryRoot);
 
    /// <remarks>
    ///   No daemon: one would outlive the build holding the caller's output, and a caller that reads that output to its end,

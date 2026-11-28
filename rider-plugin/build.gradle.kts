@@ -133,7 +133,7 @@ val toolsBuildFolder = layout.buildDirectory.dir("tools-build")
 // The tools project references the host's, so building it builds both.
 val compileDotNet = tasks.register<Exec>("compileDotNet") {
     workingDir = repositoryRoot
-    commandLine("dotnet", "build", "src/$tools/$tools.csproj", "-c", "Release", "-v", "quiet", "-nologo")
+    commandLine("dotnet", "build", "src/$tools/$tools.csproj", "-c", "Release", "-maxCpuCount:8", "-v", "quiet", "-nologo")
 }
 
 // The tools build the plugin is installed with, as the host's ToolsBuildFolder reads one: a folder named by the time

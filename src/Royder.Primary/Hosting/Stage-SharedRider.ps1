@@ -19,7 +19,7 @@ if (!$LifecyclePlugin) {
    & "$repo/experiments/RemoteCloseWorktree/Build.ps1" -RiderHome $RiderHome
    $LifecyclePlugin = "$repo/experiments/RemoteCloseWorktree/bin/plugin/RemoteCloseWorktree"
 }
-& dotnet build "$repo/experiments/RemoteRoslynPatcher/RemoteRoslynPatcher.csproj" -c Release --disable-build-servers "-p:RiderHome=$RiderHome" --nologo -v:q
+& dotnet build "$repo/experiments/RemoteRoslynPatcher/RemoteRoslynPatcher.csproj" -c Release -maxCpuCount:8 --disable-build-servers "-p:RiderHome=$RiderHome" --nologo -v:q
 if ($LASTEXITCODE) { throw 'Roslyn patcher build failed.' }
 
 $destination = [IO.Path]::GetFullPath($OutputDirectory)
