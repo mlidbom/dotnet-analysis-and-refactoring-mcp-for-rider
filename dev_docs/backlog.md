@@ -86,6 +86,16 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A private Rider whose JVM ran out of heap goes on running, wedged, and the primary waits on it for good**
+  (tessaging-and-taggregates and removal-dialog-stuck-checking, 2026-11-28). The JVM ran out of its 768 MiB heap at
+  23:25 with seven solutions open (`host.hprof` and `OutOfMemoryError` in `host.stderr`, in the run folder). From then
+  on, what a backend asked of it synchronously never came back: a rename hung 23 minutes on the backend's main thread in
+  `RiderEnsureWritableHandler.OnMakingWritable`, its next calls timing out at 55 s; every `close_worktree` failed at the
+  private Rider's 180 s timeout and answered "Still closing" for half an hour. Recovered at about 00:02 with
+  `stop.request`; the heap limit is 2048 MiB since `074e889`, Rider's own. Still to do: the primary should notice a run
+  whose JVM has thrown `OutOfMemoryError`, say so in the answers, and stop it once no call uses it, rather than retry
+  closes; and a close that can't finish should fail with why. Whether 2048 MiB holds as many solutions as agents open
+  is not known: the heap dump of 23:25 (1.2 GB) could say what filled it, by project.
 - **A worktree removed while the private Rider opens it leaves a backend that blocks every later close and open**
   (royder-agent-rep, 2026-11-28). I removed a probe worktree at 12:48 during its reopen. Its backend stayed in the
   private Rider's job serving no solution, as the cluster's primary on 24720 with `solutions: []`.
