@@ -722,6 +722,15 @@ without a Rider open on his desktop for it, taking memory and processor time. A 
 against for that cost ("An agent Rider", under "Decided against"). The same host would give code intelligence with
 Rider closed, in cloud sessions and in CI.
 
+*Done 2026-11-29 (`602fd04`, installed at 00:38):* **the private Rider runs without Rider's Git integration**
+(tooling-with-magnus, for Magnus's topic 341 on the git processes always running). In the recorder's log of process
+starts, from 20:30 to 23:25 on 2026-11-28, the private Rider's Git4Idea ran 6,161 of the machine's 40,640 git
+processes, up to 984 in ten minutes, mostly `rev-list`, `config`, `log`, `status`, `worktree`, `for-each-ref`,
+`reflog` and `stash`; in the first minutes after the install, with two worktrees opening there, none. The launcher
+writes `Git4Idea` into the profile's `disabled_plugins.txt`; IntelliJ leaves out the optional modules that need it.
+`verify_on_demand.py` passed on its second run; its first failed as `git worktree remove` of a worktree open in the
+private Rider couldn't delete the folder ("Invalid argument"), which nothing held a moment later.
+
 **Next, a refactoring (royder-agent-rep, 2026-11-28): the private Rider's two management plugins move out of
 `experiments`, as its launcher did to `src/Royder.Primary/Hosting/Launcher` on 2026-11-28.** Every primary package
 builds and ships `experiments/RemoteCloseWorktree`, the lifecycle plugin, and `experiments/RemoteRoslynPatcher`, the
