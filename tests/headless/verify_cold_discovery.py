@@ -57,6 +57,10 @@ def verify(primary, source_settings, port, desktop_port):
             assert statistics.median(times) < 500, (name, times)
 
     class OrdinaryEndpoint(BaseHTTPRequestHandler):
+        def do_GET(self):
+            assert self.path == "/health", self.path
+            self.answer({"solutions": [{"name": "Ordinary", "path": solution, "indexing": False}]})
+
         def do_POST(self):
             incoming = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if incoming["method"] == "tools/list":
@@ -71,7 +75,10 @@ def verify(primary, source_settings, port, desktop_port):
                     assert finish_call.wait(9)
                     text = "completed ordinary call"
                 result = {"content": [{"type": "text", "text": text}], "isError": False}
-            body = json.dumps({"jsonrpc": "2.0", "id": incoming["id"], "result": result}).encode()
+            self.answer({"jsonrpc": "2.0", "id": incoming["id"], "result": result})
+
+        def answer(self, document):
+            body = json.dumps(document).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
@@ -106,6 +113,7 @@ def verify(primary, source_settings, port, desktop_port):
                 try:
                     warm = listing()
                     assert [row["path"] for row in warm["solutions"]] == [solution] and warm["hint"] == cold["hint"]
+                    assert [(row["path"], row["openIn"]) for row in health()["solutions"]] == [(solution, "desktopRider")]
                     with_desktop = catalog()
                     assert selector_for(with_desktop, "get_solution_structure") == selector_for(tools, "get_solution_structure")
                     # Since 2026-11-22 the primary gives a desktop Rider's tools its own selector too, which says that a

@@ -200,18 +200,37 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       }
    }
 
+   /// <summary>
+   ///   The answer to <c>GET /health</c>: the solutions open in the desktop Riders and in the private Rider, one row each,
+   ///   with what they are doing, such as indexing.
+   /// </summary>
+   /// <remarks>
+   ///   Each row's <c>openIn</c> says which Rider has the solution open: <c>desktopRider</c>, Magnus's own, which
+   ///   <c>close_worktree</c> refuses to close, or <c>privateRider</c>, where Royder opened it for an agent and closes it.
+   ///   The hub's review of a worktree for removal reads it (2026-11-29): before it, the review said the removal would
+   ///   have Royder close a solution open in his Rider, and the removal's close was refused.
+   /// </remarks>
    public async Task<JObject> Health(CancellationToken cancel)
    {
       var desktop = await ordinary.Health(cancel);
       var opening = worktrees.Opening;
       var managed = worktrees.Open.Length == 0 && opening.Length == 0 ? null : await backend.Health(cancel);
-      var rows = new JArray(new[] { desktop, managed }.OfType<JObject>().SelectMany(it => it["solutions"]?.OfType<JObject>() ?? [])
+      var rows = new JArray(SolutionsOpenIn("desktopRider", desktop).Concat(SolutionsOpenIn("privateRider", managed))
          .DistinctBy(it => (string?)it["path"], StringComparer.OrdinalIgnoreCase));
       // The install script asks it which process serves the port: Windows' TCP table names the one that bound it first.
       return new JObject { ["primary"] = new JObject { ["processId"] = Environment.ProcessId },
                            ["solutions"] = rows, ["openingWorktrees"] = new JArray(opening),
                            ["indexing"] = opening.Length > 0 || rows.Any(it => (bool?)it["indexing"] != false || it["healthFailed"] != null),
                            ["pendingDiskChanges"] = rows.Sum(it => (int?)it["pendingDiskChanges"] ?? 0) };
+
+      static IEnumerable<JObject> SolutionsOpenIn(string rider, JObject? health)
+      {
+         foreach(var row in health?["solutions"]?.OfType<JObject>() ?? [])
+         {
+            row["openIn"] = rider;
+            yield return row;
+         }
+      }
    }
 
    public async Task Remove(string path, CancellationToken cancel)

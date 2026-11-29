@@ -443,6 +443,10 @@ def verify(args):
         generated(second)
         assert generation() == first_generation
         assert listing() == {first/SOLUTION, second/SOLUTION}
+        # Since 2026-11-29 each row of the health says which Rider has its solution open: the hub's worktree removal has
+        # Royder close only those of the private Rider.
+        rows = json.load(HTTP.open(url + "/health", timeout=10))["solutions"]
+        assert {(Path(row["path"]), row["openIn"]) for row in rows} == {(first/SOLUTION, "privateRider"), (second/SOLUTION, "privateRider")}, rows
         # The JVM registered B, but its open reply was lost before the client persisted the ETag.
         # The durable request ID must recover that original project even after Git removes its files.
         key = hashlib.sha256(str(second/SOLUTION).upper().encode()).hexdigest().upper()
