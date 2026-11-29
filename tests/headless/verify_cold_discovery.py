@@ -108,7 +108,10 @@ def verify(primary, source_settings, port, desktop_port):
                     assert [row["path"] for row in warm["solutions"]] == [solution] and warm["hint"] == cold["hint"]
                     with_desktop = catalog()
                     assert selector_for(with_desktop, "get_solution_structure") == selector_for(tools, "get_solution_structure")
-                    assert selector_for(with_desktop, "desktop_only") == "Desktop selector"
+                    # Since 2026-11-22 the primary gives a desktop Rider's tools its own selector too, which says that a
+                    # solution path opens a checkout on demand.
+                    assert "desktop_only" in with_desktop
+                    assert selector_for(with_desktop, "desktop_only") == selector_for(tools, "get_solution_structure")
                 finally:
                     ordinary.shutdown()
             assert listing()["solutions"] == []
