@@ -103,7 +103,7 @@ def verify(args):
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
         '<ItemGroup><Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll;'
         '$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false"/></ItemGroup></Project>')
-    command("dotnet", "build", analyzer / "Fixture.csproj", "-c", "Release", "--disable-build-servers", "-p:NuGetAudit=false")
+    command("dotnet", "build", analyzer / "Fixture.csproj", "-c", "Release", "-maxCpuCount:8", "--disable-build-servers", "-p:NuGetAudit=false")
     shutil.copyfile(analyzer / "bin/Release/net10.0/Fixture.dll", repo / "Fixture.dll")
     (repo / PROJECT).write_text(
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
