@@ -23,6 +23,10 @@ $PrivateGlobalSettings = [ordered]@{
    # private Rider runs MSBuild without node reuse: one Rider process started up to 158 over its life
    # (machine-stalls-agent-rep, 2026-11-29). 8 nodes built faster than 32 on threadripper, alone.
    '/Default/Environment/Hierarchy/Build/BuildTool/MsBuildSolutionLoadingNodeCount/@EntryValue' = 'Int64', '8'
+   # No solution-wide analysis: each solution opened ran a full cycle of it, 253 s and 399 s for two ClaudeTooling
+   # worktrees, again after agents' edits, keeping two backends at about 2 processors with no call in flight, while the
+   # machine was overloaded (machine-steward, 2026-11-29). inspect_code says its inspections are left out.
+   '/Default/CodeInspection/Highlighting/AnalysisEnabled/@EntryValue' = 'String', 'VISIBLE_FILES'
 }
 
 function Get-SettingsEntries([string]$File) {
