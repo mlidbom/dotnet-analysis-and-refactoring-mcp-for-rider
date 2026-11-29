@@ -735,10 +735,15 @@ all processor time from 19:50 to 01:50, while the machine ran at 85–94%; at 02
 - *Left to weigh:* how many solutions stay open, and for how long: 30 idle minutes since 2026-11-24, as agents called
   every 11–17 minutes and paid a cold start at nearly every call with 10. A cap on solutions open at once, closing the
   one unused longest, would bound memory and processors at the price of cold starts past it.
-- *Left to measure:* how much of a backend's processor time solution-wide analysis takes after agents' edits. It is
-  what keeps a backend busy with no call in flight; off in the private Rider, `inspect_code` would lose the
-  solution-wide inspections and `get_diagnostics` the warnings that need usages from the whole solution, such as
-  unused public members.
+- *Done 02:55 (`e1a298b`):* no solution-wide analysis in the private Rider. Each solution's first full cycle took 253 s
+  and 399 s for two ClaudeTooling worktrees, about 4,200 files, and it ran again after edits: two backends kept about
+  2 processors with no call in flight (machine-steward). `inspect_code` leaves its inspections out and says so, and
+  `get_diagnostics` lacks the warnings that need usages from the whole solution, such as unused public members.
+  Better, when the machine allows: `inspect_code` turns it on for its solution when asked for those inspections, and
+  answers that it is running until it completes.
+- *To do:* each solution's backend process id in `/health`, for machine-stalls' attribution of load to sessions
+  (machine-stalls-agent-rep, 2026-11-29). Until then it reads the primary's journal, `opened-<hash>.json` in the run
+  folder the profile's `current.json` names, which is internal.
 
 *Done 2026-11-29 (`602fd04`, installed at 00:38):* **the private Rider runs without Rider's Git integration**
 (tooling-with-magnus, for Magnus's topic 341 on the git processes always running). In the recorder's log of process
