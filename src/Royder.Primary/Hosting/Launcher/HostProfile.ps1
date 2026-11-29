@@ -17,6 +17,13 @@ function Copy-PluginTree([string]$Source, [string]$Target) {
 
 $SettingsKey = 'http://schemas.microsoft.com/winfx/2006/xaml'
 $InjectedLayers = '/Default/Environment/InjectedLayers/'
+# The private Rider's own ReSharper settings, over the everyday ones it injects.
+$PrivateGlobalSettings = [ordered]@{
+   # MSBuild processes for loading a solution: 0, the default, gave 16 here, and every reload started them anew, as the
+   # private Rider runs MSBuild without node reuse: one Rider process started up to 158 over its life
+   # (machine-stalls-agent-rep, 2026-11-29). 8 nodes built faster than 32 on threadripper, alone.
+   '/Default/Environment/Hierarchy/Build/BuildTool/MsBuildSolutionLoadingNodeCount/@EntryValue' = 'Int64', '8'
+}
 
 function Get-SettingsEntries([string]$File) {
    $document = [xml]::new()
@@ -48,11 +55,11 @@ function Get-EverydayGlobalSettingsLayers([string]$DataDirectoryName) {
    }
 }
 
-function Write-InjectedGlobalSettings([string]$ConfigFolder, [string[]]$Layers) {
+function Write-GlobalSettings([string]$ConfigFolder, [string[]]$Layers) {
    # The private Rider's own global settings file: ReSharper writes it, and it keeps its settings. Its injections are
-   # replaced by the layers given, the first applying over the next, as an injected file is mounted below its host.
+   # replaced by the layers given, the first applying over the next, as an injected file is mounted below its host,
+   # and $PrivateGlobalSettings are written into it, over the injected files.
    $file = Join-Path ([IO.Directory]::CreateDirectory((Join-Path $ConfigFolder resharper-host)).FullName) GlobalSettingsStorage.DotSettings
-   $system = 'clr-namespace:System;assembly=mscorlib'
    $document = [xml]::new()
    $document.PreserveWhitespace = $true
    if ([IO.File]::Exists($file)) { $document.Load($file) }
@@ -77,17 +84,27 @@ function Write-InjectedGlobalSettings([string]$ConfigFolder, [string[]]$Layers) 
          "${InjectedLayers}InjectedLayerCustomization/=File$id/@KeyIndexDefined" = 'Boolean', 'True'
          "${InjectedLayers}InjectedLayerCustomization/=File$id/RelativePriority/@EntryValue" = 'Double', [string]$priority
       }
-      foreach ($key in $entries.Keys) {
-         $element = $document.CreateElement('s', $entries[$key][0], $system)
-         $attribute = $document.CreateAttribute('x', 'Key', $SettingsKey)
-         $attribute.Value = $key
-         $null = $element.Attributes.Append($attribute)
-         $element.InnerText = $entries[$key][1]
-         $null = $root.AppendChild($document.CreateWhitespace("`n`t"))
-         $null = $root.AppendChild($element)
+      foreach ($key in $entries.Keys) { Add-SettingsEntry $document $key $entries[$key][0] $entries[$key][1] }
+   }
+   foreach ($key in $PrivateGlobalSettings.Keys) {
+      foreach ($entry in @($root.ChildNodes | Where-Object { $_.NodeType -eq 'Element' -and $_.GetAttribute('Key', $SettingsKey) -ceq $key })) {
+         $indent = $entry.PreviousSibling
+         if ($indent -and $indent.NodeType -in 'Whitespace','SignificantWhitespace') { $null = $root.RemoveChild($indent) }
+         $null = $root.RemoveChild($entry)
       }
+      Add-SettingsEntry $document $key $PrivateGlobalSettings[$key][0] $PrivateGlobalSettings[$key][1]
    }
    $document.Save($file)
+}
+
+function Add-SettingsEntry([xml]$Document, [string]$Key, [string]$Type, [string]$Value) {
+   $element = $Document.CreateElement('s', $Type, 'clr-namespace:System;assembly=mscorlib')
+   $attribute = $Document.CreateAttribute('x', 'Key', $SettingsKey)
+   $attribute.Value = $Key
+   $null = $element.Attributes.Append($attribute)
+   $element.InnerText = $Value
+   $null = $Document.DocumentElement.AppendChild($Document.CreateWhitespace("`n`t"))
+   $null = $Document.DocumentElement.AppendChild($element)
 }
 
 function New-HostPlan($ProfilePath, $Run, $Solution, $RiderHome, $ToolsBuild, $RemoteDevPort, $RoyderPort, $HeapMiB, $ExtraPlugin, $ManagedAssets, [bool]$IsolateProjectStores = $false, [string]$ToolsFolder) {
@@ -148,7 +165,7 @@ function New-HostPlan($ProfilePath, $Run, $Solution, $RiderHome, $ToolsBuild, $R
       throw 'A packaged plugin or tools assembly no longer matches the staged pin.'
    }
    $plan.globalSettingsLayers = @(Get-EverydayGlobalSettingsLayers $product.dataDirectoryName)
-   Write-InjectedGlobalSettings $folders.config $plan.globalSettingsLayers
+   Write-GlobalSettings $folders.config $plan.globalSettingsLayers
    $optionsDir = [IO.Directory]::CreateDirectory((Join-Path $folders.config options)).FullName
    [IO.File]::WriteAllText((Join-Path $optionsDir updates.xml), '<application><component name="UpdatesConfigurable"><option name="CHECK_NEEDED" value="false"/><option name="PLUGINS_CHECK_NEEDED" value="false"/><option name="PLUGINS_AUTO_UPDATE" value="false"/></component></application>')
    # Rider's Git integration ran git about 30 times a minute for the worktrees open, in bursts of 99 and more
