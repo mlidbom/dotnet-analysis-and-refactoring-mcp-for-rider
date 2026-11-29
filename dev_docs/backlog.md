@@ -726,7 +726,9 @@ Rider closed, in cloud sessions and in CI.
 all processor time from 19:50 to 01:50, while the machine ran at 85–94%; at 02:05 its four backends kept 8.4 of the
 32 cores busy. What is done and what is left:
 - *Done:* Git integration off (`602fd04`); solutions load with 8 MSBuild nodes rather than 16 (`f592bc8`), which also
-  halves the nodes each reload starts anew, as the private Rider runs MSBuild without node reuse.
+  halves the nodes each reload starts anew, as the private Rider runs MSBuild without node reuse. Installed at 02:26 with
+  every open solution closed, on Magnus's word forwarded by tooling-with-magnus; machine-steward coordinates the
+  machine's load since, and may ask Royder to close solutions.
 - *Restarts:* 00:03, 00:07 and 00:39 were the recovery from the heap exhaustion and two packages whose launcher
   changed what the private Rider runs with, which takes a restart; a tools deploy restarts nothing. Packages are
   installed once no project is open (`New-RoyderPrimaryPackage.ps1 -Install`) unless a fix can't wait.
