@@ -758,6 +758,23 @@ public static class PsiHelpers
    public static IFile GetPsiFile(IPsiSourceFile sourceFile) =>
       sourceFile.GetPsiFiles<KnownLanguage>(PsiLanguageCategories.Primary).FirstOrDefault();
 
+   /// <summary>
+   ///   The first reference of <paramref name="isWanted"/>'s kind on the token at a 1-based position of
+   ///   <paramref name="sourceFile"/>, or on the nodes that hold it, nearest first: such as a tuple type component's
+   ///   reference to its element, held by the node around the element's name. Null when there is none.
+   /// </summary>
+   public static JetBrains.ReSharper.Psi.Resolve.IReference ReferenceAt(IPsiSourceFile sourceFile, int line, int column,
+                                                                        Func<JetBrains.ReSharper.Psi.Resolve.IReference, bool> isWanted)
+   {
+      var (offset, positionError) = DocumentPositions.OffsetOf(sourceFile.Document, line, column);
+      if(positionError != null) return null;
+      for(var node = NodeAt(sourceFile, offset); node != null && node is not IFile; node = node.Parent)
+         foreach(var reference in node.GetReferences())
+            if(isWanted(reference))
+               return reference;
+      return null;
+   }
+
    /// <summary>The token at a document offset, or the node there when there is no token.</summary>
    static ITreeNode NodeAt(IPsiSourceFile sourceFile, int offset)
    {

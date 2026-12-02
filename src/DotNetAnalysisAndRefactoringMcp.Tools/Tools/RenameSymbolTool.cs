@@ -34,7 +34,9 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       "symbol; a positional record's property with its parameter; and a type's file named after it, which is renamed " +
       "with it. A namespace, given by the position of its name in a namespace declaration, is renamed as Rider's Rename " +
       "Namespace does: its declarations, the namespaces nested in it, and the using directives and qualified names, " +
-      "moving no file or folder; a qualified 'newName' moves it into another namespace. " +
+      "moving no file or folder; a qualified 'newName' moves it into another namespace. A named tuple element, such as " +
+      "Name in (bool Found, string? Name), is renamed from the position of its name in its tuple type or where code " +
+      "reads it, with the code that reads it. " +
       "Provide either a symbolName (e.g. 'MyClass' or 'Namespace.MyClass') or a file path with position " +
       "(line/column), plus the required 'newName'. Returns any conflicts the refactoring detected, and the files it " +
       "changed, saved before it answers. Set 'dryRun' to true to preview conflicts and affected files WITHOUT " +
@@ -78,13 +80,15 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       if(error != null) return error;
 
       var request = new RenameRequest(named, newName, isADryRun: dryRun, appliesDespiteConflicts: applyDespiteConflicts);
+      if(request.KeepsTheName)
+         return $"{request.Symbol} is named {request.NewName} already: nothing to rename.";
+
+      if(named is INamedTupleComponent tupleElement)
+         return RenameTupleElement(tupleElement, request, arguments);
 
       var declaredElement = TheElementARenameStartsFrom(named);
       if(declaredElement == null)
          return new { error = $"Symbol '{request.OldName}' cannot be renamed: ReSharper finds no element for its rename to start from." };
-
-      if(request.KeepsTheName)
-         return $"{request.Symbol} is named {request.NewName} already: nothing to rename.";
 
       if(declaredElement is INamespace @namespace)
          return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime));
@@ -98,6 +102,26 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
          return new { error = $"Symbol '{request.OldName}' has no source file; only source-defined symbols can be renamed." };
 
       return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime));
+   }
+
+   /// <summary>
+   ///   Renames <paramref name="element"/>, a named tuple element, from where <paramref name="arguments"/> put the caret:
+   ///   ReSharper renames one from a reference to it, which a name can't give (<see cref="HeadlessTupleElementRename"/>).
+   /// </summary>
+   object RenameTupleElement(INamedTupleComponent element, RenameRequest request, JObject arguments)
+   {
+      var filePath = arguments["filePath"]?.ToString();
+      var line = arguments["line"]?.Value<int>() ?? 0;
+      var column = arguments["column"]?.Value<int>() ?? 0;
+      var file = string.IsNullOrEmpty(filePath) || line <= 0 || column <= 0 ? null : PsiHelpers.ResolveFile(_solution, filePath).SourceFile;
+      if(file == null)
+         return new { error = $"{request.Symbol} is renamed from where its name is written: give filePath, line and column, in its tuple type or where code reads it." };
+
+      using var compilationContext = CompilationContexts.For(file);
+      var reference = PsiHelpers.ReferenceAt(file, line, column, HeadlessTupleElementRename.CanRenameFrom);
+      return reference == null
+                ? new { error = $"Rider can't rename {request.Symbol} from {line}:{column}: give the position of its name in its tuple type." }
+                : Rename(element, request, lifetime => HeadlessTupleElementRename.Of(_solution, reference, request.NewName, lifetime));
    }
 
    /// <summary>

@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using JetBrains.ReSharper.Psi;
+using JetBrains.ReSharper.Psi.CSharp;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
@@ -18,7 +19,9 @@ sealed class RenameRequest
    public RenameRequest(IDeclaredElement named, string newName, bool isADryRun, bool appliesDespiteConflicts)
    {
       OldName = named.ShortName;
-      Symbol = $"{Signature.KindOf(named)} {PsiHelpers.GetQualifiedName(named)}";
+      Symbol = named is INamedTupleComponent tupleElement
+                  ? $"tuple element {named.ShortName} of {tupleElement.ContainingType.GetPresentableName(CSharpLanguage.Instance)}"
+                  : $"{Signature.KindOf(named)} {PsiHelpers.GetQualifiedName(named)}";
       NewName = newName;
       IsADryRun = isADryRun;
       AppliesDespiteConflicts = appliesDespiteConflicts;
