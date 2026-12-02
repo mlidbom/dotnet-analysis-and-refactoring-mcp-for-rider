@@ -124,7 +124,9 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
 
       // A dry run's transaction rolled back as it ended; a real rename's committed.
       if(request.IsADryRun) return outcome.Previewed();
-      return renamedTheCode ? outcome.Applied(workflow.RenameTheFiles()) : outcome.NotCompleted();
+      if(!renamedTheCode) return outcome.NotCompleted();
+      var files = workflow.RenameTheFiles();
+      return outcome.Applied(files, CrefsLeftBehind.After(_solution, request.OldName));
    }
 
    /// <summary>

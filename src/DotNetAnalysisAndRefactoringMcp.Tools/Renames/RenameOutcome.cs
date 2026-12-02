@@ -53,8 +53,15 @@ sealed class RenameOutcome
    /// </summary>
    public bool IsRefused => !_request.IsADryRun && !_request.AppliesDespiteConflicts && _conflicts.HasAnError;
 
-   /// <summary>The answer for a rename that was applied, and renamed <paramref name="renamedFiles"/>.</summary>
-   public string Applied(IReadOnlyList<RenamedFile> renamedFiles) => Text($"Renamed {_request}.", "Changed", renamedFiles);
+   /// <summary>
+   ///   The answer for a rename that was applied: the files it changed, each at its path after the renames of
+   ///   <paramref name="files"/>, a warning for each of those Rider refused to rename, and the
+   ///   <paramref name="crefsLeftBehind"/>.
+   /// </summary>
+   public string Applied(FilesNamedAfterTheRenamedTypes files, CrefsLeftBehind crefsLeftBehind) =>
+      string.Join("\n", [Text($"Renamed {_request}.", "Changed", files.Renamed),
+                         .. files.NotRenamed.Select(it => it.LineIn(_root)),
+                         .. crefsLeftBehind.Lines()]);
 
    /// <summary>The answer for a rename ReSharper's refactoring reported failing: what it changed nonetheless.</summary>
    public string NotCompleted() => Text($"ReSharper's rename of {_request} reported that it failed.", "Changed", []);

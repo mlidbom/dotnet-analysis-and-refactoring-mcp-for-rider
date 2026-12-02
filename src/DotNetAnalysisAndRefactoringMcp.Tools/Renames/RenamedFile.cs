@@ -20,6 +20,9 @@ sealed class RenamedFile
    public string From { get; }
    public string To { get; }
 
+   /// <summary>Whether the file is still on disk under its old name, and none under its new one: not renamed yet.</summary>
+   public bool StillHasItsOldName => File.Exists(From) && !File.Exists(To);
+
    /// <summary>
    ///   Its line in an answer: its new path relative to <paramref name="root"/>, and the name it had before:
    ///   <c>Shapes\Disk.cs, renamed from Circle.cs</c>.

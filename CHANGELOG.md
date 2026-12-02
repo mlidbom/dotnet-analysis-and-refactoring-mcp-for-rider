@@ -19,6 +19,8 @@ plugin is a fork of.
 - With the standalone primary installed, the plugin takes its port from the primary's settings, `desktopPort` in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\primary\settings.json`, so that agents and the symbol linker keep the address `127.0.0.1:23751`, which the primary then serves. `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT` still comes first
 - `find_usages`, `go_to_definition`, `get_symbol_source` and `list_symbols_in_file` carry `_meta: {"anthropic/alwaysLoad": true}`, so that Claude Code 2.1.285 and later loads them at a session's start, rather than leaving them for the agent to find through its tool search
 - `/health` says of each solution whether Rider has synchronized its source generators' output, `sourceGeneratorsReady`: `null` for a solution with no source generators
+- The primary's `/health` says of each solution which Rider has it open, `openIn`: `desktopRider` or `privateRider`. `close_worktree` refuses to close a desktop Rider's solution
+- `rename_symbol` lists the crefs it left with the old name, by file and line: those Rider doesn't resolve, such as one naming an interface nested in an interface through a sibling of the type it documents, which the compiler resolves, and those that resolve only to a source generator's code, such as a type named in a JSON source-generation context's doc comment, which names the property the generator writes for it and renames after the rename. The build found them before
 
 ### Changed
 
@@ -40,6 +42,8 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` tries a file Rider refuses to rename again, and a file still refused is a warning in an answer that says what it renamed. Rider's frontend refused 1 of 37 moves in one day's renames, and the call failed with "Can't move file or folder", though the code was renamed
+- The primary sends a call again while a Rider's port refuses connections, for up to 40 seconds: when the backend serving the port closes its solution, another takes the port over up to 30 seconds later. The call failed with "No connection could be made because the target machine actively refused it", and the primary closed the solution as lost, so that the retry waited for it to open again
 - A C# 14 extension block's property is found by its name in its static class, such as `ShapeExtensions.Diameter`, in every tool that takes a `symbolName`: it was found only by its name alone. The static class lists such a property only as the accessor it compiles to, `get_Diameter`
 - A call for a file of a work tree with several solutions goes to one that lists the file's project, and of those to the one in the deepest folder holding the files, then to the one listing the most projects; the standalone primary opens one by the same order. With several solutions in one folder, as Compze has twenty, a call went to whichever open one came first, which might not have the file, and the primary refused to open any. A repository can name the solution for its files in a `.royder.json` at its root, `{"solution": "Compze.AllProjects.slnx"}`, which comes first when it lists the files' projects
 - An edit no longer keeps Rider from saving its files. While waiting for Rider's save, Royder read each file in a way that let no one write it meanwhile, and Rider's save of one failed as "being used by another process": a rename was left in its caller and not in the declaration, with Rider's `~` copy of the file beside it

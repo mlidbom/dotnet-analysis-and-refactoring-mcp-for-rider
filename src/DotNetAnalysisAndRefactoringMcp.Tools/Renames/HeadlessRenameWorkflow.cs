@@ -1,8 +1,11 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.Application.Progress;
+using JetBrains.DocumentManagers.Transactions;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Feature.Services.Refactorings;
@@ -84,17 +87,60 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow
    /// <summary>
    ///   The rest of Rider's Rename, once its PSI transaction is committed (<see cref="RenameWorkflow.PostExecute"/>):
    ///   renames the files named after a renamed type, through the project model, and the usages Rider's frontend keeps.
-   ///   The files it renamed, from and to.
+   ///   What became of those files.
    /// </summary>
    /// <remarks>
-   ///   Until 2026-11-15 the tool stopped after the transaction, and a renamed type's file kept the old name. A dry run
-   ///   renames no file: the project model's changes aren't the PSI transaction's, and its rollback wouldn't undo them.
+   ///   <para>
+   ///     Until 2026-11-15 the tool stopped after the transaction, and a renamed type's file kept the old name. A dry run
+   ///     renames no file: the project model's changes aren't the PSI transaction's, and its rollback wouldn't undo them.
+   ///   </para>
+   ///   <para>
+   ///     A file Rider refuses to rename is tried again a few times, as is each one after it, which the refusal ended
+   ///     <see cref="RenameWorkflow.PostExecute"/> before. Until 2026-12-02 the refusal failed the call, which said
+   ///     nothing of the code it had renamed already (<see cref="FileNotRenamed"/>).
+   ///   </para>
    /// </remarks>
-   public IReadOnlyList<RenamedFile> RenameTheFiles()
+   public FilesNamedAfterTheRenamedTypes RenameTheFiles()
    {
-      List<RenamedFile> renamed = [.. IterateRenameFiles().Select(it => new RenamedFile(it.Rename.SourceLocation, it.NewName))];
-      PostExecute(NullProgressIndicator.Create());
-      return renamed;
+      List<(FileRename Rename, string NewName, RenamedFile File)> files =
+         [.. IterateRenameFiles().Select(it => (it.Rename, it.NewName, new RenamedFile(it.Rename.SourceLocation, it.NewName)))];
+      try
+      {
+         PostExecute(NullProgressIndicator.Create());
+         return new([.. files.Select(it => it.File)], []);
+      }
+      catch(ProjectModelEditorException)
+      {
+         List<FileNotRenamed> notRenamed = [];
+         foreach(var file in files.Where(it => it.File.StillHasItsOldName))
+            if(RefusalOfRenaming(file.Rename, file.NewName) is {} refusal)
+               notRenamed.Add(new FileNotRenamed(file.File, refusal));
+         return new([.. files.Where(it => !it.File.StillHasItsOldName).Select(it => it.File)], notRenamed);
+      }
+   }
+
+   /// <summary>How many times a file Rider refuses to rename is tried again, half a second apart.</summary>
+   const int TimesARefusedFileRenameIsTriedAgain = 3;
+
+   /// <summary>
+   ///   Renames the file of <paramref name="rename"/> to <paramref name="newName"/> through the project model, as
+   ///   <see cref="RenameWorkflow.PostExecute"/> does. Rider's reason for refusing it, the last time it was tried, or null
+   ///   once renamed.
+   /// </summary>
+   string? RefusalOfRenaming(FileRename rename, string newName)
+   {
+      string? refusal = null;
+      for(var attempt = 0; attempt < TimesARefusedFileRenameIsTriedAgain; attempt++)
+      {
+         Thread.Sleep(TimeSpan.FromMilliseconds(500));
+         try
+         {
+            RenameFile(rename, newName);
+            return null;
+         }
+         catch(ProjectModelEditorException refused) { refusal = refused.Message; }
+      }
+      return refusal;
    }
 
    /// <summary>
