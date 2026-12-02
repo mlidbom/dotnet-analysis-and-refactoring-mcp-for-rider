@@ -5,6 +5,11 @@ A Claude session here hands most of its work to Codex helpers, and reviews and m
 briefing and reviewing a helper takes anywhere is in `~/.claude/dev_docs/working-with-codex-helpers.md`: read it before
 the first brief. What a helper's checkout can't do is in the rule "In a checkout other than the main one".
 
+**Since 2026-12-03, new haigents start on Claude, not Codex**, on Magnus's word, forwarded by tooling-with-magnus:
+the machine's one Codex account was at 45% of its week and would run out about 5 days before its reset of 9 December.
+Codex haigents already running finish where they are. His topic on it is `6ba8a21bdafc4de1a01a78409daf0fe8`; this
+holds until he says otherwise there.
+
 ## The helpers
 
 - `royder-codex-1`, in the main checkout, `C:\Dev\resharper-mcp`, which three Claude sessions share: work that edits
