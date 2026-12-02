@@ -86,6 +86,12 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **To install: the primary package of `7485887`** (royder-agent-rep, 2026-12-02 20:50). It is built and its catalog
+  captured, in `primary/7485887`; the installed primary is still `e1a298b`, so `/health` has no `openIn` (`051c66f`)
+  and a refused call isn't sent again (`03c23c5`). `tools/New-RoyderPrimaryPackage.ps1 -Install` from a checkout of
+  `7485887` installs it as it is; from a later commit it builds a package of that commit first. Its install waits until
+  the private Rider's projects have been idle 30 minutes, up to an hour: stopped at 20:50 for a reload of this session.
+
 - **The peer sandbox Rider once showed no window for 5 minutes** (royder-agent-rep, 2026-12-02 19:53), which failed the
   12 `WithAPeer` specifications of a full run; run alone right after, they passed. Its `idea.log` holds nothing of that
   start, only a later one at 19:58. Not seen before; if it recurs, find out what the JVM was doing.
