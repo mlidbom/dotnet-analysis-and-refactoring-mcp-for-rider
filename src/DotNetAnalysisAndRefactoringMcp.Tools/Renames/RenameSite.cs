@@ -1,0 +1,51 @@
+#nullable enable
+using System;
+using JetBrains.DocumentModel;
+using JetBrains.ProjectModel;
+using JetBrains.ReSharper.Psi;
+using JetBrains.Util;
+
+namespace DotNetAnalysisAndRefactoringMcp.Renames;
+
+/// <summary>
+///   A source range that follows edits within a refactoring, and survives Rider reparsing or renaming the file
+///   between refactorings. A saved offset transfers to another document only while the whole text still matches.
+/// </summary>
+sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
+{
+   public string File { get; private set; } = source.GetLocation().FullPath;
+   public IPsiSourceFile Source { get; private set; } = source;
+   IDocument _document = original.Document;
+   string _text = original.Document.GetText();
+   TextRange _range = original.TextRange;
+   IRangeMarker? _marker;
+
+   public DocumentRange? Current => _marker?.DocumentRange is {} range && range.IsValid() ? range : null;
+
+   /// <summary>Starts tracking the range before the next rename gets to change this file.</summary>
+   public void TrackInCurrentDocument(ISolution solution)
+   {
+      _marker = null;
+      if(!_range.IsValid || PsiHelpers.GetSourceFile(solution, File) is not {} current || current.Document.GetText() != _text) return;
+      Source = current;
+      _document = current.Document;
+      _marker = _range.CreateRangeMarker(_document);
+   }
+
+   /// <summary>
+   ///   Captures the range while the edit still owns the main thread. The disk sync can replace the entire PSI tree
+   ///   before the next edit, and a dry run can roll back the temporary ranges along with its text.
+   /// </summary>
+   public void RememberEditedRange()
+   {
+      if(_marker == null) return;
+      var text = _document.GetText();
+      if(text != _text) _range = _marker.Range;
+      _text = text;
+   }
+
+   public void Follow(RenamedFile file)
+   {
+      if(string.Equals(File, file.From, StringComparison.OrdinalIgnoreCase)) File = file.To;
+   }
+}

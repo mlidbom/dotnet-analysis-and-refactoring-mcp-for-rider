@@ -776,7 +776,7 @@ public static class PsiHelpers
    }
 
    /// <summary>The token at a document offset, or the node there when there is no token.</summary>
-   static ITreeNode NodeAt(IPsiSourceFile sourceFile, int offset)
+   internal static ITreeNode NodeAt(IPsiSourceFile sourceFile, int offset)
    {
       var psiFile = GetPsiFile(sourceFile);
       if(psiFile == null) return null;

@@ -1,66 +1,88 @@
 #nullable enable
 using System;
+using System.Linq;
 using JetBrains.DocumentModel;
 using JetBrains.ProjectModel;
+using JetBrains.ReSharper.Feature.Services.Refactorings.Specific.Rename;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Pointers;
 using JetBrains.ReSharper.Psi.Tree;
+using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
-/// <summary>
-///   A symbol selected before the first rename. ReSharper's pointer tracks edits to its declaration.
-///   When Rider renames its file, the new file has a new document and the pointer loses its declaration.
-///   The declaration's name range, tracked through the preceding edits, identifies it in that new document.
-/// </summary>
+/// <summary>A symbol selected before the first rename. Its declaration or caret is tracked through subsequent edits.</summary>
 sealed class BatchRenameTarget
 {
-   IDeclaredElementPointer<IDeclaredElement>? _pointer;
-   IRangeMarker? _declarationName;
-   string? _file;
-   bool _fileWasRenamed;
+   readonly IDeclaredElementPointer<IDeclaredElement> _pointer;
    readonly DeclaredElementType _kind;
+   readonly bool _tracksTheCaret;
+   readonly bool _propertyDeclaredByAParameter;
+   readonly RenameSite? _site;
 
-   public BatchRenameTarget(IDeclaredElement element)
+   public BatchRenameTarget(ISolution solution, IDeclaredElement element, JObject arguments)
    {
+      Arguments = arguments;
+      if(arguments["filePath"]?.ToString() is {} requested)
+         arguments["filePath"] = SolutionRoot.Of(solution).Absolute(requested);
       OriginalName = PsiHelpers.GetQualifiedName(element);
+      _pointer = element.CreateElementPointer();
       _kind = element.GetElementType();
-      Bind(element);
+      var declaration = MainDeclaration.Of(element);
+      if(declaration == null && element is IProperty && RenameRefactoringService.Instance.GetPrimevalDeclaredElement(element, null) is IParameter parameter)
+      {
+         declaration = MainDeclaration.Of(parameter);
+         _propertyDeclaredByAParameter = declaration != null;
+      }
+      if(element is not INamedTupleComponent && declaration?.GetNameDocumentRange() is {} name && name.IsValid()
+         && declaration.GetSourceFile() is {} declaredIn)
+         _site = new RenameSite(declaredIn, name);
+      else if(arguments["filePath"]?.ToString() is {} path && PsiHelpers.GetSourceFile(solution, path) is {} source)
+      {
+         var (offset, error) = DocumentPositions.OffsetOf(source.Document, arguments.Value<int>("line"), arguments.Value<int>("column"));
+         if(error == null && PsiHelpers.NodeAt(source, offset) is {} node)
+         {
+            _site = new RenameSite(source, node.GetDocumentRange());
+            _tracksTheCaret = true;
+         }
+      }
    }
 
    public string OriginalName { get; }
-   public IDeclaredElement? Current => _pointer?.FindDeclaredElement();
+   public JObject Arguments { get; }
 
-   void Bind(IDeclaredElement element)
-   {
-      _pointer = element.CreateElementPointer();
-      var declaration = MainDeclaration.Of(element);
-      if(declaration == null) return;
-      var range = declaration.GetNameDocumentRange();
-      if(!range.IsValid()) return;
-      _declarationName = range.CreateRangeMarker();
-      _file = declaration.GetSourceFile()?.GetLocation().FullPath;
-   }
-
+   public void BeforeEdit(ISolution solution) => _site?.TrackInCurrentDocument(solution);
+   public void AfterEdit() => _site?.RememberEditedRange();
    public void Follow(RenamedFile file)
    {
-      if(!string.Equals(_file, file.From, StringComparison.OrdinalIgnoreCase)) return;
-      _file = file.To;
-      _fileWasRenamed = true;
+      _site?.Follow(file);
+      if(string.Equals(Arguments["filePath"]?.ToString(), file.From, StringComparison.OrdinalIgnoreCase))
+         Arguments["filePath"] = file.To;
    }
 
    /// <summary>
-   ///   Binds the pointer to the same declaration in its new file before another refactoring can shift its range.
-   ///   Only an exact declaration name range of the original kind can replace the lost pointer.
+   ///   A source target must still have its verified declaration or caret. Only a target without a source site
+   ///   uses the SDK pointer. A named tuple component's refactoring needs the tracked caret itself.
    /// </summary>
-   public void RebindAfterFileRename(ISolution solution)
+   public IDeclaredElement? Current()
    {
-      if(!_fileWasRenamed) return;
-      _fileWasRenamed = false;
-      _pointer = null;
-      if(_declarationName?.Range is not { IsValid: true } range || PsiHelpers.GetSourceFile(solution, _file) is not {} source) return;
-      if(PsiHelpers.GetPsiFile(source) is not {} tree || range.EndOffset > source.Document.GetTextLength()) return;
-      var declaration = tree.FindFirstDeclarationByNameRange(tree.Translate(new DocumentRange(source.Document, range)), exactRange: true);
-      if(declaration?.DeclaredElement is {} element && element.GetElementType() == _kind) Bind(element);
+      if(_site == null) return _pointer.FindDeclaredElement();
+      if(_site.Current is not {} range) return null;
+      var source = _site.Source;
+      if(_tracksTheCaret)
+      {
+         var (line, column) = PsiHelpers.GetLineColumn(range.StartOffset);
+         Arguments["line"] = line;
+         Arguments["column"] = column;
+         using var context = CompilationContexts.For(source);
+         var node = PsiHelpers.NodeAt(source, range.TextRange.StartOffset);
+         return node != null && PsiHelpers.GetDeclaredElement(node) is {} named && named.GetElementType() == _kind ? named : null;
+      }
+
+      var tree = PsiHelpers.GetPsiFile(source);
+      var declaration = tree?.FindFirstDeclarationByNameRange(tree.Translate(range), exactRange: true);
+      if(_propertyDeclaredByAParameter && declaration?.DeclaredElement is IParameter parameter)
+         return parameter.GetContainingType()?.Properties.SingleOrDefault(it => it.ShortName == parameter.ShortName);
+      return declaration?.DeclaredElement is {} element && element.GetElementType() == _kind ? element : null;
    }
 }

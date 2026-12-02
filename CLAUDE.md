@@ -246,7 +246,8 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   column shifts and file renames. Top-level `dryRun` previews each item against the original code and
   `applyDespiteConflicts` applies to every item. Results follow input order. An error conflict refuses its own item.
   Each actual rename has its own disk sync, main-thread turn and save. If the save reports a problem, later edits
-  are listed as unattempted. The ordinary call timeout still applies. Use smaller batches for expensive renames.
+  are listed as unattempted. The 120-second backend timeout still applies. The standalone primary normally answers
+  after 55 seconds even if Rider is still working. Use smaller batches for expensive renames.
 
 Results are concatenated with `=== [N/total] label ===` separators. Shared options (e.g. `maxResults`, `kinds`, `mode`) are specified at the top level and apply to all items. Single-input parameters remain for backward compatibility.
 
@@ -497,7 +498,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
   Tools/
     ToolsEntryPoint.cs                 # Answers the host's requests; the host knows it by name
     McpTools.cs                        # The tools a solution is served with, created anew for every request
-    FileArguments.cs                   # filePath / filePaths / symbols[].filePath of a call
+    FileArguments.cs                   # filePath / filePaths / symbols[].filePath / renames[].filePath of a call
     ToolCall.cs                        # One call's flow: disk sync, stale-file refusal, dispatch by kind, timeout, notes
     IMcpTool.cs                        # Tool interface: Name, Description, InputSchema, Execute
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)

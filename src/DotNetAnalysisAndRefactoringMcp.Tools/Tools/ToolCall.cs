@@ -74,7 +74,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
    }
 
    async Task<object> RunAsync(JObject arguments, Lifetime lifetime, McpToolExecution execution,
-                               Func<object> preparedRename = null, Action<SavedEdit> afterSave = null)
+                               PreparedRename preparedRename = null)
    {
       // Files the caller named, not the ones an expansion added: only those deserve a note of their own.
       var requested = FileArguments.Absolute(arguments, _solution.Root);
@@ -96,15 +96,15 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
       if(preparedRename == null && _tool is RenameSymbolTool rename && arguments["renames"] != null)
       {
          var batch = new RenameBatch(_solution.Solution, rename, arguments);
-         var sections = await batch.Run(execution, (item, apply) => RunAsync(item, lifetime, execution, apply, batch.AfterSave)).ConfigureAwait(false);
+         var sections = await batch.Run(execution, lifetime, item => RunAsync(item.Arguments, lifetime, execution, item)).ConfigureAwait(false);
          return WithNotes(sections, Notes(disk, requested, indexingAsTheWorkBegan, SavedEdit.Nothing), false);
       }
 
       var unsavedBefore = EditsFiles(arguments) ? await _unsaved.Now(lifetime).ConfigureAwait(false) : null;
       var result = preparedRename == null ? await Work(arguments, lifetime, execution).ConfigureAwait(false)
-                                          : await execution.OnMainThread(_tool.Name, preparedRename).ConfigureAwait(false);
+                                          : await execution.OnMainThread(_tool.Name, preparedRename.Apply).ConfigureAwait(false);
       var saved = unsavedBefore == null ? SavedEdit.Nothing : await _unsaved.SaveThoseUnsavedSince(unsavedBefore, lifetime).ConfigureAwait(false);
-      afterSave?.Invoke(saved);
+      preparedRename?.AfterSave(saved);
       var moved = _tool is IMcpFileMovingTool mover && EditsFiles(arguments)
                      ? await new FileMoves(_solution.Solution, _locks).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root).ConfigureAwait(false)
                      : [];

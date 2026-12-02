@@ -31,6 +31,7 @@ public sealed class ToolBatch
       _naming = new HashSet<string>(SymbolKeys) { itemsKey, item };
    }
 
+   /// <param name="arguments">The arguments of the whole call.</param>
    /// <param name="items">The array argument, e.g. <c>filePaths</c>.</param>
    /// <param name="item">The single-item argument a string item becomes, e.g. <c>filePath</c>.</param>
    /// <returns><c>null</c> when the call is not a batch.</returns>

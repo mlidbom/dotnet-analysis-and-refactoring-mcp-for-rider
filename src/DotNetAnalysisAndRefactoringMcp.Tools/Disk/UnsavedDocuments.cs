@@ -147,6 +147,9 @@ sealed class UnsavedDocuments
    ///   </para>
    /// </remarks>
    /// <param name="edited">The documents the edit changed, with the text it gave them.</param>
+   /// <param name="documents">The documents whose save is still pending.</param>
+   /// <param name="howLong">How long to wait without seeing another document saved.</param>
+   /// <param name="lifetime">The tool call waiting for the save.</param>
    async Task<List<(IDocument Document, string Text)>> UnsavedAfter(IReadOnlyDictionary<IDocument, string> edited, List<IDocument> documents, TimeSpan howLong, Lifetime lifetime)
    {
       var deadline = DateTime.UtcNow + howLong;

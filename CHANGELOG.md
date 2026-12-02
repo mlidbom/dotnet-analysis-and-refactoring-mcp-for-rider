@@ -9,11 +9,11 @@ plugin is a fork of.
 
 ## [Unreleased]
 
+### Added
+
 - `rename_symbol` accepts up to 16 `renames` per call. Give each symbol or position as it was before the first edit.
   The answer reports each rename, preview or refusal in order, including the files it changed. Each edit uses the
   same disk synchronization and save as a single rename.
-
-### Added
 
 - `tools/list` now tells MCP clients which tools only read the solution, including code completion, and which can edit files or reload projects. The same annotations reach clients when a peer supplies the tool list.
 - The standalone primary, `Royder.Primary`, for Windows: it serves the MCP endpoint on `127.0.0.1:23751` whether or not a desktop Rider runs, and passes a call for a solution open in desktop Rider on to that Rider. An absolute file path, or a full `.sln` or `.slnx` path as `solutionName`, opens the solution in one private Rider that holds every solution the primary opens, in a trusted repository's main checkout or any of its linked worktrees, and the call is served once the solution is indexed and its source generators' output is in. The private Rider keeps its project settings outside the checkout, applies the everyday Rider's global ReSharper settings, and serves the newest tools build deployed, as the desktop Riders do. The settings trust the repositories they list in `repositories`, and every main Git checkout directly in a folder they list in `repositoryFolders`, such as `C:\Dev`; both are read at each call, so a repository cloned into such a folder is trusted from the next one. A call on a checkout of no trusted repository is refused with what is trusted. Building, installing and updating it: `dev_docs/headless-royder/standalone-primary.md`
@@ -48,6 +48,8 @@ plugin is a fork of.
 
 ### Fixed
 
+- Edit tools allow an in-flight save to finish before warning that a file on disk differs from the edit.
+  On a batch rename, Rider's document and the file briefly agreed on the old text before the frontend wrote the edit.
 - `rename_symbol` tries a file Rider refuses to rename again, and a file still refused is a warning in an answer that says what it renamed. Rider's frontend refused 1 of 37 moves in one day's renames, and the call failed with "Can't move file or folder", though the code was renamed
 - The primary sends a call again while a Rider's port refuses connections, for up to 40 seconds: when the backend serving the port closes its solution, another takes the port over up to 30 seconds later. The call failed with "No connection could be made because the target machine actively refused it", and the primary closed the solution as lost, so that the retry waited for it to open again
 - A C# 14 extension block's property is found by its name in its static class, such as `ShapeExtensions.Diameter`, in every tool that takes a `symbolName`: it was found only by its name alone. The static class lists such a property only as the accessor it compiles to, `get_Diameter`
