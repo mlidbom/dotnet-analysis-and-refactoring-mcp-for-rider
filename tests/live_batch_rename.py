@@ -11,6 +11,7 @@ import argparse
 from pathlib import Path
 from statistics import median
 from tempfile import NamedTemporaryFile
+from time import sleep
 
 from live_edit_race import call
 
@@ -48,7 +49,10 @@ def verify(file, expected, answer, count):
     actual = file.read_text(encoding='utf-8-sig')
     if (actual != expected or answer.text.count('Renamed parameter ') != count
             or 'WARNING:' in answer.text or "hadn't saved" in answer.text):
-        raise RuntimeError(f'{answer.text}\nExpected on disk:\n{expected}Actual:\n{actual}')
+        sleep(1)
+        settled = file.read_text(encoding='utf-8-sig')
+        later = 'Unchanged after one second.' if settled == actual else f'After one second:\n{settled}'
+        raise RuntimeError(f'{answer.text}\nExpected on disk:\n{expected}Actual:\n{actual}{later}')
 
 
 def main():

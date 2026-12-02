@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -85,9 +86,27 @@ sealed class UnsavedDocuments
 
       var saved = edited.Where(it => unsaved.All(notSaved => notSaved.Document != it.Key)).ToList();
       return new SavedEdit([.. unsaved.Select(it => new DocumentNotSaved(it.Document.Moniker, DiskText.DifferenceOf(it.Document.Moniker, it.Text)))],
-                           [.. saved.Select(it => new { File = it.Key.Moniker, Difference = DiskText.DifferenceOf(it.Key.Moniker, it.Value) })
-                                    .Where(it => it.Difference != null)
-                                    .Select(it => new FileNotTheEditsResult(it.File, it.Difference))]);
+                           await FilesStillMissingTheEdit(saved, lifetime).ConfigureAwait(false));
+   }
+
+   /// <summary>
+   ///   A document and its file can briefly agree on the old text while the frontend is writing the new one.
+   ///   In the sandbox a sequence of parameter renames reported a wrong file that held the exact edit a moment
+   ///   later. Wait for the text the refactoring produced before reporting a mismatch, without sending another save.
+   /// </summary>
+   static async Task<List<FileNotTheEditsResult>> FilesStillMissingTheEdit(List<KeyValuePair<IDocument, string>> saved, Lifetime lifetime)
+   {
+      var waiting = Stopwatch.StartNew();
+      while(true)
+      {
+         var different = saved.Select(it => (Edit: it, Difference: DiskText.DifferenceOf(it.Key.Moniker, it.Value)))
+                              .Where(it => it.Difference != null).ToList();
+         if(different.Count == 0 || waiting.Elapsed >= HowLongRidersOwnSaveMayTake)
+            return [.. different.Select(it => new FileNotTheEditsResult(it.Edit.Key.Moniker, it.Difference))];
+
+         saved = [.. different.Select(it => it.Edit)];
+         await Task.Delay(BetweenChecks, lifetime).ConfigureAwait(false);
+      }
    }
 
    /// <summary>Asks the frontend to save what Rider left, and returns those it still hadn't saved after <see cref="HowLongSavingMayTake"/>.</summary>
