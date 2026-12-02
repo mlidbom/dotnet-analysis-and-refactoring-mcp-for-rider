@@ -159,7 +159,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed });
          call["id"] = id;
          // After dispatch the lease stays held even if the MCP client disconnects. An edit is never replayed.
-         return await endpoint.Send(call, CancellationToken.None);
+         return await endpoint.SendOnceThePortListens(call, cancel);
       }
 
       string NotTrusted(string path) =>

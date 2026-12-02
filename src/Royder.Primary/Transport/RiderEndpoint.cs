@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.Sockets;
 using System.Text;
 using Newtonsoft.Json;
@@ -10,6 +11,35 @@ sealed class RiderEndpoint(HttpClient http, int port)
 {
    readonly Uri _address = new($"http://127.0.0.1:{port}/");
    public int Port { get; } = port;
+
+   /// <summary>How long <see cref="SendOnceThePortListens"/> waits for the port: its takeover by a peer, and a margin.</summary>
+   static readonly TimeSpan HowLongAPortMayRefuse = TimeSpan.FromSeconds(40);
+
+   /// <summary>
+   ///   The answer to <paramref name="request"/>, sent again while the port refuses connections, for at most
+   ///   <see cref="HowLongAPortMayRefuse"/>. A refused connection delivered nothing, so an edit is never sent twice.
+   ///   <paramref name="waiting"/> ends the wait, not a request once sent.
+   /// </summary>
+   /// <remarks>
+   ///   Each of a Rider's backends loads Royder, and the first to start serves the port, routing to the others' ports.
+   ///   When its solution closes, the port refuses connections until another backend's watchdog takes it over, up to 30
+   ///   seconds later. On 2026-12-02 an agent's rename in one worktree was refused so for 26 seconds, while the private
+   ///   Rider closed another worktree's project, and the primary then closed the agent's project too, as lost: its retry
+   ///   waited for Rider to open it again.
+   /// </remarks>
+   public async Task<JObject> SendOnceThePortListens(JObject request, CancellationToken waiting)
+   {
+      var started = Stopwatch.GetTimestamp();
+      while(true)
+      {
+         try { return await Send(request, CancellationToken.None); }
+         catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused } &&
+                                            Stopwatch.GetElapsedTime(started) < HowLongAPortMayRefuse)
+         {
+            await Task.Delay(TimeSpan.FromSeconds(1), waiting);
+         }
+      }
+   }
 
    public async Task<JObject> Send(JObject request, CancellationToken cancellation)
    {

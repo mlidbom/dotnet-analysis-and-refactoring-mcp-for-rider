@@ -164,6 +164,10 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   it goes on in Rider: an edit in it still lands. The 60 seconds is Claude Code's default per-request limit for an
   HTTP server; `MCP_TOOL_TIMEOUT`, or a `timeout` on the server's entry in `.mcp.json`, raises it. The tooling owner
   kept the default (2026-11-24): "still opening, retry" tells an agent more than a long wait.
+- A call a Rider's port refuses is sent again each second, for up to 40 seconds: a refused connection delivered nothing.
+  The port is served by the first of a Rider's backends, and when its solution closes, another backend's watchdog takes
+  it over up to 30 seconds later. Until 2026-12-02 the agent got "No connection could be made because the target
+  machine actively refused it", and the primary closed its project as lost, so that its retry waited for a cold open.
 - `list_solutions` lists solutions open at the time of the call. Its `hint` explains how to open another trusted
   checkout, including when the list is empty. The primary checks the local TCP listener table before contacting
   ordinary Rider, so a closed desktop endpoint adds no connection-refusal wait.

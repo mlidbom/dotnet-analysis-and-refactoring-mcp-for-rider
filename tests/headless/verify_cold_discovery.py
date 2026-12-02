@@ -68,7 +68,14 @@ def verify(primary, source_settings, port, desktop_port):
                 result = {"tools": [{"name": name, "inputSchema": schema} for name in ("get_solution_structure", "desktop_only")]}
             else:
                 if incoming["params"]["name"] == "list_solutions":
+                    if hand_the_port_over_after_listing.is_set():
+                        hand_the_port_over_after_listing.clear()
+                        self.server.shutdown()
+                        self.server.server_close()
+                        threading.Thread(target=another_takes_the_port_over, daemon=True).start()
                     text = json.dumps({"solutionCount": 1, "solutions": [{"name": "Ordinary", "path": solution, "toolCount": 25}]})
+                elif incoming["params"]["name"] == "desktop_only":
+                    text = "answered by the Rider that took the port over"
                 else:
                     assert incoming["params"]["name"] == "get_solution_structure"
                     call_started.set()
@@ -87,6 +94,30 @@ def verify(primary, source_settings, port, desktop_port):
 
         def log_message(self, *unused):
             pass
+
+    hand_the_port_over_after_listing = threading.Event()
+    successors = []
+
+    def another_takes_the_port_over():
+        time.sleep(3)
+        successors.append(ThreadingHTTPServer(("127.0.0.1", desktop_port), OrdinaryEndpoint))
+        successors[-1].serve_forever()
+
+    def answered_while_the_port_changes_hands():
+        # Since 2026-12-02 a call that a Rider's port refuses is sent again once another backend has taken the port over.
+        # That day an agent's rename was refused for 26 seconds while the private Rider closed another worktree's project.
+        ordinary = ThreadingHTTPServer(("127.0.0.1", desktop_port), OrdinaryEndpoint)
+        threading.Thread(target=ordinary.serve_forever, daemon=True).start()
+        hand_the_port_over_after_listing.set()
+        start = time.monotonic()
+        try:
+            answer = rpc("tools/call", dict(name="desktop_only", arguments=dict(solutionName=solution)))
+        finally:
+            wait_until(lambda: successors, 10, "the Rider that takes the port over")
+            successors[-1].shutdown()
+            successors[-1].server_close()
+        assert answer["content"][0]["text"] == "answered by the Rider that took the port over", answer
+        assert time.monotonic() - start >= 2.5, "The call was answered before the port was taken over"
 
     with (lab / "primary.log").open("w") as log:
         proc = subprocess.Popen(["dotnet", str(primary.resolve()), "serve", str(config)], stdout=log, stderr=subprocess.STDOUT)
@@ -124,6 +155,7 @@ def verify(primary, source_settings, port, desktop_port):
                     ordinary.shutdown()
             assert listing()["solutions"] == []
             fast_with_desktop_closed()
+            answered_while_the_port_changes_hands()
             assert not (lab / "profile" / "current.json").exists()
             with ThreadingHTTPServer(("127.0.0.1", desktop_port), OrdinaryEndpoint) as ordinary:
                 threading.Thread(target=ordinary.serve_forever, daemon=True).start()
