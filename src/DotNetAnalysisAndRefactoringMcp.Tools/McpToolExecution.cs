@@ -16,11 +16,13 @@ public sealed class McpToolExecution
    readonly Lifetime _lifetime;
    readonly IShellLocks _locks;
    readonly IReadConstraint _committed;
+   readonly ISolution _solution;
 
    public McpToolExecution(Lifetime lifetime, IShellLocks locks, ISolution solution)
    {
       _lifetime = lifetime;
       _locks = locks;
+      _solution = solution;
       // Not `new AllDocumentsAreCommittedReadConstraint(...)`: that class is internal from Rider 2026.3 on.
       _committed = solution.GetPsiServices().Files.AllDocumentsAreCommittedConstraint;
    }
@@ -38,6 +40,17 @@ public sealed class McpToolExecution
 
                                                 return result;
                                              });
+
+   /// <summary>Runs a refactoring as Rider does, on its main thread under a read lock with every document committed.</summary>
+   public Task<T> OnMainThread<T>(string tool, Func<T> work) =>
+      _locks.ExecuteOrQueueReadLockAsync(_lifetime,
+                                         $"DotNetAnalysisAndRefactoringMcp.{tool}",
+                                         () =>
+                                         {
+                                            if(!_lifetime.IsAlive) throw new OperationCanceledException();
+                                            _solution.GetPsiServices().Files.CommitAllDocuments();
+                                            return work();
+                                         });
 
    /// <remarks>
    ///   Prepare may be retried. The SDK reruns it if another write invalidates its main-thread continuation.
