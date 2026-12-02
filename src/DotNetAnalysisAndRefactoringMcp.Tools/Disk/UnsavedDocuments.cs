@@ -66,8 +66,9 @@ sealed class UnsavedDocuments
 
    /// <summary>
    ///   Saves the documents unsaved now that weren't <paramref name="before"/>, and returns once Rider's frontend has saved
-   ///   them, or after <see cref="HowLongSavingMayTake"/> with those it hadn't, and how their files differed. What Rider
-   ///   saves by itself within <see cref="HowLongRidersOwnSaveMayTake"/> isn't saved again. A saved file that doesn't
+   ///   them, or once <see cref="HowLongSavingMayTake"/> passes with none of them saved, with those it hadn't, and how
+   ///   their files differed. What Rider saves by itself, until <see cref="HowLongRidersOwnSaveMayTake"/> passes with none
+   ///   of them saved, isn't saved again. A saved file that doesn't
    ///   hold the text the edit gave Rider's copy is returned too: see <see cref="FileNotTheEditsResult"/>.
    /// </summary>
    /// <remarks>
@@ -107,24 +108,40 @@ sealed class UnsavedDocuments
 
    /// <summary>
    ///   Those of <paramref name="documents"/> whose files don't hold their text once they all do, or once
-   ///   <paramref name="howLong"/> has passed. One whose file holds the text the edit gave it, while Rider's copy has gone
-   ///   back to an older one, is reconciled with its file meanwhile.
+   ///   <paramref name="howLong"/> has passed with none of them saved. One whose file holds the text the edit gave it,
+   ///   while Rider's copy has gone back to an older one, is reconciled with its file meanwhile.
    /// </summary>
    /// <remarks>
-   ///   Rider takes in its own save of a document as a change on disk, and at times its copy then goes back to the text
-   ///   before the edit while the file gets the edit's, as if it had read the file before the frontend wrote it. Its own
-   ///   save was taken in as an external change 102 times in 104 renames in a row, and in one the copy went back
-   ///   (<c>tests/live_edit_race.py</c>, 2026-11-24). Until the next call's <see cref="DiskSync"/>
-   ///   reconciled it, the PSI had the old text, and a move found the file unsaved and didn't move it.
+   ///   <para>
+   ///     Rider takes in its own save of a document as a change on disk, and at times its copy then goes back to the text
+   ///     before the edit while the file gets the edit's, as if it had read the file before the frontend wrote it. Its own
+   ///     save was taken in as an external change 102 times in 104 renames in a row, and in one the copy went back
+   ///     (<c>tests/live_edit_race.py</c>, 2026-11-24). Until the next call's <see cref="DiskSync"/>
+   ///     reconciled it, the PSI had the old text, and a move found the file unsaved and didn't move it.
+   ///   </para>
+   ///   <para>
+   ///     The wait goes on while the saving goes on: until 2026-12-02 it ended <paramref name="howLong"/> after it
+   ///     began, and a rename of a namespace in 682 files answered that Rider hadn't saved many of them, which it had a
+   ///     little later. Rider's own save of so many takes longer than the half second it was given, too, and the call
+   ///     would save the rest a second time as Rider wrote them: see <see cref="HowLongRidersOwnSaveMayTake"/> for what a
+   ///     second save did.
+   ///   </para>
    /// </remarks>
    /// <param name="edited">The documents the edit changed, with the text it gave them.</param>
    async Task<List<(IDocument Document, string Text)>> UnsavedAfter(IReadOnlyDictionary<IDocument, string> edited, List<IDocument> documents, TimeSpan howLong, Lifetime lifetime)
    {
       var deadline = DateTime.UtcNow + howLong;
+      var fewestUnsaved = int.MaxValue;
       while(true)
       {
          var unsaved = await UnsavedOf(() => documents, lifetime).ConfigureAwait(false);
-         if(unsaved.Count == 0 || DateTime.UtcNow >= deadline)
+         if(unsaved.Count == 0) return unsaved;
+         if(unsaved.Count < fewestUnsaved)
+         {
+            fewestUnsaved = unsaved.Count;
+            deadline = DateTime.UtcNow + howLong;
+         }
+         else if(DateTime.UtcNow >= deadline)
             return unsaved;
 
          var wentBack = unsaved.Where(it => DiskText.Holds(it.Document.Moniker, edited[it.Document])).Select(it => it.Document).ToList();
