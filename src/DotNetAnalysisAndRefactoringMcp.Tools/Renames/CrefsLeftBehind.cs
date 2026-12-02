@@ -52,7 +52,7 @@ sealed class CrefsLeftBehind
       var root = SolutionRoot.Of(solution);
       var skipped = new SkippedElements();
       List<string> places = [];
-      foreach(var sourceFile in SourceFilesWithTheText(solution, oldName))
+      foreach(var sourceFile in SourceFilesWithTheWord(solution, oldName))
          skipped.Guard(() => sourceFile.GetLocation().Name, () => places.AddRange(PlacesIn(sourceFile, oldName, root)));
       return new([.. places.Distinct()], skipped);
    }
@@ -72,13 +72,13 @@ sealed class CrefsLeftBehind
       if(_skipped.Line is {} skippedLine) yield return "Checking the crefs, " + skippedLine;
    }
 
-   static IEnumerable<IPsiSourceFile> SourceFilesWithTheText(ISolution solution, string text) =>
-      solution.GetAllProjects()
-              .SelectMany(project => project.GetAllProjectFiles())
-              .Select(file => file.ToSourceFile())
-              .Where(file => file != null && file.IsValid() && file.Document.GetText().Contains(text))
-              .Select(file => file!)
-              .Distinct();
+   /// <summary>The source files with <paramref name="word"/> in them, by ReSharper's word index, as its search for usages finds them.</summary>
+   /// <remarks>
+   ///   Until a fix the same day, it read every source file's text: on 2026-12-02 that took 116 s of Rider's main thread
+   ///   for a rename in ClaudeTooling, as Rider loaded each file from disk.
+   /// </remarks>
+   static IEnumerable<IPsiSourceFile> SourceFilesWithTheWord(ISolution solution, string word) =>
+      solution.GetPsiServices().WordIndex.GetFilesContainingAllSubwords(word).Where(file => file.IsValid());
 
    /// <summary>
    ///   Where the <c>///</c> lines of <paramref name="sourceFile"/> have a cref with <paramref name="oldName"/> among its
