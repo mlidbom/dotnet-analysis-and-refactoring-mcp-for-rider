@@ -95,7 +95,10 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   aren't changes on disk for the next call's sync, since their text is known; an edit waits until the frontend has
   answered the disk sync's rescan, or refuses as Rider being busy; and the primary closes a backend whose main thread
   has been stuck in a call past its timeout, rather than leave a write that may land later. The frontend's freeze dump
-  of 20:49:02 and the backend's `BackendThreadDump` are in the run folder `d68208bc…`.
+  of 20:49:02 and the backend's `BackendThreadDump` are in the run folder `d68208bc…`. Ending the backend by its process
+  was the wrong way: from then on every close in that private Rider timed out at 180 s, the worktree's reopen waited
+  behind them for 16 minutes, and only `stop.request` (21:10:37) cleared it, the new Rider opening it at once. A stuck
+  backend is to be ended by stopping its private Rider, or by a close the primary makes able to end a stuck one.
 
 - **To install: the primary package of `7485887`** (royder-agent-rep, 2026-12-02 20:50). It is built and its catalog
   captured, in `primary/7485887`; the installed primary is still `e1a298b`, so `/health` has no `openIn` (`051c66f`)
