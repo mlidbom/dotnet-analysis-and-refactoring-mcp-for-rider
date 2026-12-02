@@ -120,7 +120,9 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
 
                           var (line, _) = PsiHelpers.GetLineColumn(range.StartOffset);
 
-                          // Deduplicate
+                          //bug: the key is the line alone, so a declaration on the line of another is left out: a method
+                          //   declared on its class's line was missing from the list (royder-batch-rename, 2026-12-03).
+                          //   The key should be the line and the declared element.
                           var key = $"{line}";
                           if(!seen.Add(key)) return;
 
