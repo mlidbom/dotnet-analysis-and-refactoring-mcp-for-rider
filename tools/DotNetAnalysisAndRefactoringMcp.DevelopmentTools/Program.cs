@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
+using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentTools;
@@ -17,6 +18,9 @@ static class Program
                           sandbox start [<solution>]  Starts the sandbox Rider, opens the solution, waits until its MCP server
                                                       answers on port 23841 with the solution indexed
                           sandbox stop                Closes the sandbox Rider
+                          sandbox run <solution> <program> [arguments...]
+                                                      Installs the working tree's build, opens the solution, runs the
+                                                      program and closes Rider, holding the sandbox turn throughout
                           sandbox status              Whether it runs, its windows on the desktop nobody sees, what its MCP
                                                       server answers
                           sandbox install             Builds the working tree and puts it in the sandbox: only the tools,
@@ -58,6 +62,19 @@ static class Program
             break;
          case ["sandbox", "stop"]:
             InTheSandboxTurn("sandbox stop", sandbox.Stop);
+            break;
+         case ["sandbox", "run", var solution, var program, .. var commandArguments]:
+            InTheSandboxTurn("sandbox run", () =>
+            {
+               try
+               {
+                  sandbox.Stop();
+                  sandbox.Install(PluginBuild.FromTheWorkingTree(rider));
+                  sandbox.Start(Path.GetFullPath(solution));
+                  ExternalCommand.Run(program, commandArguments, Environment.CurrentDirectory);
+               }
+               finally { sandbox.Stop(); }
+            });
             break;
          case ["sandbox", "status"]:
             foreach(var line in sandbox.Status()) Console.WriteLine(line);
