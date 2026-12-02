@@ -86,6 +86,14 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **The peer sandbox Rider once showed no window for 5 minutes** (royder-agent-rep, 2026-12-02 19:53), which failed the
+  12 `WithAPeer` specifications of a full run; run alone right after, they passed. Its `idea.log` holds nothing of that
+  start, only a later one at 19:58. Not seen before; if it recurs, find out what the JVM was doing.
+- **`search_symbol` with `includeLibraries` names a compiled type by its simple name and assembly only**
+  (royder-agent-rep, 2026-12-02): `class DocCommentBlock — [assembly JetBrains.ReSharper.Psi.CSharp.dll]`, three times
+  for three assemblies. The tools that take a `symbolName` need the namespace, so each hit took a guess and a second
+  call. It should give the qualified name, as it does for the solution's own types.
+
 - **A private Rider whose JVM ran out of heap goes on running, wedged, and the primary waits on it for good**
   (tessaging-and-taggregates and removal-dialog-stuck-checking, 2026-11-28). The JVM ran out of its 768 MiB heap at
   23:25 with seven solutions open (`host.hprof` and `OutOfMemoryError` in `host.stderr`, in the run folder). From then
@@ -707,6 +715,10 @@ nobody sees; git has it. What it means for Royder, talked over with its session,
   When the primary's solution closes and other solutions stay open, Royder is gone for every session until a peer's
   watchdog finds the port free and takes it over, and it checks every 30 s (`McpShellComponent.TryPromoteToPrimary`).
   The simple fix is a check every few seconds. It doesn't help a restart of Rider, which ends every backend at once.
+  It cost on 2026-12-02 in the private Rider: an agent's rename was refused for the 26 s between one worktree's backend
+  closing and another taking the port, and the primary closed the agent's project as lost. Since `03c23c5` the primary
+  sends a refused call again each second for up to 40 s, so the gap costs a wait, not a failure; the faster check, a
+  host change, would cut the wait.
 - **Holding calls across a restart: not now.** A restart of Rider leaves no backend to hold them in: it would take a
   process outside Rider holding the port. Agents are told and call again; revisit if the failed calls turn out to cost.
 - **Revisit what a restart's cost decided.** The host stays minimal (the developing-the-plugin rule) and the tools are
