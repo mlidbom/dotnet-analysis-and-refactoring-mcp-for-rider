@@ -30,7 +30,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 ///     <see cref="EditTransaction"/>, which a real rename commits and a dry run rolls back.
 ///   </para>
 /// </remarks>
-sealed class HeadlessRenameWorkflow : RenameWorkflow
+sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
 {
    /// <summary>Collects the conflicts ReSharper's refactoring finds, which the plain <see cref="RefactoringDriver"/> discards.</summary>
    readonly RefactoringDriverWithConflicts _driver = new(new RefactoringDriverStorage());

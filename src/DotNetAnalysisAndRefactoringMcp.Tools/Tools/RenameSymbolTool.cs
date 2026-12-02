@@ -1,3 +1,4 @@
+using System;
 using DotNetAnalysisAndRefactoringMcp.Renames;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
@@ -31,7 +32,10 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       "updates real usages, not text matches. It follows what Rider's Rename follows: a member's interface " +
       "implementations and overrides; the doc comments' <see cref>, <paramref> and <typeparamref> tags that name the " +
       "symbol; a positional record's property with its parameter; and a type's file named after it, which is renamed " +
-      "with it. Provide either a symbolName (e.g. 'MyClass' or 'Namespace.MyClass') or a file path with position " +
+      "with it. A namespace, given by the position of its name in a namespace declaration, is renamed as Rider's Rename " +
+      "Namespace does: its declarations, the namespaces nested in it, and the using directives and qualified names, " +
+      "moving no file or folder; a qualified 'newName' moves it into another namespace. " +
+      "Provide either a symbolName (e.g. 'MyClass' or 'Namespace.MyClass') or a file path with position " +
       "(line/column), plus the required 'newName'. Returns any conflicts the refactoring detected, and the files it " +
       "changed, saved before it answers. Set 'dryRun' to true to preview conflicts and affected files WITHOUT " +
       "modifying any code or renaming any file. A rename with an error conflict, such as a usage ReSharper can't " +
@@ -82,25 +86,30 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       if(request.KeepsTheName)
          return $"{request.Symbol} is named {request.NewName} already: nothing to rename.";
 
-      var availability = new AtomicRenamesFactory().CheckRenameAvailability(declaredElement);
+      if(declaredElement is INamespace @namespace)
+         return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime));
+
+      // Every factory that applies to the element, as Rider asks: until 2026-12-02 only the generic one.
+      var availability = RenameRefactoringService.Instance.CheckRenameAvailability(declaredElement);
       if(availability != RenameAvailabilityCheckResult.CanBeRenamed)
          return new { error = $"Symbol '{request.OldName}' cannot be renamed: {availability}." };
 
       if(declaredElement.GetSourceFiles().FirstOrDefault()?.ResolveContext == null)
          return new { error = $"Symbol '{request.OldName}' has no source file; only source-defined symbols can be renamed." };
 
-      return Rename(declaredElement, request);
+      return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime));
    }
 
    /// <summary>
-   ///   Renames <paramref name="element"/> as <paramref name="request"/> asks, with ReSharper's Rename, and answers with
-   ///   the <see cref="RenameOutcome"/>.
+   ///   Renames <paramref name="element"/> as <paramref name="request"/> asks, with the rename of Rider's that
+   ///   <paramref name="headlessRename"/> sets up for a lifetime, and answers with the <see cref="RenameOutcome"/>.
    /// </summary>
-   object Rename(IDeclaredElement element, RenameRequest request)
+   object Rename(IDeclaredElement element, RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename)
    {
       using var lifetime = new LifetimeDefinition();
       using var compilationContext = CompilationContexts.For(element);
-      var workflow = HeadlessRenameWorkflow.Of(_solution, element, request, lifetime.Lifetime);
+      if(headlessRename(lifetime.Lifetime) is not {} workflow)
+         return new { error = $"Rider's rename isn't available for {request.Symbol}, as for a namespace that a referenced assembly has types in too." };
 
       bool renamedTheCode;
       RenameOutcome outcome;

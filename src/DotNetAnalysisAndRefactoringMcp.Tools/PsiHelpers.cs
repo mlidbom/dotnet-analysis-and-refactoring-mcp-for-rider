@@ -546,6 +546,7 @@ public static class PsiHelpers
 
    public static string GetQualifiedName(IDeclaredElement element)
    {
+      if(element is INamespace @namespace) return @namespace.QualifiedName;
       var parts = new List<string> { element.ShortName };
 
       if(element is IClrDeclaredElement clr)

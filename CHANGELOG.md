@@ -20,6 +20,7 @@ plugin is a fork of.
 - `find_usages`, `go_to_definition`, `get_symbol_source` and `list_symbols_in_file` carry `_meta: {"anthropic/alwaysLoad": true}`, so that Claude Code 2.1.285 and later loads them at a session's start, rather than leaving them for the agent to find through its tool search
 - `/health` says of each solution whether Rider has synchronized its source generators' output, `sourceGeneratorsReady`: `null` for a solution with no source generators
 - The primary's `/health` says of each solution which Rider has it open, `openIn`: `desktopRider` or `privateRider`. `close_worktree` refuses to close a desktop Rider's solution
+- `rename_symbol` renames a namespace, given by the position of its name in a namespace declaration, as Rider's Rename Namespace does: its declarations, the namespaces nested in it, and the using directives and qualified names, moving no file or folder. A qualified `newName` moves it into another namespace. It refused every namespace, "cannot be renamed: UnsupportedLanguage"
 - `rename_symbol` lists the crefs it left with the old name, by file and line: those Rider doesn't resolve, such as one naming an interface nested in an interface through a sibling of the type it documents, which the compiler resolves, and those that resolve only to a source generator's code, such as a type named in a JSON source-generation context's doc comment, which names the property the generator writes for it and renames after the rename. The build found them before
 
 ### Changed

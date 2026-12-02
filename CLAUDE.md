@@ -183,7 +183,7 @@ Mutation-capable tools (main-thread execution, with dispatch controlled by the m
 
 | Tool | Marker | Description |
 |------|--------|-------------|
-| `rename_symbol` | `IMcpMainThreadTool` | Semantic solution-wide rename via `RenameRefactoring`; manages its own transaction to support `dryRun` rollback |
+| `rename_symbol` | `IMcpMainThreadTool` | Semantic solution-wide rename via `RenameRefactoring`, a namespace's via `RenameNamespaceWorkflow` (`Renames/IHeadlessRename`); manages its own transaction to support `dryRun` rollback |
 | `move_type_to_namespace` | `IMcpMainThreadTool` | `MoveToNamespaceWorkflow` headless; checks the declaration moved, adds usings for extension-method callers, moves the file to its namespace's folder |
 | `generate_members` | `IMcpWriteTool` | Generate members via `GeneratorWorkflowFactory`; relies on the framework's auto-commit transaction |
 | `apply_quick_fix` | `IMcpAsyncTool` | Apply a bulb action via `BulbActionExecutor` (which self-transacts) |
@@ -469,6 +469,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
   TypeHierarchies/                     # get_type_hierarchy's trees: Supertypes, Subtypes; TypeHierarchy writes the outline
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
+    HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings
+    CrefsLeftBehind.cs                 # The crefs a rename left with the old name, which no reference resolves to code
     RenameRequest.cs                   # What the call asks: the symbol, the new name, dry run, despite conflicts
     RenameConflicts.cs                 # The conflicts ReSharper reported, a line each, and whether one is an error
     RenameOutcome.cs                   # What a rename reported and changed: its answer, renamed, previewed or refused
