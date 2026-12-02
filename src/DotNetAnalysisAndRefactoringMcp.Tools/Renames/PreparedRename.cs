@@ -12,7 +12,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 ///   A batch item's refactoring and its save. Keeps the refactoring's answer even when a later step fails,
 ///   so the caller learns which files Rider changed and whether it could verify the save.
 /// </summary>
-sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor)
+sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : IBatchedEdit
 {
    readonly BatchRenameTarget _target = target;
    readonly Func<object> _refactor = refactor;
@@ -30,7 +30,7 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor)
 
    public void AfterSave(SavedEdit saved) => SaveUnverified = saved.NotSaved.Count > 0 || saved.NotTheEditsResult.Count > 0;
 
-   public async Task<object> Run(Func<PreparedRename, Task<object>> run, Lifetime lifetime)
+   public async Task<object> Run(Func<IBatchedEdit, Task<object>> run, Lifetime lifetime)
    {
       try { return await run(this).ConfigureAwait(false); }
       catch(Exception exception) when(lifetime.IsAlive)

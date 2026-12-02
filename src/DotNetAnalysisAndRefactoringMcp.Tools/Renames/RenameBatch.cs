@@ -22,7 +22,7 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
    public const int MaximumSize = 16;
    readonly List<BatchRenameTarget> _targets = [];
 
-   public async Task<object> Run(McpToolExecution execution, Lifetime lifetime, Func<PreparedRename, Task<object>> runItem)
+   public async Task<object> Run(McpToolExecution execution, Lifetime lifetime, Func<IBatchedEdit, Task<object>> runItem)
    {
       if(_arguments["renames"] is not JArray { Count: > 0 and <= MaximumSize })
          return new { error = $"'renames' must be an array of 1 to {MaximumSize} items. No renames were applied." };

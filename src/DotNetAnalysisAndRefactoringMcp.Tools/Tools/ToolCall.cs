@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
-using DotNetAnalysisAndRefactoringMcp.Renames;
 using DotNetAnalysisAndRefactoringMcp.Tools.Json;
 using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
@@ -73,8 +72,24 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
       return JsonOf.Text(await task.ConfigureAwait(false));
    }
 
-   async Task<object> RunAsync(JObject arguments, Lifetime lifetime, McpToolExecution execution,
-                               PreparedRename preparedRename = null)
+   Task<object> RunAsync(JObject arguments, Lifetime lifetime, McpToolExecution execution) =>
+      _tool is IMcpEditBatchTool batching && batching.IsABatch(arguments)
+         // The batch's edits each save themselves, as calls of their own.
+         ? RunInSyncWithDisk(arguments, lifetime, execution, savesTheEdit: false,
+                             work: synced => batching.RunTheBatch(synced, execution, lifetime, edit => AsACallOfItsOwn(edit, lifetime, execution)))
+         : RunInSyncWithDisk(arguments, lifetime, execution, savesTheEdit: true, work: synced => Work(synced, lifetime, execution));
+
+   /// <summary>An edit of an <see cref="IMcpEditBatchTool"/>'s batch, run as a call of its own would be.</summary>
+   Task<object> AsACallOfItsOwn(IBatchedEdit edit, Lifetime lifetime, McpToolExecution execution) =>
+      RunInSyncWithDisk(edit.Arguments, lifetime, execution, savesTheEdit: true, work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit.AfterSave);
+
+   /// <summary>
+   ///   A call's flow around its <paramref name="work"/>: the disk sync before it, a refusal of an edit on a stale file,
+   ///   the save of what it edited, when <paramref name="savesTheEdit"/>, and the notes a caller should know of.
+   /// </summary>
+   /// <param name="work">The work, given the arguments as an <see cref="IMcpExpandableTool"/> expanded them.</param>
+   async Task<object> RunInSyncWithDisk(JObject arguments, Lifetime lifetime, McpToolExecution execution, bool savesTheEdit,
+                                        Func<JObject, Task<object>> work, Action<SavedEdit> afterSave = null)
    {
       // Files the caller named, not the ones an expansion added: only those deserve a note of their own.
       var requested = FileArguments.Absolute(arguments, _solution.Root);
@@ -93,19 +108,12 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
       if(indexingAsTheWorkBegan && JsonFormat.IsAskedFor(arguments))
          return new { error = "The solution is still loading or being indexed, so the answer could miss symbols. Ask again when GET /health says indexing is false." };
 
-      if(preparedRename == null && _tool is RenameSymbolTool rename && arguments["renames"] != null)
-      {
-         var batch = new RenameBatch(_solution.Solution, rename, arguments);
-         var sections = await batch.Run(execution, lifetime, item => RunAsync(item.Arguments, lifetime, execution, item)).ConfigureAwait(false);
-         return WithNotes(sections, Notes(disk, requested, indexingAsTheWorkBegan, SavedEdit.Nothing), false);
-      }
-
-      var unsavedBefore = EditsFiles(arguments) ? await _unsaved.Now(lifetime).ConfigureAwait(false) : null;
-      var result = preparedRename == null ? await Work(arguments, lifetime, execution).ConfigureAwait(false)
-                                          : await execution.OnMainThread(_tool.Name, preparedRename.Apply).ConfigureAwait(false);
+      var saves = savesTheEdit && EditsFiles(arguments);
+      var unsavedBefore = saves ? await _unsaved.Now(lifetime).ConfigureAwait(false) : null;
+      var result = await work(arguments).ConfigureAwait(false);
       var saved = unsavedBefore == null ? SavedEdit.Nothing : await _unsaved.SaveThoseUnsavedSince(unsavedBefore, lifetime).ConfigureAwait(false);
-      preparedRename?.AfterSave(saved);
-      var moved = _tool is IMcpFileMovingTool mover && EditsFiles(arguments)
+      afterSave?.Invoke(saved);
+      var moved = _tool is IMcpFileMovingTool mover && saves
                      ? await new FileMoves(_solution.Solution, _locks).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root).ConfigureAwait(false)
                      : [];
 

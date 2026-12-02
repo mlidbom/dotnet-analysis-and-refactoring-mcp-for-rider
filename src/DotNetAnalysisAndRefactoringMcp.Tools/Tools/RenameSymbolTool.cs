@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Renames;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
@@ -15,13 +16,18 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 /// </summary>
 /// <remarks>
 ///   ReSharper's own Rename does the work, run with no dialog: <see cref="HeadlessRenameWorkflow"/>. Its answer is the
-///   <see cref="RenameOutcome"/>'s.
+///   <see cref="RenameOutcome"/>'s. A call's <c>renames</c> are a <see cref="RenameBatch"/>.
 /// </remarks>
-public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
+public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
 {
    readonly ISolution _solution;
 
    public RenameSymbolTool(ISolution solution) => _solution = solution;
+
+   bool IMcpEditBatchTool.IsABatch(JObject arguments) => arguments["renames"] != null;
+
+   Task<object> IMcpEditBatchTool.RunTheBatch(JObject arguments, McpToolExecution execution, Lifetime lifetime, Func<IBatchedEdit, Task<object>> asACallOfItsOwn) =>
+      new RenameBatch(_solution, this, arguments).Run(execution, lifetime, asACallOfItsOwn);
 
    public string Name => "rename_symbol";
    public ToolAnnotations Annotations => ToolAnnotations.SolutionEdit;
