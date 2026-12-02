@@ -86,6 +86,17 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
+  20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on
+  disk. The next call, a small namespace rename at 20:49:50, had the disk sync ask the frontend to rescan 683 paths,
+  which it didn't answer within 5 s, and then the rename's `MakeWritable` waited on the frontend, which never executed
+  it: the backend's main thread hung there 4 minutes, past the call's 120 s timeout, which doesn't stop main-thread
+  work, until I ended the backend (pid 93988). Nothing was written. What to do, in my view: the files an edit saved
+  aren't changes on disk for the next call's sync, since their text is known; an edit waits until the frontend has
+  answered the disk sync's rescan, or refuses as Rider being busy; and the primary closes a backend whose main thread
+  has been stuck in a call past its timeout, rather than leave a write that may land later. The frontend's freeze dump
+  of 20:49:02 and the backend's `BackendThreadDump` are in the run folder `d68208bc…`.
+
 - **To install: the primary package of `7485887`** (royder-agent-rep, 2026-12-02 20:50). It is built and its catalog
   captured, in `primary/7485887`; the installed primary is still `e1a298b`, so `/health` has no `openIn` (`051c66f`)
   and a refused call isn't sent again (`03c23c5`). `tools/New-RoyderPrimaryPackage.ps1 -Install` from a checkout of
