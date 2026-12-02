@@ -17,7 +17,7 @@ from live_edit_race import call
 
 def source(names):
     parameters = ', '.join(f'int {name}' for name in names)
-    return f'internal class BatchRenameProbe {{ public int Sum({parameters}) => {" + ".join(names)}; }}\n'
+    return f'internal class BatchRenameProbe\n{{\n    public int Sum({parameters}) => {" + ".join(names)};\n}}\n'
 
 
 def measure(args, file, count, batched, round_number):
@@ -29,7 +29,7 @@ def measure(args, file, count, batched, round_number):
     elapsed = 0.0
     items = []
     for index, (old, new) in enumerate(zip(names, longer)):
-        item = dict(filePath=str(file), line=1, column=expected.index(old) + 1, newName=new)
+        item = dict(filePath=str(file), line=3, column=expected.splitlines()[2].index(old) + 1, newName=new)
         if batched:
             items.append(item)
         else:
