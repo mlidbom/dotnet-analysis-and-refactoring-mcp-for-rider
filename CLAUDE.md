@@ -90,7 +90,7 @@ Component breakdown:
 - `Tools/IMcpMainThreadTool.cs` — runs a tool as Rider runs its refactorings: main thread, read lock, its own PSI
   transaction, ReSharper's code taking the write lock where it edits. Under the write lock, ReSharper's searches that run
   on several threads are cancelled: a rename in a project referencing ASP.NET Core failed so until 2026-11-18.
-- `Tools/IMcpEditTool.cs` — `IMcpEditTool` marks tools that edit source files (refused while a file is stale; dry runs pass). `IMcpExpandableTool` lets a tool widen its arguments before any lock (e.g. `changedSince` → `filePaths` via git).
+- `Tools/IMcpEditTool.cs` — `IMcpEditTool` marks tools that edit source files (refused while a file is stale; dry runs pass). `IMcpExpandableTool` lets a tool widen its arguments before any lock (e.g. `changedSince` → `filePaths` via git). `IMcpEditBatchTool` is an edit tool whose call can be a batch of edits, each run as a call of its own, with its own disk sync and save (`rename_symbol`'s `renames`).
 - `Tools/ToolBatch.cs` — the one batch runner: `ToolBatch.Of(arguments, "filePaths", item: "filePath")?.Run(ExecuteSingle) ?? ExecuteSingle(arguments)`. Top-level arguments apply to every item; each item is isolated.
 - `SkippedElements.cs` — guard for solution-/file-wide walks: `skipped.Guard(element, () => ...)`, then append `skipped.Line`. Use it in every loop over types or members.
 
@@ -503,7 +503,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IMcpTool.cs                        # Tool interface: Name, Description, InputSchema, Execute
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)
     IMcpMainThreadTool.cs              # Marker: main thread, read lock, as Rider runs a refactoring
-    IMcpEditTool.cs                    # Markers: edits source files (stale guard); expands arguments
+    IMcpEditTool.cs                    # Markers: edits source files (stale guard); a batch of edits; expands arguments
     IMcpAsyncTool.cs                   # Read phase, then mutation phase, no lock held in between
     IMcpAlwaysLoadedTool.cs            # Marker: Claude Code loads the tool at a session's start (_meta anthropic/alwaysLoad)
     EditTransaction.cs                 # An edit tool's PSI transaction: committed, or rolled back and its files parsed anew
