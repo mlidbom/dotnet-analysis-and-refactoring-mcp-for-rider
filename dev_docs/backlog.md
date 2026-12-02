@@ -36,9 +36,7 @@ most used first, as Claude judges it:
 `list_symbols_in_file` lists a lambda as `anonymous method Lambda Expression(it:IDeclaration)`, which no agent goes to.
 `list_solutions` answers JSON, which the symbol linker reads.
 
-`rename_symbol` takes one symbol a call, and agents renaming a concept rename many locals and lambda parameters
-(session-becomes-aigent, 2026-12-02, asking for a batch). A batch would resolve every position to its element before
-renaming any, since each rename shifts the columns after it. ReSharper also reports "Parameter with the same name
+`rename_symbol` (session-becomes-aigent, 2026-12-02): ReSharper reports "Parameter with the same name
 already exists" for a lambda parameter renamed to the name of a sibling lambda's in the same LINQ chain, whose scopes
 C# keeps apart: agents pass `applyDespiteConflicts`, and the answer could say that this conflict is often ReSharper's
 alone.

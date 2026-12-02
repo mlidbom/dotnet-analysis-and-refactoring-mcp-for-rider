@@ -9,6 +9,10 @@ plugin is a fork of.
 
 ## [Unreleased]
 
+- `rename_symbol` accepts up to 16 `renames` per call. Give each symbol or position as it was before the first edit.
+  The answer reports each rename, preview or refusal in order, including the files it changed. Each edit uses the
+  same disk synchronization and save as a single rename.
+
 ### Added
 
 - `tools/list` now tells MCP clients which tools only read the solution, including code completion, and which can edit files or reload projects. The same annotations reach clients when a peer supplies the tool list.

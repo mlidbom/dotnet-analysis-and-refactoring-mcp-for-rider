@@ -2,8 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using JetBrains.Application;
 using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
@@ -41,34 +39,11 @@ public sealed class ToolBatch
          ? new ToolBatch(arguments, array, items, item)
          : null;
 
-   public string Run(Func<JObject, object> single)
-   {
-      var text = new StringBuilder();
-      for(var index = 0; index < _items.Count; index++)
-      {
-         var item = _items[index];
-         if(index > 0)
-            text.Append('\n').Append('\n');
+   public string Run(Func<JObject, object> single) =>
+      string.Join("\n\n", Items.Select(it => it.Section(it.Isolated(() => single(it.Arguments))))).TrimEnd();
 
-         text.Append($"=== [{index + 1}/{_items.Count}] {Label(item)} ===").Append('\n');
-         text.Append(ToolText.Of(Isolated(single, Arguments(item), Label(item))));
-      }
-
-      return text.ToString().TrimEnd();
-   }
-
-   static object Isolated(Func<JObject, object> single, JObject arguments, string label)
-   {
-      try
-      {
-         return single(arguments);
-      }
-      catch(Exception exception) when(exception is not OperationCanceledException)
-      {
-         Interruption.Current.CheckAndThrow();
-         return new { error = ToolFailure.Logged(exception, label) };
-      }
-   }
+   internal IEnumerable<ToolBatchItem> Items =>
+      _items.Select((item, index) => new ToolBatchItem(Arguments(item), Label(item), index + 1, _items.Count));
 
    JObject Arguments(JToken item)
    {

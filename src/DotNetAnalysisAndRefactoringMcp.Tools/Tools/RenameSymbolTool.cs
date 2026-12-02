@@ -41,7 +41,10 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       "(line/column), plus the required 'newName'. Returns any conflicts the refactoring detected, and the files it " +
       "changed, saved before it answers. Set 'dryRun' to true to preview conflicts and affected files WITHOUT " +
       "modifying any code or renaming any file. A rename with an error conflict, such as a usage ReSharper can't " +
-      "update correctly, is not applied unless 'applyDespiteConflicts' is true.";
+      "update correctly, is not applied unless 'applyDespiteConflicts' is true. " +
+      $"Pass 1 to {RenameBatch.MaximumSize} items in 'renames' for a batch. Use positions and symbolNames from before the first edit. " +
+      "Each item reports its result in order and a conflict refuses only its item. Set dryRun and applyDespiteConflicts on the whole call. " +
+      "Disk synchronization and saving run for each edit. Use smaller batches for costly solution-wide renames.";
 
    public object InputSchema => new
                                 {
@@ -54,32 +57,57 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
                                                    line = new { type = "integer", description = "1-based line number of the symbol" },
                                                    column = new { type = "integer", description = "1-based column number of the symbol" },
                                                    newName = new { type = "string", description = "The new name for the symbol (required)." },
+                                                   renames = new
+                                                             {
+                                                                type = "array",
+                                                                minItems = 1,
+                                                                maxItems = RenameBatch.MaximumSize,
+                                                                items = new
+                                                                        {
+                                                                           type = "object",
+                                                                           additionalProperties = false,
+                                                                           properties = new
+                                                                                        {
+                                                                                           symbolName = new { type = "string" },
+                                                                                           kind = new { type = "string" },
+                                                                                           filePath = new { type = "string" },
+                                                                                           line = new { type = "integer" },
+                                                                                           column = new { type = "integer" },
+                                                                                           newName = new { type = "string" }
+                                                                                        },
+                                                                           required = new[] { "newName" }
+                                                                        }
+                                                             },
                                                    dryRun = new { type = "boolean", description = "When true, detect conflicts and report affected files WITHOUT applying any changes. Default: false." },
                                                    applyDespiteConflicts = new { type = "boolean", description = "Apply the rename even when ReSharper reports error conflicts, which leave usages it couldn't update correctly to fix by hand. Default: false." }
                                                 },
-                                   required = new[] { "newName" }
                                 };
 
    public object Execute(JObject arguments)
    {
+      var (named, error) = Resolve(arguments);
+      return error ?? Rename(named, arguments);
+   }
+
+   internal (IDeclaredElement Named, object Error) Resolve(JObject arguments)
+   {
       var newName = arguments["newName"]?.ToString();
       if(string.IsNullOrWhiteSpace(newName))
-         return new { error = "'newName' is required and must be a non-empty string." };
+         return (null, new { error = "'newName' is required and must be a non-empty string." });
 
-      var dryRun = arguments["dryRun"]?.Value<bool>() ?? false;
-      var applyDespiteConflicts = arguments["applyDespiteConflicts"]?.Value<bool>() ?? false;
-
-      var (named, error) = PsiHelpers.ResolveFromArgs(
+      return PsiHelpers.ResolveFromArgs(
          _solution,
          arguments["symbolName"]?.ToString(),
          arguments["kind"]?.ToString(),
          arguments["filePath"]?.ToString(),
          arguments["line"]?.Value<int>() ?? 0,
          arguments["column"]?.Value<int>() ?? 0);
+   }
 
-      if(error != null) return error;
-
-      var request = new RenameRequest(named, newName, isADryRun: dryRun, appliesDespiteConflicts: applyDespiteConflicts);
+   internal object Rename(IDeclaredElement named, JObject arguments, Action<RenamedFile> followFile = null)
+   {
+      var request = new RenameRequest(named, arguments["newName"].ToString(), isADryRun: arguments["dryRun"]?.Value<bool>() ?? false,
+                                      appliesDespiteConflicts: arguments["applyDespiteConflicts"]?.Value<bool>() ?? false);
       if(request.KeepsTheName)
          return $"{request.Symbol} is named {request.NewName} already: nothing to rename.";
 
@@ -91,7 +119,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
          return new { error = $"Symbol '{request.OldName}' cannot be renamed: ReSharper finds no element for its rename to start from." };
 
       if(declaredElement is INamespace @namespace)
-         return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime));
+         return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime), followFile);
 
       // Every factory that applies to the element, as Rider asks: until 2026-12-02 only the generic one.
       var availability = RenameRefactoringService.Instance.CheckRenameAvailability(declaredElement);
@@ -101,7 +129,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       if(declaredElement.GetSourceFiles().FirstOrDefault()?.ResolveContext == null)
          return new { error = $"Symbol '{request.OldName}' has no source file; only source-defined symbols can be renamed." };
 
-      return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime));
+      return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime), followFile);
    }
 
    /// <summary>
@@ -128,7 +156,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
    ///   Renames <paramref name="element"/> as <paramref name="request"/> asks, with the rename of Rider's that
    ///   <paramref name="headlessRename"/> sets up for a lifetime, and answers with the <see cref="RenameOutcome"/>.
    /// </summary>
-   object Rename(IDeclaredElement element, RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename)
+   object Rename(IDeclaredElement element, RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename, Action<RenamedFile> followFile = null)
    {
       using var lifetime = new LifetimeDefinition();
       using var compilationContext = CompilationContexts.For(element);
@@ -159,6 +187,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditTool
       if(request.IsADryRun) return outcome.Previewed();
       if(!renamedTheCode) return outcome.NotCompleted();
       var files = workflow.RenameTheFiles();
+      if(followFile != null)
+         foreach(var file in files.Renamed) followFile(file);
       return outcome.Applied(files, CrefsLeftBehind.After(_solution, request.OldName));
    }
 

@@ -183,7 +183,7 @@ Mutation-capable tools (main-thread execution, with dispatch controlled by the m
 
 | Tool | Marker | Description |
 |------|--------|-------------|
-| `rename_symbol` | `IMcpMainThreadTool` | Semantic solution-wide rename via `RenameRefactoring`, a namespace's via `RenameNamespaceWorkflow`, a tuple element's via `RenameTupleComponentWorkflow` (`Renames/IHeadlessRename`); manages its own transaction to support `dryRun` rollback |
+| `rename_symbol` | `IMcpMainThreadTool` | Semantic solution-wide rename via `RenameRefactoring`, a namespace's via `RenameNamespaceWorkflow`, a tuple element's via `RenameTupleComponentWorkflow` (`Renames/IHeadlessRename`). Takes one rename or a `renames` batch, with a separate transaction for each item and rollback for `dryRun` |
 | `move_type_to_namespace` | `IMcpMainThreadTool` | `MoveToNamespaceWorkflow` headless; checks the declaration moved, adds usings for extension-method callers, moves the file to its namespace's folder |
 | `generate_members` | `IMcpWriteTool` | Generate members via `GeneratorWorkflowFactory`; relies on the framework's auto-commit transaction |
 | `apply_quick_fix` | `IMcpAsyncTool` | Apply a bulb action via `BulbActionExecutor` (which self-transacts) |
@@ -241,6 +241,12 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
 - **File-based tools** (`get_file_errors`, `list_symbols_in_file`, `fix_usings`, `format_file`) accept a `filePaths` array of strings.
 - **`search_symbol`** accepts a `queries` array of strings.
 - **`browse_namespace`** accepts a `namespaceNames` array of strings.
+- **`rename_symbol`** accepts 1–16 `renames`, each with `newName` and either `symbolName` (optionally `kind`) or
+  `filePath`, `line` and `column`. Give every target as it is before the first rename. The batch tracks them through
+  column shifts and file renames. Top-level `dryRun` previews each item against the original code and
+  `applyDespiteConflicts` applies to every item. Results follow input order. An error conflict refuses its own item.
+  Each actual rename has its own disk sync, main-thread turn and save. If the save reports a problem, later edits
+  are listed as unattempted. The ordinary call timeout still applies. Use smaller batches for expensive renames.
 
 Results are concatenated with `=== [N/total] label ===` separators. Shared options (e.g. `maxResults`, `kinds`, `mode`) are specified at the top level and apply to all items. Single-input parameters remain for backward compatibility.
 

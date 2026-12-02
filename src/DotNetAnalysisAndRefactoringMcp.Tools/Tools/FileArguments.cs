@@ -7,7 +7,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 
 /// <summary>
 ///   The files a tool call names, by the argument names every tool shares: <c>filePath</c>, <c>filePaths</c> and
-///   <c>symbols[].filePath</c>.
+///   the <c>filePath</c> of each item of <c>symbols</c> or <c>renames</c>.
 /// </summary>
 public static partial class FileArguments
 {
@@ -29,10 +29,11 @@ public static partial class FileArguments
             yield return path;
       }
 
-      if(arguments["symbols"] is JArray symbols)
+      foreach(var key in new[] { "symbols", "renames" })
       {
-         foreach(var symbol in symbols.OfType<JObject>())
-            yield return symbol["filePath"];
+         if(arguments[key] is JArray items)
+            foreach(var item in items.OfType<JObject>())
+               yield return item["filePath"];
       }
    }
 }
