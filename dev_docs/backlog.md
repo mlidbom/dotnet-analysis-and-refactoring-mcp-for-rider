@@ -91,6 +91,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **Finding an indexer's usages takes half a minute in a solution of real size** (realistic-fixture, 2026-12-03). With
+  the 2,100 files of C# of Compze in the fixture solution, `find_usages` of the indexer of `Shapes.Drawing.Sketch` took
+  28 s and 35 s in the sandbox, called twice in a row, where `find_usages` of `IShape.Area` took 28 ms. The incoming
+  call tree from `Circle.Area` meets the indexer at its second level and takes as long: 26 ms with `maxDepth` 1, 35 s
+  with 2. My guess, unchecked: an indexer has no name in the code that calls it, so ReSharper's word index can't narrow
+  the search, and `Finder.FindReferences` over the solution reads every file. I don't know whether Rider's own Find
+  Usages is as slow. It costs a full run of the specifications about two of its eight minutes, through the call trees
+  from `Circle.Area`. `AtRealSize.When_finding_the_usages_of_an_indexer` is skipped on it.
+
 - **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
   20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on
   disk. The next call, a small namespace rename at 20:49:50, had the disk sync ask the frontend to rescan 683 paths,
