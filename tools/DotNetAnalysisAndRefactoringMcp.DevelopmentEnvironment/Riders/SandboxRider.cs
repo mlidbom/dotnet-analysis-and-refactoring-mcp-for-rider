@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Desktops;
+using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -81,6 +82,12 @@ public sealed class SandboxRider
    ///   sandbox's folder, which <see cref="ThePeer"/> serves too, as the everyday Riders share theirs.
    /// </summary>
    public ToolsBuilds Tools => new(Path.Combine(LocalApplicationData, FolderName, "tools"));
+
+   /// <summary>
+   ///   The records of the calls the sandbox's tools answered, beside its <see cref="Tools"/>: the first sandbox's, which
+   ///   <see cref="ThePeer"/> appends to too, as it serves the first one's tools.
+   /// </summary>
+   public ToolCallRecordFile ToolCallRecords => new(Path.Combine(LocalApplicationData, FolderName, "calls"));
 
    /// <summary>
    ///   Puts <paramref name="build"/> in the sandbox. Only its tools if the sandbox has its plugin already, which it serves

@@ -154,6 +154,20 @@ the project model: a file it moved into a folder new to an SDK-style project bec
 it is an in-memory edit, the document counts as unsaved, and Rider's autosave later writes it over disk. Observed:
 it reverted a file the agent had just restored. `tests/live_disk_sync.py` checks for this.
 
+### Call records (`ToolCallRecords/`)
+
+`ToolCall` appends a line of JSON for every call to `calls\calls.jsonl` beside the folder of tools builds the Rider
+serves: `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls` for the everyday Riders and the standalone primary's
+private Rider, `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcpSandbox\calls` for the sandbox and its peer. A record has
+the time the call began, the solution, the tool, how many files the arguments named, the total time and each step's
+in milliseconds (`expand`, `diskSync`, `indexing`, `work`, `save`, `fileMoves`, those the call ran), and whether it
+answered with an error: an object with an `error`, or a throw, the timeout included. Each edit of a batch
+(`IMcpEditBatchTool`) runs as a call of its own and has a record of its own, with `batch`, the batch's `id`, and `edit`,
+its place in it; the batch's record has `edits`, and its `work` holds every edit's time. A writer holds the file alone
+for its line, the others retrying on the sharing violation; past 10 MB it becomes `calls.1.jsonl`. Read them with the
+development tools' `calls [--since 2h] [--tool rename_symbol] [--sandbox]`: per tool, the count, the errors, the median
+and 90th-percentile total, and each step's median.
+
 ## Tools
 
 | Tool | Description |
@@ -495,6 +509,10 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     SavedEdit.cs                       # What became of an edit's files once saved: the two above
     FileMoves.cs                       # Files an edit moves, moved on disk after the save; FileMove.cs is one of them
     Rescans.cs                         # Rider's frontend asked to rescan paths (FileSystemModel.RefreshPaths)
+  ToolCallRecords/                     # How long each call took, step by step (see "Call records" above)
+    ToolCallRecord.cs                  # One call's record: its steps timed, whether it was an error; a batch's edits' own records
+    ToolCallStep.cs                    # The steps a call runs, in order: expand, disk sync, indexing, work, save, file moves
+    ToolCallRecordFile.cs              # The JSON-lines file every Rider of one Royder appends to: held alone per line, rotated at 10 MB
   Tools/
     ToolsEntryPoint.cs                 # Answers the host's requests; the host knows it by name
     McpTools.cs                        # The tools a solution is served with, created anew for every request
@@ -539,6 +557,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     ApplySuggestionsTool.cs            # apply_suggestions — file-wide scoped quick-fixes by inspection id
     ReloadProjectsTool.cs              # reload_projects — ISolutionHost.ReloadProjectsAsync, waited for via LoadEvents
 tools/                                 # development tools: the sandbox Rider, deploying (see .claude/rules)
+  DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/ToolCallRecords/  # the call records read, and summed per tool (ToolCallTimings)
+  DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
 tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there, copied as a git repository of one commit
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator/  # its Shapes project's source generator, built with the specifications, put in each copy

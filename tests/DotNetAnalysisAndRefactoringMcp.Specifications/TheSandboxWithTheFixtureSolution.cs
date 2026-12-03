@@ -2,6 +2,7 @@ using System.Text.Json;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
+using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords;
 
 namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 
@@ -82,6 +83,17 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    ///   call. Returns the new build's name.
    /// </summary>
    public string DeployTheToolsAgain() => _sandbox.Tools.Deploy(_build);
+
+   /// <summary>
+   ///   The records of the tool calls that <paramref name="calls"/> makes, as the sandbox's tools appended them: those of
+   ///   calls that began after it began. Specifications run one at a time, so no other call's are among them.
+   /// </summary>
+   public IReadOnlyList<ToolCallRecord> RecordsOfTheCallsMadeBy(Action calls)
+   {
+      var before = DateTimeOffset.UtcNow;
+      calls();
+      return [.. _sandbox.ToolCallRecords.Records().Where(it => it.Time >= before)];
+   }
 
    /// <summary>The full path of a file of the fixture solution's copy, given its path within the solution.</summary>
    public string PathOf(string pathInTheSolution) => Path.GetFullPath(Path.Combine(_solutionFolder, pathInTheSolution));
