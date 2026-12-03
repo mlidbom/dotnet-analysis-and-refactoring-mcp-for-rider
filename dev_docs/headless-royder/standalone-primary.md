@@ -125,6 +125,8 @@ On this machine, `tools/New-RoyderPrimaryPackage.ps1 -Install` does all of it, f
 ./tools/New-RoyderPrimaryPackage.ps1 -Install
 ~~~
 
+It first runs the checks that need no Rider, `tools/Test-RoyderPrimaryWithoutRider.ps1` (see Verification), and
+packages nothing when one fails. Without `-Install` it builds the package and captures its catalog, and installs nothing.
 It builds into `%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp/primary/<commit>`, then captures the catalog with a
 temporary settings file beside it. That file has no `desktopPort`, so the capture opens its own private Rider rather
 than verifying the desktop's build. It uses ports other than the running primary's (24930, 24931 and 24941) and a
@@ -212,7 +214,28 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 
 ## Verification
 
-With a built package, the following test creates a disposable repository and exercises the public HTTP endpoint.
+**The checks that need no Rider** run before every package, in about 30 seconds: `tools/Test-RoyderPrimaryWithoutRider.ps1`,
+which `New-RoyderPrimaryPackage.ps1` runs first, and which runs alone too. Until 2026-12-03 nothing ran them:
+`verify_cold_discovery.py` failed on every run from 2026-11-22 to 2026-11-29, and nobody noticed.
+
+- `tests/Royder.Primary.Specifications`: the primary's logic, with no Rider and in seconds. How `/health` merges the
+  Riders' rows (`PrimaryHealth`), how `tools/list` merges the Riders' tools and the pinned catalog's, what a warm-up waits
+  for by the private Rider's row of the solution, the settings and pinned catalogs the primary refuses, which
+  repositories it trusts, and the registered worktree a file is in, with real Git repositories.
+- `tests/headless/verify_cold_discovery.py`: with no Rider, discovery is answered at once, a desktop Rider's port
+  opening and closing is noticed at the next request, a call is sent again while that port changes hands, and a stop
+  waits for the call in flight.
+- `tests/headless/verify_answer_deadline.py`: a tool call is answered by the deadline while a slow Rider goes on, and a
+  call Rider answers in time passes its answer on.
+- `tests/headless/verify_record_replacement.ps1`: the private Rider's launcher replaces its records while readers have
+  them open.
+
+The two Python checks run the primary built from the working tree against stand-ins for desktop Rider, with the
+installed settings' pinned catalog (`-Settings` names others).
+
+**The checks that need a Rider** take minutes and are run by hand: before installing a package built on a new Rider,
+and after a change to how the primary opens, routes or closes solutions. With a built package, the following test
+creates a disposable repository and exercises the public HTTP endpoint.
 It checks two racing first calls, generated source references in each worktree, independent removal and replacement,
 and release of the final idle host. Include `--main-checkout` to exercise a real rename in the main checkout, check
 its existing project settings byte-for-byte and timestamp-for-timestamp, and verify that a removal request leaves
@@ -225,7 +248,7 @@ python -B tests/headless/verify_on_demand.py --primary C:/Royder/packages/curren
 ~~~
 
 The ordinary Rider regression suite is `dotnet test tests/DotNetAnalysisAndRefactoringMcp.Specifications`.
-With the same installed settings, `tests/headless/verify_cold_discovery.py` exercises cold discovery, measures
-requests with an absent ordinary endpoint, and verifies detection when that endpoint appears and disappears.
-With an ordinary Rider running, `tests/headless/verify_ordinary_routing.py` also compares the two endpoints'
-solution lists and JSON declarations for a specified solution and symbol.
+With an ordinary Rider running, `tests/headless/verify_ordinary_routing.py` compares the two endpoints'
+solution lists and JSON declarations for a specified solution and symbol. `tests/headless/verify_source_generator_readiness.py`
+checks, with the installed Rider, that `/health` reports source generators' readiness on a cold open, and
+`tests/headless/watch_public_port.py` calls the installed primary throughout an install and says whether any call failed.

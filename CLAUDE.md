@@ -581,6 +581,10 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
 tools/                                 # development tools: the sandbox Rider, deploying (see .claude/rules)
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/ToolCallRecords/  # the call records read, and summed per tool (ToolCallTimings)
   DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
+src/Royder.Primary/                    # the standalone primary: dev_docs/headless-royder/standalone-primary.md
+tools/Test-RoyderPrimaryWithoutRider.ps1  # the primary's checks that need no Rider, which every primary package runs first
+tests/Royder.Primary.Specifications/   # the primary's logic, such as how /health merges the Riders' rows: no Rider, seconds
+tests/headless/                        # the primary run as a process: with stand-ins for Rider, or with a Rider, by hand
 tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there, copied as a git repository of one commit
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator/  # its Shapes project's source generator, built with the specifications, put in each copy
@@ -597,6 +601,15 @@ running backend has the DLL mapped, and copying over it corrupted the mapped ima
 range" on a watcher thread).
 
 Override port: `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT=9999`
+
+### Checking the standalone primary
+
+`tools/Test-RoyderPrimaryWithoutRider.ps1` runs the primary's checks that need no Rider, in about 30 seconds: its
+specifications, `tests/Royder.Primary.Specifications`, and the headless checks with stand-ins for Rider,
+`verify_cold_discovery.py`, `verify_answer_deadline.py` and `verify_record_replacement.ps1`. `New-RoyderPrimaryPackage.ps1`
+runs it before it packages, and packages nothing when one fails. Logic of the primary that only a running Rider reaches
+is taken out, as `PrimaryHealth` was, so that its specifications reach it. The checks that need a Rider, such as
+`verify_on_demand.py`, are run by hand: `dev_docs/headless-royder/standalone-primary.md`'s Verification says when.
 
 ## Publishing
 

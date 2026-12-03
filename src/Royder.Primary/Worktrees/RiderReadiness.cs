@@ -21,7 +21,7 @@ sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog, Rider
          var health = await backend.Health(cancel);
          var row = (health?["solutions"] as JArray)?.OfType<JObject>().SingleOrDefault(it =>
             RegisteredWorktree.SamePath((string?)it["path"], worktree.SolutionPath));
-         var waitingFor = WhatRiderHasYetToDo(row);
+         var waitingFor = WhatRiderHasYetToDo(row, catalog.HostHash);
          if(waitingFor == null) return;
          warmUp.WaitsFor(waitingFor);
          await Task.Delay(250, cancel);
@@ -30,14 +30,14 @@ sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog, Rider
 
    /// <summary>
    ///   What Rider has yet to do, by <paramref name="row"/>, its health of the solution, before it can answer for the
-   ///   solution: null when nothing.
+   ///   solution with the tools built against <paramref name="stagedHost"/>, the packaged host's hash: null when nothing.
    /// </summary>
-   string? WhatRiderHasYetToDo(JObject? row)
+   public static string? WhatRiderHasYetToDo(JObject? row, string stagedHost)
    {
       if(row == null) return "Rider's backend to register the solution";
       if(row["healthFailed"] != null) return "Rider to report the solution's state, which it failed to";
       if((bool?)row["indexing"] != false) return "Rider to finish indexing it";
-      if((string?)row.SelectToken("tools.build") == null || (string?)row.SelectToken("tools.host") != catalog.HostHash) return "Rider to serve the staged tools";
+      if((string?)row.SelectToken("tools.build") == null || (string?)row.SelectToken("tools.host") != stagedHost) return "Rider to serve the staged tools";
       var generators = row.Property("sourceGeneratorsReady");
       if(generators == null) throw new InvalidOperationException("This managed Rider build does not report source generator readiness.");
       return generators.Value.Type == JTokenType.Null || (bool?)generators.Value == true
