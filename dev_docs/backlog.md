@@ -111,6 +111,13 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
     answer failed with "being used by another process"; in the same run its `Displacement.cs` was missing when the
     specification began. If Rider still holds a file a rename renamed when Royder answers, an agent's read right after
     can fail the same way, so it may be Royder's, not the specification's.
+  - `When_a_batch_of_renames_runs_out_of_time` on 4b51651: after the class rename had renamed `ManyParameters.cs` to
+    `ManyCoordinates.cs`, the ninth parameter's rename answered "WARNING: ... on disk doesn't hold this edit's result",
+    the file "differs from line 1: \"\" on disk": Royder read it empty. So the batch stopped with "Not attempted: check
+    the files reported by the earlier rename", while the file ended right. Most likely Royder's check
+    (`FileNotTheEditsResult`, through `DiskText`) read the file while Rider's frontend was writing it: a false warning
+    that an agent acts on. The first two look like the same race, read from the specification's side.
+  The failing runs' logs, while the hub keeps them: `C:\Dev\AgentTMP\optimize-royder-flaky-batch-specs\`.
 
 - **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
   20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on
