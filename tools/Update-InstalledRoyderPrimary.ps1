@@ -19,12 +19,16 @@ $publicUrl = "http://127.0.0.1:$($current.port)/health"
 $taskName = 'RoyderPrimary'
 
 function Get-Listener {
-   $socket = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $current.port -State Listen -ErrorAction SilentlyContinue
-   if (!$socket) { return }
+   # .NET's table of listeners has the port also once the process that bound it has ended, after a hand-over, which
+   # Get-NetTCPConnection leaves out: on 2026-12-03 an update refused, finding no listener while the primary served.
+   $listening = [Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners() |
+      Where-Object { $_.Port -eq $current.port -and $_.Address.Equals([Net.IPAddress]::Loopback) }
+   if (!$listening) { return }
    # The TCP table names the process that bound the port first, also once that primary has handed the port over and
-   # ended. A primary that hands its port over names its own process in its health.
+   # ended. A primary that hands its port over names its own process in its health; one before 2026-11-28 doesn't.
    $serving = (Invoke-RestMethod $publicUrl -NoProxy -TimeoutSec 15).primary
-   Get-Process -Id ($serving ? $serving.processId : $socket.OwningProcess)
+   Get-Process -Id ($serving ? $serving.processId :
+      (Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $current.port -State Listen).OwningProcess)
 }
 
 function Stop-Primary([string]$Executable) {
