@@ -137,6 +137,8 @@ they have closed, which they do after 30 idle minutes (`idleSeconds`), for an ho
 `Update-InstalledRoyderPrimary.ps1 -CloseOpenProjects` doesn't wait: the previous primary closes them as it stops,
 once the calls in flight are answered, and their agents' next calls open them again, cold. Projects in a journal
 whose private Rider runs nothing any more, its run stopped or failed with no process left, count as closed.
+Shutdown cancels any warm-ups still in progress and waits for them to close their projects and finish writing
+the worktree journal before it recovers that journal and releases the profile.
 
 **When the running primary can't close its projects,** as on 2026-11-24 when every close failed, the update would
 wait out its hour. Stop it by hand first, then update: `Disable-ScheduledTask -TaskName RoyderPrimary`, end

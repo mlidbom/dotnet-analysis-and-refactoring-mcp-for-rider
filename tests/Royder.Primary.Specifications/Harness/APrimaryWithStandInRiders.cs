@@ -26,6 +26,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
    readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("royder-primary-");
    readonly HttpClient _http = PrimaryServices.RiderClient();
    IHost? _primary;
+   Task? _stopping;
 
    protected APrimaryWithStandInRiders()
    {
@@ -154,6 +155,8 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
 
    string InTheFolder(string relativePath) => Path.Combine(_folder.FullName, relativePath);
 
+   protected Task StopThePrimary() => _stopping ??= _primary!.StopAsync();
+
    public async ValueTask DisposeAsync()
    {
       try
@@ -164,7 +167,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
          using var primary = _primary;
          desktopRiders.AnswersItsHeldCalls();
          privateRider.AnswersItsHeldCalls();
-         if(primary != null) await primary.StopAsync();
+         if(primary != null) await StopThePrimary();
       }
       finally
       {

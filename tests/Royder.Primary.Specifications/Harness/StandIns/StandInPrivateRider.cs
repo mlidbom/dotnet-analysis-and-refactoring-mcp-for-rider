@@ -16,7 +16,6 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    readonly ConcurrentQueue<string> _opened = new();
    readonly ConcurrentQueue<Closing> _closed = new();
    int _healthPolls;
-   TaskCompletionSource _opensProceed = CompletedGate();
 
    /// <summary>A close the primary asked for: the solution, and whether its project's private settings were discarded.</summary>
    public sealed record Closing(string Solution, bool Discarded);
@@ -41,16 +40,24 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    /// <summary>Why it fails to open a solution, when a specification has it fail.</summary>
    public string? FailsToOpenBecause { get; set; }
 
-   /// <summary>Holds each open until <see cref="LetTheOpensProceed"/>, as a Rider still opening a solution does.</summary>
-   public void HoldsTheOpens() => _opensProceed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+   /// <summary>What the private Rider is still doing for an open, including finishing a cancelled open command.</summary>
+   public Func<CancellationToken, Task> WhileOpening { private get; set; } = _ => Task.CompletedTask;
 
-   public void LetTheOpensProceed() => _opensProceed.TrySetResult();
+   /// <summary>Holds each open until the returned action releases it or the primary cancels it.</summary>
+   public Action HoldTheOpens()
+   {
+      var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+      WhileOpening = gate.Task.WaitAsync;
+      return gate.SetResult;
+   }
+
+   public Action? OnStopping { private get; set; }
 
    public async Task OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
    {
       _opened.Enqueue(solutionPath);
       Running = true;
-      await _opensProceed.Task.WaitAsync(cancellation);
+      await WhileOpening(cancellation);
       if(FailsToOpenBecause != null) throw new InvalidOperationException(FailsToOpenBecause);
       _open[solutionPath] = solutionPath;
    }
@@ -64,6 +71,7 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
 
    public Task StopAsync(CancellationToken cancellation)
    {
+      OnStopping?.Invoke();
       Running = false;
       return Task.CompletedTask;
    }
@@ -90,10 +98,4 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
 
    protected override string Answer(string tool, JObject arguments) => $"The private Rider answered {tool} for {arguments["solutionName"]}";
 
-   static TaskCompletionSource CompletedGate()
-   {
-      var gate = new TaskCompletionSource();
-      gate.SetResult();
-      return gate;
-   }
 }

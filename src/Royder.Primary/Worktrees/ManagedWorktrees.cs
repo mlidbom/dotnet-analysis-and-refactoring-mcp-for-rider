@@ -314,6 +314,8 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
    public override async Task StopAsync(CancellationToken cancel)
    {
       await base.StopAsync(cancel);
+      // ApplicationStopping cancels warm-ups. Their cleanup needs _changes and can still write the journal.
+      await Task.WhenAll(_starting.Values.Select(it => it.WaitUntilFinished())).WaitAsync(cancel);
       await _changes.WaitAsync(cancel);
       try
       {

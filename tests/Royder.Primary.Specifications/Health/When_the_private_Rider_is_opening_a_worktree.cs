@@ -15,7 +15,7 @@ public class When_the_private_Rider_is_opening_a_worktree : APrimaryWithStandInR
    public override async ValueTask InitializeAsync()
    {
       await base.InitializeAsync();
-      PrivateRider.HoldsTheOpens();
+      var letTheOpensProceed = PrivateRider.HoldTheOpens();
       var opening = CallNamingAFileIn(Repositories.Named);
       try
       {
@@ -24,7 +24,7 @@ public class When_the_private_Rider_is_opening_a_worktree : APrimaryWithStandInR
       }
       finally
       {
-         PrivateRider.LetTheOpensProceed();
+         letTheOpensProceed();
          await opening;
       }
    }

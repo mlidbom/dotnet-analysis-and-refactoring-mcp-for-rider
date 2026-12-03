@@ -50,7 +50,7 @@ public class A_call_for_a_worktree_the_private_Rider_opens : APrimaryWithStandIn
 
    public class while_Rider_opens_the_solution : while_the_warm_up_is_waiting
    {
-      public while_Rider_opens_the_solution() => PrivateRider.HoldsTheOpens();
+      public while_Rider_opens_the_solution() => PrivateRider.HoldTheOpens();
 
       protected override bool ReachedTheWait => PrivateRider.Opened.Length > 0;
 
