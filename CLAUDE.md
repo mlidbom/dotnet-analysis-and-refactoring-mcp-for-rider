@@ -262,7 +262,7 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   Each actual rename has its own disk sync, main-thread turn and save. If the save reports a problem, later edits
   are listed as unattempted. The 100 is for the answer's size (`RenameBatch.MaximumSize`): 100 parameter renames
   answer about 30,000 characters.
-- **A batch of edits has a time budget** (`Tools/BatchTimeBudget.cs`), not a count: an edit starts only while the
+- **A batch of edits has a time budget** (`Tools/BatchTimeBudget.cs`): an edit starts only while the
   time since the tools took up the call, plus the slowest edit of the batch so far, is under 40 seconds, so that the
   answer arrives before the standalone primary's 55 seconds, after which MCP clients give up. Each rename it didn't
   start says so in its place, with the item to send it again as: at the position its declaration's name or caret has

@@ -35,6 +35,11 @@ public sealed class McpToolExecution
    ///   How long ago the tools took up the call. Not counted: the time the call spent on its way to them, such as the
    ///   standalone primary's opening its solution first.
    /// </summary>
+   /// <remarks>
+   ///   refactor: the call's <see cref="ToolCallRecords.ToolCallRecord"/> times the call too, from a moment before this
+   ///   execution is created, with a clock of its own. One clock of the call should serve both: such as this one, given
+   ///   the record's, which <c>ToolCall</c> would pass it.
+   /// </remarks>
    public TimeSpan SinceTheCallBegan => _sinceTheCallBegan.Elapsed;
 
    /// <remarks>
