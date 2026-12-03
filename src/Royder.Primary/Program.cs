@@ -88,7 +88,7 @@ app.Use(async (context, next) =>
    if(publicPort.HasBeenHandedOver) context.Response.Headers.Connection = "close";
    await next(context);
 });
-app.MapGet("/health", async (PrimaryRequests requests, CancellationToken cancel) => Json(await requests.Health(cancel)));
+app.MapGet("/health", async (PrimaryRequests requests, CancellationToken cancel) => Json((await requests.Health(cancel)).Json));
 app.MapGet("/", (HttpResponse response, ToolCatalogEvents events, CancellationToken cancel) => events.Stream(response, cancel));
 app.MapDelete("/", () => Results.NoContent());
 app.MapPost("/", async (HttpRequest httpRequest, PrimaryRequests requests, CancellationToken cancel) =>

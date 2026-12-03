@@ -23,11 +23,17 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    const string SolutionName = "Full .sln/.slnx path to open a trusted checkout on demand, or an open solution's name or unique path segment. "
                              + "Omit when file paths identify the target or it is the only open solution.";
 
-   public async Task<JArray> Listed(CancellationToken cancel)
+   public async Task<JArray> Listed(CancellationToken cancel) => Listed(await ordinary.Tools(cancel), await ManagedTools(cancel), pinned.Tools);
+
+   /// <summary>
+   ///   The tools the primary lists, from those the desktop Riders and the private Rider list now, each null while it
+   ///   lists none, and those of the pinned catalog: one tool of each name, as the desktop Riders define it, else the
+   ///   private Rider, else the pinned catalog, and the worktree lifecycle operations. Every solution selector, a tool's
+   ///   <c>solutionName</c>, is described as the primary selects a solution.
+   /// </summary>
+   public static JArray Listed(JArray? desktopRiders, JArray? privateRider, JArray pinnedTools)
    {
-      var desktop = await ordinary.Tools(cancel) ?? [];
-      var managed = await ManagedTools(cancel) ?? [];
-      var tools = desktop.Concat(managed).Concat(pinned.Tools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
+      var tools = (desktopRiders ?? []).Concat(privateRider ?? []).Concat(pinnedTools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
       var listed = new JArray(tools,
          ManagementTool(Warm, "Optionally open a trusted checkout ahead of the first analysis call. Pass its absolute solution filename and wait for readiness."),
          ManagementTool(Close, "Close the managed Rider project. Answers Closed once its backend and workers exited, or Still closing: call again to wait on. The worktree stays on disk."));
