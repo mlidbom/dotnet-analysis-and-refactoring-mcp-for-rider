@@ -128,12 +128,21 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
    static string Seconds(TimeSpan time) => $"{time.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s";
 
-   Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record) =>
-      _tool is IMcpEditBatchTool batching && batching.IsABatch(arguments)
-         // The batch's edits each save themselves, as calls of their own.
-         ? RunInSyncWithDisk(arguments, execution, record, savesTheEdit: false,
-                             work: synced => batching.RunTheBatch(synced, execution, new BatchTimeBudget(record, _deadline), edit => AsACallOfItsOwn(edit, execution, record)))
-         : RunInSyncWithDisk(arguments, execution, record, savesTheEdit: true, work: synced => Work(synced, execution));
+   Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record)
+   {
+      if(_tool is not IMcpEditBatchTool batching || !batching.IsABatch(arguments))
+         return RunInSyncWithDisk(arguments, execution, record, savesTheEdit: true, work: synced => Work(synced, execution));
+
+      var time = new BatchTimeBudget(record, _deadline);
+      if(time.AllowsNoEdit)
+         return EditsFiles(arguments)
+                   ? Task.FromException<object>(new UnfinishedEdit(EditCall.CancelledBeforeItBegan, time.NoEditCanStart))
+                   : Task.FromResult(record.Answered(new { error = time.NoEditCanStart }));
+
+      // The batch's edits each save themselves, as calls of their own.
+      return RunInSyncWithDisk(arguments, execution, record, savesTheEdit: false,
+                               work: synced => batching.RunTheBatch(synced, execution, time, edit => AsACallOfItsOwn(edit, execution, record)));
+   }
 
    /// <summary>
    ///   An edit of an <see cref="IMcpEditBatchTool"/>'s batch, run as a call of its own would be, with a record of its own,

@@ -280,7 +280,10 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   15 seconds (`CallersDeadline`), so that the answer arrives before the standalone primary's deadline, after which MCP
   clients give up: 40 seconds for the usual 55, less when the primary's warm-up took some of it. Each rename it didn't
   start says so in its place, with the item to send it again as: at the position its declaration's name or caret has
-  after the earlier renames, in the file it is in now. The answer's last line says how long the batch ran.
+  after the earlier renames, in the file it is in now. The answer's last line says how long the batch ran, and what
+  its budget was. A batch that comes with 15 seconds or less of its deadline left, as after a warm-up of the solution
+  that took most of the primary's 55, is cancelled at once, before its disk sync: nothing attempted, how much was left,
+  and to send it again as it was (`BatchTimeBudget.AllowsNoEdit`).
   `DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS` in Rider's environment sets another budget: the
   specifications' sandbox Rider has 10 seconds.
 
