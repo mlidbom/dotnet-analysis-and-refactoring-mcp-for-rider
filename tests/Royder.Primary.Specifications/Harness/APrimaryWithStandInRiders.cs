@@ -25,6 +25,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
 
    readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("royder-primary-");
    readonly HttpClient _http = PrimaryServices.RiderClient();
+   GitRepositories? _repositoryCopy;
    IHost? _primary;
    Task? _stopping;
 
@@ -78,7 +79,8 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
    public virtual async ValueTask InitializeAsync()
    {
       var template = (await TestContext.Current.GetFixture<GitRepositories>())!;
-      Repositories = ChangesTheRepositories ? template.CopyTo(InTheFolder("repositories")) : template;
+      if(ChangesTheRepositories) _repositoryCopy = template.CopyTo(InTheFolder("repositories"));
+      Repositories = _repositoryCopy ?? template;
       Settings["repositories"] = new JsonArray(Repositories.Named);
       Settings["repositoryFolders"] = new JsonArray(Repositories.FolderOfRepositories);
       Settings["desktopPort"] = DesktopRiders.Port;
@@ -171,7 +173,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
       }
       finally
       {
-         if(ChangesTheRepositories) Repositories?.Dispose();
+         _repositoryCopy?.Dispose();
          _folder.Delete(recursive: true);
       }
    }
