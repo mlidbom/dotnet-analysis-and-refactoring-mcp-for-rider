@@ -13,6 +13,17 @@ static class ATool
          { ["solutionName"] = new JObject { ["type"] = "string", ["description"] = "The Rider's own description of its selector." } } }
    };
 
+   /// <summary>
+   ///   A tool that edits files, as its definition's <c>_meta</c> says (<see cref="DotNetAnalysisAndRefactoringMcp.Tools.EditCall.EditsFilesKey"/>),
+   ///   such as <c>rename_symbol</c>.
+   /// </summary>
+   public static JObject ThatEditsFiles(string name)
+   {
+      var tool = WithASolutionSelector(name, $"As the pinned catalog defines {name}.");
+      tool["_meta"] = new JObject { [DotNetAnalysisAndRefactoringMcp.Tools.EditCall.EditsFilesKey] = true };
+      return tool;
+   }
+
    /// <summary>The names of <paramref name="tools"/>, in order.</summary>
    public static string[] NamesOf(JArray tools) => [..tools.Select(it => (string)it["name"]!)];
 

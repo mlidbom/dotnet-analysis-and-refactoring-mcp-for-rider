@@ -100,6 +100,32 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
       return new ToolAnswer((string)answer.SelectToken("result.content[0].text")!, (bool)answer.SelectToken("result.isError")!);
    }
 
+   /// <summary>
+   ///   The texts of the primary's answer to a call to <paramref name="tool"/> with <paramref name="arguments"/>, in order:
+   ///   the answer's own, and any the primary added after it, each a text block of its own.
+   /// </summary>
+   protected async Task<string[]> TextsOfTheAnswerTo(string tool, JObject arguments)
+   {
+      var answer = await Answer("tools/call", new JObject { ["name"] = tool, ["arguments"] = arguments });
+      return [.. answer.SelectToken("result.content")!.Select(it => (string)it["text"]!)];
+   }
+
+   /// <summary>
+   ///   The texts of the first answer to <paramref name="call"/>, repeated, with a block after its own, as the primary
+   ///   adds the late outcome of an edit: it records the outcome a moment after Rider answers the edit.
+   /// </summary>
+   protected static async Task<string[]> TheFirstAnswerWithABlockAdded(Func<Task<string[]>> call)
+   {
+      var waited = System.Diagnostics.Stopwatch.StartNew();
+      while(true)
+      {
+         var texts = await call();
+         if(texts.Length > 1) return texts;
+         if(waited.Elapsed > TimeSpan.FromSeconds(15)) throw new TimeoutException($"No answer had a block added in 15 seconds. The last: {string.Join(" | ", texts)}");
+         await Task.Delay(100);
+      }
+   }
+
    /// <summary>The primary's answer to a call to <c>find_usages</c> at a file of <paramref name="checkout"/>.</summary>
    protected Task<ToolAnswer> CallNamingAFileIn(string checkout) => Call("find_usages", new JObject { ["filePath"] = GitRepositories.FileIn(checkout), ["line"] = 1, ["column"] = 1 });
 
@@ -127,6 +153,8 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
 
    public async ValueTask DisposeAsync()
    {
+      DesktopRiders.AnswersItsHeldCalls();
+      PrivateRider.AnswersItsHeldCalls();
       if(_primary != null)
       {
          await _primary.StopAsync();

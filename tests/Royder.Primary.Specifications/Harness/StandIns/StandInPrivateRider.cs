@@ -26,8 +26,11 @@ sealed class StandInPrivateRider(int port, string toolsBuild, string stagedHost)
    /// <summary>The closes the primary asked for, in order.</summary>
    public Closing[] Closed => [.._closed];
 
-   /// <summary>Whether it runs: from the first open until the primary stops it.</summary>
+   /// <summary>Whether it runs: from the first open until the primary stops it, or ends it at once.</summary>
    public bool Running { get; private set; }
+
+   /// <summary>How often the primary ended it at once, saving nothing, as for an edit Rider was still applying past its time.</summary>
+   public int EndedAtOnce { get; private set; }
 
    /// <summary>Its backend's row of each open solution, made from the row of a solution it is ready for: null for none.</summary>
    public Func<JObject, JObject?> AsItReportsTheRow { get; set; } = row => row;
@@ -59,6 +62,15 @@ sealed class StandInPrivateRider(int port, string toolsBuild, string stagedHost)
    public Task StopAsync(CancellationToken cancellation)
    {
       Running = false;
+      return Task.CompletedTask;
+   }
+
+   /// <summary>Ends it with every solution it has open, as its job's processes end.</summary>
+   public Task EndAtOnceAsync(CancellationToken cancellation)
+   {
+      EndedAtOnce++;
+      Running = false;
+      _open.Clear();
       return Task.CompletedTask;
    }
 
