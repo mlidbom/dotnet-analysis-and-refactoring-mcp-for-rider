@@ -20,10 +20,6 @@ public sealed class EverydayRider
           Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotNetAnalysisAndRefactoringMcpEverydayRider", "replaced-builds"));
 
    /// <summary>
-   ///   The tools builds the everyday Riders' hosts serve, the newest built against each: the host's
-   ///   <c>SwappableTools.DevelopmentFolder</c>.
-   /// </summary>
-   /// <summary>
    ///   How many everyday Riders still run the host the installed one replaced: they were started before it was
    ///   installed. They serve the tools built for the installed host only after their restart.
    /// </summary>
@@ -34,5 +30,9 @@ public sealed class EverydayRider
          : Process.GetProcessesByName(Path.GetFileNameWithoutExtension(_rider.Launcher))
                   .Count(it => it.Id != sandbox && it.StartTime.ToUniversalTime() < installedAt);
 
+   /// <summary>
+   ///   The tools builds the everyday Riders' hosts serve, the newest built against each: the host's
+   ///   <c>SwappableTools.DevelopmentFolder</c>.
+   /// </summary>
    public ToolsBuilds Tools => new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotNetAnalysisAndRefactoringMcp", "tools"));
 }
