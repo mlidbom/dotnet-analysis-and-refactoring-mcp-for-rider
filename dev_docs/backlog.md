@@ -124,6 +124,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   it work; the same dry run later in a run took 60 ms. Probably what ReSharper sets up on a rename's first use, at the
   solution's size. Not looked into: an agent's first rename in a newly opened solution may wait as long.
 
+- **Rider's backend can reload a file it just edited with the text from before the edit, and lose the edit**
+  (royder-read-while-rider-writes, 2026-12-03). It takes in a change on disk from the save before as late as 24 ms
+  after the next edit, outside any document transaction (`Disk/BeforeAnEdit.cs`). Before the save waited for its files, in one of two runs of
+  `When_renaming_the_parameters_of_a_method_a_call_each` against the old save code, the eighth rename never reached
+  the file: its answer warned that the file held the text before it, and every later rename landed at the wrong place.
+  Since then, with each answer waiting until the file holds its edit, no edit was lost in six full runs of the
+  specifications and eight of `tests/live_save_window.py`, over 1,000 renames. If it recurs, the answer says, after 10 s, that Rider hadn't
+  saved the file yet (`FileSaveState.NotBegun`), which should rather say that the edit didn't reach it.
+
 - **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
   20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on
   disk. The next call, a small namespace rename at 20:49:50, had the disk sync ask the frontend to rescan 683 paths,
