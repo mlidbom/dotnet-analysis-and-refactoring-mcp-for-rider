@@ -150,6 +150,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   hasn't by the time the edit must begin, 5 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
   the sandbox, whose frontend answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above:
   the files an edit saved count as changes on disk for the next call's sync.
+- **A change to a file in a project's folder that the project doesn't compile costs the next call a 10 s wait**
+  (edits-after-large-changes, 2026-12-03). The disk sync waits for an absent file in a project's folder as for a new
+  one an SDK-style project will take in, and a file still absent after the wait is settled only until its disk time
+  changes. Right after a git checkout of 2,400 files of the fixture's Compze, 10 of a rename's 12 s went to 6 C# files
+  in the folder of `Scripts.csproj`, which compiles none (`tests/live_edit_after_large_change.py`). In Compze itself,
+  every change to one of those scripts costs a call 10 s. Not waiting again for a file an earlier call found on disk and
+  in no project (`64a8cab`, reverted in `1b86170`) made `When_a_linked_compile_item_is_deleted_on_disk` fail in 3 runs of
+  3: the read right after the linked file's restore answered "0 symbols" in 13 ms, with no cache repair, where it
+  otherwise repairs the file's caches in 1.6 s. Why isn't found.
 - **Every update of the standalone primary opens every worktree as Rider would in a new profile** (edits-after-large-changes,
   2026-12-03). `Update-InstalledRoyderPrimary.ps1` gives each package's private Rider a profile of its own,
   `everyday-state-<package>`, so ReSharper's caches start empty: its database of the assemblies it has read, and each

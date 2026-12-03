@@ -19,7 +19,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.AtRealSize;
 ///   ReSharper computed its module references there (<c>ModuleReferences</c>). Here, in a warm sandbox, the rename
 ///   right after the checkout took 11.5 to 12.8 s on 2026-12-03, nearly all of it the disk sync's waiting for Rider to
 ///   take in 6 files that a sproj in whose folder they are doesn't compile (<c>tests/live_edit_after_large_change.py</c>),
-///   and 0.3 s of work. That wait is now made once per file, not at each change (<c>DiskSync</c>).
+///   and 0.3 s of work. That wait is in <c>dev_docs/backlog.md</c>'s known bugs.
 /// </remarks>
 public class When_renaming_a_type_right_after_a_checkout_that_changes_thousands_of_files(TheSandboxWithTheFixtureSolution sandbox)
 {
