@@ -243,7 +243,11 @@ before any of the following changes, so it can add a specification first (2026-1
   `solutions[].tools.build` and `.host`, by which it waits until its sandbox serves the newest build;
 - the sandbox turn (`SandboxTurn`), which both suites take for their whole run, so that one runs sandbox Riders at a
   time: `%LOCALAPPDATA%\SandboxRiders\turn.lock`, held open for reading and writing and shared only for reading, with
-  a line saying who holds it.
+  a line saying who holds it, `{what for}, process {id}, since {time}`. Since 2026-12-03 our `sandbox start` passes
+  the turn to a keeper process that holds it for an experiment, for an hour unless told otherwise, and the line then ends
+  with `, until {time}` (`SandboxTurnHolder`). Our waiters don't count the time until then against their 20 minutes
+  of patience; the linker's copy of the turn reads the line only for its messages, so its waiters give up after 20
+  minutes behind an experiment.
 
 > `complete_at` is logically read-only but implements `IMcpSelfTransactingWriteTool` solely to obtain main-thread dispatch (the completion engine asserts the R# main thread); it performs no writes.
 
