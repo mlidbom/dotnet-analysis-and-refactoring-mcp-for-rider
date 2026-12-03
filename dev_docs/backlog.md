@@ -774,6 +774,14 @@ Found while doing this, to fix:
   in `When_a_linked_compile_item_is_deleted_on_disk`, `list_symbols_in_file` on the linked file answered "0 symbols",
   where the specification expects `class StencilPattern`, and two of its facts failed. The class passed 3 of 3 run
   alone.
+  On 2026-12-03 it failed so in 3 of 5 runs on indexer-usages merged with main (`84efe59`): once in the full run, and
+  in 2 of 4 runs of the class alone. Run alone on main at `26f23b4` it passed, once. Each time one fact failed, the second
+  or third, at its first call. In the full run that call, `list_symbols_in_file` on the linked file, came 8 ms after
+  the previous fact had restored the file, and answered "0 symbols" in 31 ms: its disk sync found nothing to wait for.
+  Where that call worked, it had waited 100 ms for indexing. A guess, unchecked: the restored file holds the text Rider
+  kept in its document of the deleted file, so the disk sync finds it neither stale nor absent, while ReSharper's tree
+  of it is still the deleted file's. indexer-usages's setup no longer spends 30 s on an incoming tree that parsed every
+  file of the solution, so the class starts sooner after the solution opens, which may make the race likelier.
 
 The pilot's questions, answers and grading are in `~/.claude/dev_docs/usage/royder-code-understanding-trial.md`;
 `codex-tooling-owner` maintains the shared usage measurements.
