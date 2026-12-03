@@ -9,6 +9,11 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Inspections;
 ///   The fixture's copy is a git repository whose one commit is the copy, so a file changed in it is changed since
 ///   HEAD. Other specifications change files too, so what else the answer holds depends on which ran first.
 /// </summary>
+/// <remarks>
+///   The answer prints every issue: the renames at real size change hundreds of the fixture's Compze files, and when
+///   they ran first, their issues filled the default <c>maxResults</c> before Hexagon.cs's (2026-12-03, two full runs
+///   of two).
+/// </remarks>
 public class When_inspecting_the_files_changed_since_a_commit(TheSandboxWithTheFixtureSolution sandbox)
 {
    readonly string _answer = ChangeAndInspect(sandbox);
@@ -37,6 +42,6 @@ public class When_inspecting_the_files_changed_since_a_commit(TheSandboxWithTheF
                         }
 
                         """);
-      return sandbox.McpServer.CallTool("inspect_code", new { changed = true, minSeverity = "hint" });
+      return sandbox.McpServer.CallTool("inspect_code", new { changed = true, minSeverity = "hint", maxResults = 100_000 });
    }
 }
