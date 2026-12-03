@@ -1,7 +1,7 @@
 #nullable enable
 using JetBrains.ReSharper.Psi;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames.TargetTracking;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
 /// <summary>
 ///   Finds a target again by the name in its declaration: the declaration whose name is at the name's

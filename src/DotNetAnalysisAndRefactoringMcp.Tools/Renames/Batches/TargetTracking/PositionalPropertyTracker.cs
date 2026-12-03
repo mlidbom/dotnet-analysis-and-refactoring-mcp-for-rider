@@ -3,7 +3,7 @@ using System.Linq;
 using JetBrains.ReSharper.Feature.Services.Refactorings.Specific.Rename;
 using JetBrains.ReSharper.Psi;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames.TargetTracking;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
 /// <summary>
 ///   Finds a positional record's property, such as <c>Factor</c> in <c>record Scale(int Factor)</c>, again by the name

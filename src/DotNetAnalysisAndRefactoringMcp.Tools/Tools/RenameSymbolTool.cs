@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Renames;
+using DotNetAnalysisAndRefactoringMcp.Renames.Batches;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Feature.Services.Refactorings.Specific.Rename;

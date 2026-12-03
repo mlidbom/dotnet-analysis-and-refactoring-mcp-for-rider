@@ -1,11 +1,11 @@
 #nullable enable
 using System;
-using DotNetAnalysisAndRefactoringMcp.Renames.TargetTracking;
+using DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using Newtonsoft.Json.Linq;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches;
 
 /// <summary>
 ///   A symbol a <see cref="RenameBatch"/> resolved before its first rename, with the batch item that renames it. Its

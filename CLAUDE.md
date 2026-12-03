@@ -507,16 +507,17 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     RenamedFile.cs                     # A file a rename renamed with its type: from, to, and its line in the answer
     FileNotRenamed.cs                  # A file named after a renamed type that Rider refused to rename with it
     FilesNamedAfterTheRenamedTypes.cs  # The files named after the renamed types: those renamed, and those refused
-    RenameBatch.cs                     # A renames batch: its targets resolved at once, then each rename as a call of its own
-    PreparedRename.cs                  # A batch item's refactoring and its save, its answer kept when a later step fails
-    BatchRenameTarget.cs               # A symbol a batch resolved before its first rename, its item, and its tracker
-    TargetTracking/                    # How a batch finds a target again after its earlier renames (ITargetTracker)
-      RenameSite.cs                    # A source range that follows edits, Rider's reparsing and file renames
-      SiteTracker.cs                   # A tracker that follows a RenameSite, and finds its target there
-      DeclarationNameTracker.cs        # By the name in its declaration
-      PositionalPropertyTracker.cs     # A positional record's property, by the name of the parameter that declares it
-      CaretTracker.cs                  # By the caret the caller gave, which a named tuple element's rename needs
-      ElementPointerTracker.cs         # By ReSharper's pointer, for a target with no declaration or caret to track
+    Batches/                           # rename_symbol's renames: a batch of renames, each run as a call of its own
+      RenameBatch.cs                   # A renames batch: its targets resolved at once, then each rename as a call of its own
+      PreparedRename.cs                # A batch item's refactoring and its save, its answer kept when a later step fails
+      BatchRenameTarget.cs             # A symbol a batch resolved before its first rename, its item, and its tracker
+      TargetTracking/                  # How a batch finds a target again after its earlier renames (ITargetTracker)
+        RenameSite.cs                  # A source range that follows edits, Rider's reparsing and file renames
+        SiteTracker.cs                 # A tracker that follows a RenameSite, and finds its target there
+        DeclarationNameTracker.cs      # By the name in its declaration
+        PositionalPropertyTracker.cs   # A positional record's property, by the name of the parameter that declares it
+        CaretTracker.cs                # By the caret the caller gave, which a named tuple element's rename needs
+        ElementPointerTracker.cs       # By ReSharper's pointer, for a target with no declaration or caret to track
   Disk/
     GitChanges.cs                      # Files changed since a git ref (for get_file_errors changedSince)
     DiskSync.cs                        # Reconcile + rescan + wait until Rider's copy matches disk, before every call

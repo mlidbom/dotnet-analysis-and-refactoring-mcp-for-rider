@@ -3,7 +3,7 @@ using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using Newtonsoft.Json.Linq;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames.TargetTracking;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
 /// <summary>
 ///   Finds a <see cref="BatchRenameTarget"/> again after the renames before it in its <see cref="RenameBatch"/>, which

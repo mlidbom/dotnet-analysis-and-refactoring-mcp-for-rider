@@ -7,7 +7,7 @@ using JetBrains.ProjectModel;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches;
 
 /// <summary>
 ///   A batch resolves every target in one committed view of the solution. Each rename then goes through the

@@ -5,7 +5,7 @@ using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Tree;
 using Newtonsoft.Json.Linq;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames.TargetTracking;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
 /// <summary>
 ///   Finds a target again by the caret the caller gave, its batch item's <c>filePath</c>, <c>line</c> and

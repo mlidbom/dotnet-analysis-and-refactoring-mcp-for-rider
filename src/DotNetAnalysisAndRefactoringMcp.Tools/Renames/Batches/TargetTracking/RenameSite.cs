@@ -6,7 +6,7 @@ using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.Util;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames.TargetTracking;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
 /// <summary>
 ///   A source range that follows edits within a refactoring, and survives Rider reparsing or renaming the file
