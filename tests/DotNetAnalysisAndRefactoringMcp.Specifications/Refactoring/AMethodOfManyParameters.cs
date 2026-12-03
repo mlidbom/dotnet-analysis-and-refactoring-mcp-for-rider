@@ -3,7 +3,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// <summary>
 ///   A static class of its own, which a specification writes into the fixture solution's copy, with one method,
 ///   <c>Sum</c>, of many parameters on one line: <c>p000</c>, <c>p001</c> and on. Renaming each to its
-///   <see cref="NewNames"/>, <c>coordinate000</c> and on, moves every parameter after it along the line.
+///   <see cref="NewNames"/>, <c>coordinate000</c> and on, moves every parameter after it along the line.<br/>
+///   Any other members the specification needs follow the method, a line each.
 /// </summary>
 sealed class AMethodOfManyParameters
 {
@@ -11,11 +12,16 @@ sealed class AMethodOfManyParameters
    public const int Line = 5;
 
    readonly TheSandboxWithTheFixtureSolution _sandbox;
+   readonly string[] _membersAfterTheMethod;
 
-   /// <summary>Writes the class <paramref name="type"/>, in its own file, with <paramref name="count"/> parameters.</summary>
-   public AMethodOfManyParameters(TheSandboxWithTheFixtureSolution sandbox, string type, int count)
+   /// <summary>
+   ///   Writes the class <paramref name="type"/>, in its own file, with <paramref name="count"/> parameters, and
+   ///   <paramref name="membersAfterTheMethod"/> after the method.
+   /// </summary>
+   public AMethodOfManyParameters(TheSandboxWithTheFixtureSolution sandbox, string type, int count, params string[] membersAfterTheMethod)
    {
       _sandbox = sandbox;
+      _membersAfterTheMethod = membersAfterTheMethod;
       Type = type;
       OldNames = Enumerable.Range(0, count).Select(it => $"p{it:000}").ToArray();
       NewNames = Enumerable.Range(0, count).Select(it => $"coordinate{it:000}").ToArray();
@@ -43,6 +49,7 @@ sealed class AMethodOfManyParameters
          $"public static class {type}",
          "{",
          $"  public static int Sum({string.Join(", ", names.Select(it => $"int {it}"))}) => {string.Join(" + ", names)};",
+         .. _membersAfterTheMethod.Select(it => $"  {it}"),
          "}",
          ""
       ];

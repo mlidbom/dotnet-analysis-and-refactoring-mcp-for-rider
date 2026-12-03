@@ -9,15 +9,23 @@ using Compze.xUnitBDD;
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 
 /// <summary>
-///   A batch of the most renames a batch takes, 100: a class, then each of its method's 98 parameters, then the method
-///   by its old qualified name. They take more than the sandbox's <see cref="TheSandboxWithTheFixtureSolution.BatchSeconds"/>:
-///   a parameter's rename took 0.18 to 0.24 seconds on 2026-12-03, and the disk sync before each waits 0.1 seconds alone.
+///   A batch of the most renames a batch takes, 100: a class, then each of its method's 95 parameters, then the method by
+///   its old qualified name, a named tuple element of the class by its position, the property of a positional record in
+///   the class by its old qualified name, and a compiled type by its name. They take more than the sandbox's
+///   <see cref="TheSandboxWithTheFixtureSolution.BatchSeconds"/>: a parameter's rename took 0.18 to 0.24 seconds on
+///   2026-12-03, and the disk sync before each waits 0.1 seconds alone.
 /// </summary>
+/// <remarks>
+///   The last four are one of each way a batch finds its target again after the renames before it: by its declaration's
+///   name, by the caret the caller gave, by the parameter that declares it, and by ReSharper's pointer to it.
+/// </remarks>
 public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSolution sandbox)
 {
    const string OldType = "ManyParameters";
    const string NewType = "ManyCoordinates";
    const string NotAttempted = "Not attempted: the batch stopped to answer in time.";
+   const string ATupleElement = "public static (int First, int Second) Pair() => (0, 0);";
+   const string APositionalRecord = "public sealed record Corner(int Across);";
 
    static Observed? _observed;
    readonly Observed _the = _observed ??= Rename(sandbox);
@@ -39,12 +47,20 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    {
       var expected = _the.Method.OldNames.Zip(_the.Method.NewNames).Skip(_the.ParametersRenamed)
                          .Select(it => new SentAgain(_the.Method.FileOf(NewType), AMethodOfManyParameters.Line, AMethodOfManyParameters.ColumnOf(_the.ParameterLine, it.First), it.Second));
-      _the.SentAgain.SkipLast(1).Must().SequenceEqual(expected);
+      _the.SentAgain.Where(it => _the.Method.NewNames.Contains(it.NewName)).Must().SequenceEqual(expected);
    }
 
    [XF] public void the_method_given_by_its_old_qualified_name_is_sent_again_at_the_position_of_its_name_in_the_renamed_file() =>
-      _the.SentAgain.Last().Must()
-          .Be(new SentAgain(_the.Method.FileOf(NewType), AMethodOfManyParameters.Line, _the.ParameterLine.IndexOf("Sum(", StringComparison.Ordinal) + 1, "Total"));
+      _the.SentAgainAs("Total").Must().Be(_the.InTheRenamedFileAt("Sum(", "Total"));
+
+   [XF] public void the_tuple_element_given_by_its_position_is_sent_again_at_that_position_in_the_renamed_file() =>
+      _the.SentAgainAs("Later").Must().Be(_the.InTheRenamedFileAt("Second", "Later"));
+
+   [XF] public void the_positional_property_given_by_its_old_qualified_name_is_sent_again_at_the_position_of_its_parameter_in_the_renamed_file() =>
+      _the.SentAgainAs("Sideways").Must().Be(_the.InTheRenamedFileAt("Across", "Sideways"));
+
+   [XF] public void the_compiled_type_given_by_its_name_and_kind_is_sent_again_by_its_name_and_kind() =>
+      _the.Answer.Must().Contain($"{NotAttempted} Send it again as {{\"symbolName\":\"System.Math\",\"kind\":\"type\",\"newName\":\"Arithmetic\"}}");
 
    [XF] public void the_answer_ends_with_how_long_the_batch_ran_of_its_time_budget() =>
       _the.Answer.Split('\n').Last().Must().StartWith("The batch stopped after").Contain($"of its {TheSandboxWithTheFixtureSolution.BatchSeconds} s");
@@ -65,7 +81,7 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
       }
    }
 
-   /// <summary>A rename not attempted, as its section says to send it again.</summary>
+   /// <summary>A rename not attempted, as its section says to send it again at a position.</summary>
    sealed record SentAgain(string FilePath, int Line, int Column, string NewName);
 
    /// <param name="Text">The renamed file's text as the batch left it, before the nested context sends renames again.</param>
@@ -83,16 +99,32 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
 
       public IReadOnlyList<SentAgain> SentAgain =>
          SentAgainAsGiven.Select(it => it.Deserialize<SentAgain>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!).ToList();
+
+      /// <summary>The rename not attempted that renames to <paramref name="newName"/>, as its section says to send it again.</summary>
+      public SentAgain SentAgainAs(string newName) => SentAgain.Single(it => it.NewName == newName);
+
+      /// <summary>A rename to <paramref name="newName"/> at the first <paramref name="name"/> in <see cref="Text"/>, in the renamed file.</summary>
+      public SentAgain InTheRenamedFileAt(string name, string newName)
+      {
+         var lines = Text.Split('\n');
+         var line = Array.FindIndex(lines, it => it.Contains(name));
+         return new SentAgain(Method.FileOf(NewType), line + 1, lines[line].IndexOf(name, StringComparison.Ordinal) + 1, newName);
+      }
    }
 
    static Observed Rename(TheSandboxWithTheFixtureSolution sandbox)
    {
-      var method = new AMethodOfManyParameters(sandbox, OldType, count: 98);
+      var method = new AMethodOfManyParameters(sandbox, OldType, count: 95, ATupleElement, APositionalRecord);
+      var original = method.Source(OldType, renamed: 0).Split('\n');
+      var pair = Array.FindIndex(original, it => it.Contains(ATupleElement));
       object[] renames =
       [
          new { symbolName = $"{method.Namespace}.{OldType}", newName = NewType },
          .. method.Renames(),
-         new { symbolName = $"{method.Namespace}.{OldType}.Sum", newName = "Total" }
+         new { symbolName = $"{method.Namespace}.{OldType}.Sum", newName = "Total" },
+         new { filePath = method.File, line = pair + 1, column = original[pair].IndexOf("Second", StringComparison.Ordinal) + 1, newName = "Later" },
+         new { symbolName = $"{method.Namespace}.{OldType}.Corner.Across", kind = "property", newName = "Sideways" },
+         new { symbolName = "System.Math", kind = "type", newName = "Arithmetic" }
       ];
       var answer = sandbox.McpServer.CallTool("rename_symbol", new { renames });
       return new Observed(answer, method, FirstLinesOfTheSections(answer), File.ReadAllText(method.FileOf(NewType)));
