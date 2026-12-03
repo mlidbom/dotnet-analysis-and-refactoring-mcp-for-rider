@@ -41,6 +41,17 @@ already exists" for a lambda parameter renamed to the name of a sibling lambda's
 C# keeps apart: agents pass `applyDespiteConflicts`, and the answer could say that this conflict is often ReSharper's
 alone.
 
+`rename_symbol`'s answer grows with what it changed (royder-batch-time-budget, 2026-12-03): a rename lists every file
+it changed, so one that changed 382 files answers about 25 KB, and a batch of a few such renames passes what Claude Code
+shows a model (25,000 tokens; an answer over 50,000 characters is said to go to a file instead), however few its items.
+An ambiguity error lists every candidate, about 2.4 KB an item. Wanted: the first 20 files and how many more, and the
+candidates capped likewise. With that, `RenameBatch.MaximumSize`, 100 for the answer's size, could go.
+
+A batch's edits take about 180 ms each, 104 of them the disk sync, of which 100 are its wait for the watcher before an
+edit (the call records of a run of the specifications, 2026-12-03). Within a batch only Rider's own saves change the
+files between edits, which is the edit race the wait is partly for (`tests/live_edit_race.py`), so whether it can be
+shorter there is a question for that probe, not a given.
+
 ## Next: reading code without opening files
 
 Magnus's ideas, 2026-11-20, as Claude judged them against what the tools answered that day. After the pass over the
@@ -186,6 +197,10 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   for it, say 30 seconds, and otherwise answer that the checkout is ready and the call is to be repeated, as for a
   call that arrives while it opens. The save itself failed because Royder's checks of the file held it against
   writing: fixed in `DiskText.Of` the same day.
+  A batch of renames has the same gap (royder-batch-time-budget, 2026-12-03): its `BatchTimeBudget` of 40 s counts
+  from when the tools took up the call, not from when the primary did, so a batch dispatched after a 45-second open runs
+  past the 55. Both would be closed by the primary passing the tools the time it has left, such as in the call's
+  `_meta`, which the budget and the dispatch both go by.
 - **`close_worktree` says its outcome only in words** (tooling-owner, 2026-11-26, not urgent). ClaudeTooling's
   `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `~/.claude`) calls it by a plain `tools/call` before
   removing a worktree, asks again up to 5 times while the answer is `Still closing`, and tells the answers apart only
