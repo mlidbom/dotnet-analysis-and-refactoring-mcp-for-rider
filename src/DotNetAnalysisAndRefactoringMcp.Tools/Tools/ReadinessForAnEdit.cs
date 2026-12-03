@@ -25,16 +25,19 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///     waited for good on Rider's frontend, which hadn't answered the disk sync's rescan of the files that rename saved.
 ///   </para>
 ///   <para>
-///     An edit waits until <see cref="ForTheEditAndItsAnswer"/> before its caller's deadline (<see cref="CallersDeadline"/>),
-///     so that, begun then, it has time to be done and answered. Not ready by then, it is cancelled before it began
-///     (<see cref="EditCall.CancelledBeforeItBegan"/>), and the answer says what Rider was still doing. A dry run, which
-///     changes nothing, waits as long as it takes, up to the call's timeout.
+///     An edit waits until it must begin (<see cref="CallersDeadline.EditMustBeginWithin"/>), as it would for Rider's main
+///     thread. Not ready by then, it is cancelled before it began (<see cref="EditCall.CancelledBeforeItBegan"/>), and the
+///     answer says what Rider was still doing. A dry run, which changes nothing, waits as long as it takes, up to the
+///     call's timeout.
 ///   </para>
 /// </remarks>
 sealed class ReadinessForAnEdit
 {
-   /// <summary>The time before the caller's deadline that is left for the edit, once ready, and for its answer.</summary>
-   static readonly TimeSpan ForTheEditAndItsAnswer = TimeSpan.FromSeconds(15);
+   /// <summary>
+   ///   How long before the edit must begin the wait gives up: before the call cancels the edit by itself, with an answer
+   ///   that can't say what Rider was doing.
+   /// </summary>
+   static readonly TimeSpan BeforeTheCallCancelsIt = TimeSpan.FromSeconds(0.5);
 
    static readonly TimeSpan BetweenRescans = TimeSpan.FromSeconds(1);
 
@@ -46,16 +49,17 @@ sealed class ReadinessForAnEdit
    readonly FaultsForSpecifications _faults;
 
    /// <summary>
-   ///   The readiness for the edits of the call that <paramref name="call"/> records: for a batch, the batch's record,
-   ///   whose clock its caller's deadline counts by, not its edit's.
+   ///   The readiness for the edits of the call that <paramref name="call"/> records, which must begin within
+   ///   <paramref name="editMustBeginWithin"/> of it: for a batch, the batch's record, whose clock its caller's deadline
+   ///   counts by, not its edit's.
    /// </summary>
-   public ReadinessForAnEdit(ISolution solution, IShellLocks locks, McpToolExecution execution, ToolCallRecord call, CallersDeadline deadline, FaultsForSpecifications faults)
+   public ReadinessForAnEdit(ISolution solution, IShellLocks locks, McpToolExecution execution, ToolCallRecord call, TimeSpan editMustBeginWithin, FaultsForSpecifications faults)
    {
       _solution = solution;
       _locks = locks;
       _execution = execution;
       _call = call;
-      _waitsUntil = deadline.Within > ForTheEditAndItsAnswer ? deadline.Within - ForTheEditAndItsAnswer : TimeSpan.Zero;
+      _waitsUntil = editMustBeginWithin > BeforeTheCallCancelsIt ? editMustBeginWithin - BeforeTheCallCancelsIt : TimeSpan.Zero;
       _faults = faults;
    }
 
@@ -72,7 +76,7 @@ sealed class ReadinessForAnEdit
                        await Task.Delay(BetweenRescans, _execution.Lifetime).ConfigureAwait(false);
                  },
                  edit: true,
-                 $"taking in {disk.UnansweredRescan.Count} files changed on disk: its frontend hadn't answered a request to rescan them");
+                 $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them");
 
    /// <summary>Before an edit, waits until ReSharper is done <paramref name="indexing"/> what changed. Whether it is still indexing then: never.</summary>
    public async Task<bool> UntilIndexed(Indexing indexing)

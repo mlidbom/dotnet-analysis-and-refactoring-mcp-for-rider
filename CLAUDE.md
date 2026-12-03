@@ -362,9 +362,9 @@ what Rider would otherwise do or wait for there, where nothing stops it:
   of 683 files and hung in `MakeWritable`), and ReSharper done indexing them, which an edit waits for as long as it
   must, where a read waits a second and answers with a note.
 
-An edit waits until 15 s before its caller's deadline, so that, begun then, it has time to be done and answered. Not
-ready by then, it is cancelled before it began (`UnfinishedEdit`, `CancelledBeforeItBegan`), and the answer says what
-Rider was still doing. `When_ReSharper_is_still_computing_its_module_references_as_an_edit_must_begin` holds the
+An edit waits until it must begin, 5 s before its caller's deadline, as it does for Rider's main thread. Not ready by
+then, it is cancelled before it began (`UnfinishedEdit`, `CancelledBeforeItBegan`), and the answer says what Rider was
+still doing. `When_ReSharper_is_still_computing_its_module_references_as_an_edit_must_begin` holds the
 computing with a fault for specifications (`FaultsForSpecifications`). `tests/live_edit_after_large_change.py` times a
 rename right after a git checkout of thousands of files, or, with `sandbox run --without-caches`, the first rename in a
 solution opened as in a new profile.

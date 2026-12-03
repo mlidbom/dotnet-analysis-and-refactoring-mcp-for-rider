@@ -18,13 +18,14 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.AtRealSize;
 ///   past its caller's deadline. That was the first rename in a solution just opened in a new profile, on a busy machine:
 ///   ReSharper computed its module references there (<c>ModuleReferences</c>). Here, in a warm sandbox, the rename
 ///   right after the checkout took 11.5 to 12.8 s on 2026-12-03, nearly all of it the disk sync's waiting for Rider to
-///   take in the new files (<c>tests/live_edit_after_large_change.py</c>), and 0.3 s of work.
+///   take in 6 files that a sproj in whose folder they are doesn't compile (<c>tests/live_edit_after_large_change.py</c>),
+///   and 0.3 s of work. That wait is now made once per file, not at each change (<c>DiskSync</c>).
 /// </remarks>
 public class When_renaming_a_type_right_after_a_checkout_that_changes_thousands_of_files(TheSandboxWithTheFixtureSolution sandbox)
 {
    /// <summary>
-   ///   The 55 s an MCP client waits, less the 15 s an edit keeps for itself and its answer: an edit Rider isn't ready to
-   ///   begin by then is cancelled.
+   ///   Three times the 13.5 s it took in the run that added it, on 2026-12-03, 12.8 of them the disk sync's; and well
+   ///   within the 55 s an MCP client waits.
    /// </summary>
    const double SecondsTheRenameMayTake = 40;
 

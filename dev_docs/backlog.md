@@ -147,7 +147,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file, which has the frontend ask
   whether to make it writable, didn't hang the sandbox Rider. Since 2026-12-03 an edit doesn't begin after a rescan the
   frontend didn't answer: it asks again each second until the frontend answers, and is cancelled, saying so, if it
-  hasn't 15 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
+  hasn't by the time the edit must begin, 5 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
   the sandbox, whose frontend answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above:
   the files an edit saved count as changes on disk for the next call's sync.
 - **Every update of the standalone primary opens every worktree as Rider would in a new profile** (edits-after-large-changes,

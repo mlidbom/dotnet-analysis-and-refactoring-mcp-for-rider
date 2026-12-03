@@ -75,8 +75,9 @@ enum Rescan
    Answered,
 
    /// <summary>
-   ///   Rider's frontend didn't answer it in time: busy, as on 2026-12-02, when it didn't answer a rescan of 683 files a
-   ///   rename had just saved, and the next edit then waited on it for good.
+   ///   Rider didn't answer it in time: its frontend was busy, as on 2026-12-02, when it didn't answer a rescan of 683
+   ///   files a rename had just saved, and the next edit then waited on it for good; or its backend's main thread, which
+   ///   sends the request, was.
    /// </summary>
    Unanswered,
 
