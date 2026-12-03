@@ -4,7 +4,8 @@ namespace DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator;
 
 /// <summary>
 ///   The fixture solution's Shapes project's source generator, for the specifications of how the tools name a member
-///   that no file of the solution declares: a type wholly generated, <c>Shapes.Ruler</c>, and a member generated into a
+///   that no file of the solution declares: types wholly generated, <c>Shapes.Ruler</c> and <c>Shapes.RulerUnit</c> in one
+///   file, and a member generated into a
 ///   type whose other part the solution declares, <c>Shapes.Swatch.Shade</c>, beside <c>Shapes/Swatch.cs</c>.
 /// </summary>
 /// <remarks>
@@ -25,6 +26,9 @@ public sealed class ShapesSourceGenerator : IIncrementalGenerator
                                     {
                                        public static int Doubled(int length) => length * 2;
                                     }
+
+                                    /// <summary>A second type the source generator writes in the same file, whose name holds Ruler's.</summary>
+                                    public enum RulerUnit { Inch, Centimetre }
                                     """);
          it.AddSource("Swatch.g.cs", """
                                      namespace Shapes;

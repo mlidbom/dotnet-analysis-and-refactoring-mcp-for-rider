@@ -6,11 +6,19 @@ using Compze.xUnitBDD;
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.Inspections;
 
 /// <summary>The whole-solution sweep that took jb inspectcode before inspect_code (2026-11-15).</summary>
+/// <remarks>It inspects once, for every fact: in the fixture with Compze, each inspection takes seconds (2026-12-03).</remarks>
 public class When_inspecting_the_solution(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static readonly TimeSpan HowLongSolutionWideAnalysisMayTake = TimeSpan.FromMinutes(1);
+   /// <summary>
+   ///   How long after the solution opens its solution-wide analysis may still run: in the fixture with Compze, it was
+   ///   done about 100 s after the specifications began (2026-12-03), where a minute had been ample for the 56 files
+   ///   before.
+   /// </summary>
+   static readonly TimeSpan HowLongSolutionWideAnalysisMayTake = TimeSpan.FromMinutes(4);
 
-   readonly string _answer = OnceSolutionWideAnalysisIsIn(() => sandbox.McpServer.CallTool("inspect_code", new { minSeverity = "hint" }));
+   static string? _answered;
+
+   readonly string _answer = _answered ??= OnceSolutionWideAnalysisIsIn(() => sandbox.McpServer.CallTool("inspect_code", new { minSeverity = "hint" }));
 
    [XF] public void it_finds_what_the_file_daemon_finds() => _answer.Must().Contain("NotAccessedVariable.Compiler");
 

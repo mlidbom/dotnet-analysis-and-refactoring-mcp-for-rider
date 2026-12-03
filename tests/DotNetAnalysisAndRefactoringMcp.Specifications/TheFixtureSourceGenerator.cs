@@ -2,7 +2,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 
 /// <summary>
 ///   The Shapes project's source generator, built from <c>tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator</c>:
-///   it writes the type <c>Shapes.Ruler</c> in <c>Ruler.g.cs</c>, and the member <c>Shapes.Swatch.Shade</c> in
+///   it writes the types <c>Shapes.Ruler</c> and <c>Shapes.RulerUnit</c> in <c>Ruler.g.cs</c>, and the member <c>Shapes.Swatch.Shade</c> in
 ///   <c>Swatch.g.cs</c>, into the type whose other part <c>Shapes/Swatch.cs</c> declares.
 /// </summary>
 static class TheFixtureSourceGenerator
