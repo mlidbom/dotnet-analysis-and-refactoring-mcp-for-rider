@@ -12,14 +12,21 @@ public class When_the_private_Rider_is_opening_a_worktree : APrimaryWithStandInR
 {
    JObject _health = null!;
 
-   public When_the_private_Rider_is_opening_a_worktree() => Settings["answerWithinSeconds"] = 1;
-
    public override async ValueTask InitializeAsync()
    {
       await base.InitializeAsync();
-      PrivateRider.HoldsTheOpens();
-      await CallNamingAFileIn(Repositories.Named);
-      _health = await Health();
+      var letTheOpensProceed = PrivateRider.HoldTheOpens();
+      var opening = CallNamingAFileIn(Repositories.Named);
+      try
+      {
+         await Until(() => PrivateRider.Opened.Length > 0, "the private Rider to begin opening the solution");
+         _health = await Health();
+      }
+      finally
+      {
+         letTheOpensProceed();
+         await opening;
+      }
    }
 
    [XF] public void it_lists_the_worktree_as_opening() => _health["openingWorktrees"]!.Values<string>().Must().SequenceEqual([Repositories.Named]);

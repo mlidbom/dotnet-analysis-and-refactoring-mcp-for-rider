@@ -19,5 +19,12 @@ sealed class PendingWorktree
    }
 
    public Task<ManagedWorktree> Ready => _ready.Value;
+
+   /// <summary>
+   ///   Waits for this warm-up and its cleanup, including closing its project and updating the journal after
+   ///   cancellation. The call awaiting <see cref="Ready"/> receives the warm-up's outcome.
+   /// </summary>
+   public async Task WaitUntilFinished() => await ((Task)Ready).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
    public void Cancel() => _closed.Cancel();
 }

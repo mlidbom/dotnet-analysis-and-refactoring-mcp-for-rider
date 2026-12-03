@@ -7,7 +7,7 @@ namespace Royder.Primary.Specifications.Harness.StandIns;
 ///   A stand-in for Magnus's desktop Riders, at the port the primary's settings name for them (<c>desktopPort</c>). It
 ///   listens only once a specification has it open a solution, as no desktop Rider runs until then.
 /// </summary>
-sealed class StandInDesktopRider(int port) : AStandInRider(port)
+sealed class StandInDesktopRider() : AStandInRider(StandInPort.ForDesktopRiders)
 {
    readonly ConcurrentDictionary<string, JObject> _rows = new(StringComparer.OrdinalIgnoreCase);
 

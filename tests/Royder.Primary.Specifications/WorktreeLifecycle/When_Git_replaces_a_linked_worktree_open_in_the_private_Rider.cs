@@ -13,6 +13,7 @@ namespace Royder.Primary.Specifications.WorktreeLifecycle;
 /// </summary>
 public class When_Git_replaces_a_linked_worktree_open_in_the_private_Rider : APrimaryWithStandInRiders
 {
+   protected override bool ChangesTheRepositories => true;
    ToolAnswer _next = null!;
 
    string TheSolution => GitRepositories.SolutionOf(Repositories.Linked);

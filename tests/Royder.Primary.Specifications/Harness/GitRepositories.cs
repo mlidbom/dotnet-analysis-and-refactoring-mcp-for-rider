@@ -1,4 +1,8 @@
 using System.Diagnostics;
+using Royder.Primary.Specifications.Harness;
+using Xunit;
+
+[assembly: AssemblyFixture(typeof(GitRepositories))]
 
 namespace Royder.Primary.Specifications.Harness;
 
@@ -8,25 +12,48 @@ namespace Royder.Primary.Specifications.Harness;
 ///   they name too; <see cref="Nested"/>, a level deeper in that folder; and <see cref="Untrusted"/>, which they don't
 ///   name. Each checkout has a solution, <see cref="TheSolution"/>, and a file, <see cref="AFile"/>.
 /// </summary>
-sealed class GitRepositories
+sealed class GitRepositories : IDisposable
 {
    public const string AFile = "Program.cs";
    public const string TheSolution = "Solution.sln";
 
-   public GitRepositories(string folder)
+   readonly DirectoryInfo _folder;
+   public string Named => Path.Combine(_folder.FullName, "Named");
+   public string Linked => Path.Combine(_folder.FullName, "Linked");
+   public string FolderOfRepositories => Path.Combine(_folder.FullName, "Repositories");
+   public string Cloned => Path.Combine(FolderOfRepositories, "Cloned");
+   public string Nested => Path.Combine(FolderOfRepositories, "Group", "Nested");
+   public string Untrusted => Path.Combine(_folder.FullName, "Untrusted");
+
+   GitRepositories(DirectoryInfo folder) => _folder = folder;
+
+   /// <summary>xUnit creates these repositories once for the assembly. Specifications that change them take a copy.</summary>
+   public GitRepositories() : this(Directory.CreateTempSubdirectory("royder-repository-template-"))
    {
-      Named = Path.Combine(folder, "Named");
-      FolderOfRepositories = Path.Combine(folder, "Repositories");
-      Cloned = Path.Combine(FolderOfRepositories, "Cloned");
-      Nested = Path.Combine(FolderOfRepositories, "Group", "Nested");
-      Untrusted = Path.Combine(folder, "Untrusted");
-      Linked = Path.Combine(folder, "Linked");
+      try { InitializeWithGit(); }
+      catch { Dispose(); throw; }
+   }
+
+   /// <summary>An independent copy, including the linked worktree's two-way registration.</summary>
+   public GitRepositories CopyTo(string folder)
+   {
+      var copy = new GitRepositories(Directory.CreateDirectory(folder));
+      try
+      {
+         Microsoft.VisualBasic.FileIO.FileSystem.CopyDirectory(_folder.FullName, folder);
+         return copy;
+      }
+      catch { copy.Dispose(); throw; }
+   }
+
+   void InitializeWithGit()
+   {
       foreach(var repository in new[] { Named, Cloned, Nested, Untrusted })
       {
          Directory.CreateDirectory(repository);
          File.WriteAllText(FileIn(repository), "");
          File.WriteAllText(SolutionOf(repository), "");
-         Git(repository, "init", "--quiet");
+         Git(repository, "init", "--quiet", "--template=");
       }
       // A linked worktree checks out a commit.
       Git(Named, "add", AFile, TheSolution);
@@ -34,17 +61,11 @@ sealed class GitRepositories
       AddTheLinkedWorktree();
    }
 
-   public string Named { get; }
-   public string Linked { get; }
-   public string FolderOfRepositories { get; }
-   public string Cloned { get; }
-   public string Nested { get; }
-   public string Untrusted { get; }
-
    public static string FileIn(string checkout) => Path.Combine(checkout, AFile);
    public static string SolutionOf(string checkout) => Path.Combine(checkout, TheSolution);
 
-   public void AddTheLinkedWorktree() => Git(Named, "worktree", "add", "--quiet", Linked);
+   /// <summary>Git writes relative registration paths so each copy's worktree points to its own main checkout and back.</summary>
+   public void AddTheLinkedWorktree() => Git(Named, "worktree", "add", "--relative-paths", "--quiet", Linked);
 
    public void RemoveTheLinkedWorktree() => Git(Named, "worktree", "remove", Linked);
 
@@ -55,6 +76,14 @@ sealed class GitRepositories
       Directory.CreateDirectory(copy);
       foreach(var file in Directory.EnumerateFiles(Linked)) File.Copy(file, Path.Combine(copy, Path.GetFileName(file)));
       return copy;
+   }
+
+   public void Dispose()
+   {
+      // Git writes its objects read-only, which a recursive delete refuses.
+      foreach(var file in _folder.EnumerateFiles("*", SearchOption.AllDirectories))
+         if(file.IsReadOnly) file.IsReadOnly = false;
+      _folder.Delete(recursive: true);
    }
 
    static void Git(string workingDirectory, params string[] arguments)

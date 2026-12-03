@@ -137,6 +137,8 @@ they have closed, which they do after 30 idle minutes (`idleSeconds`), for an ho
 `Update-InstalledRoyderPrimary.ps1 -CloseOpenProjects` doesn't wait: the previous primary closes them as it stops,
 once the calls in flight are answered, and their agents' next calls open them again, cold. Projects in a journal
 whose private Rider runs nothing any more, its run stopped or failed with no process left, count as closed.
+Shutdown cancels any warm-ups still in progress and waits for them to close their projects and finish writing
+the worktree journal before it recovers that journal and releases the profile.
 
 **When the running primary can't close its projects,** as on 2026-11-24 when every close failed, the update would
 wait out its hour. Stop it by hand first, then update: `Disable-ScheduledTask -TaskName RoyderPrimary`, end
@@ -243,7 +245,9 @@ which `New-RoyderPrimaryPackage.ps1` runs first, and which runs alone too. Until
   rows, how `tools/list` merges the Riders' tools and the pinned catalog's, what a call is told while the private Rider
   warms up its worktree, which checkouts it opens and which it refuses, the worktrees' lifecycle (opening once,
   `warm_worktree`, `close_worktree`, yielding to a desktop Rider, closing when idle, reopening a worktree Git replaced),
-  and the settings and pinned catalogs the primary refuses.
+  and the settings and pinned catalogs the primary refuses. The assembly creates the Git repositories once. A
+  specification that changes them sets `ChangesTheRepositories` to take a private copy. Git's
+  `worktree add --relative-paths` keeps the linked worktree registered with the main checkout in that copy.
 - `tests/headless/verify_cold_discovery.py`: with no Rider, discovery is answered at once, a desktop Rider's port
   opening and closing is noticed at the next request, a call is sent again while that port changes hands, and a stop
   waits for the call in flight.
