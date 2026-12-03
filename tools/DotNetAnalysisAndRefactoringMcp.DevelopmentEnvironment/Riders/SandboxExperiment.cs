@@ -53,9 +53,9 @@ public sealed class SandboxExperiment
       SandboxTurn.Holder() is { Until: not null } holder && holder.WhatFor == WhatItIsFor ? new SandboxExperiment(holder) : null;
 
    /// <summary>
-   ///   Begins an experiment from this checkout, which lasts <paramref name="length"/> at the most: takes the turn,
-   ///   waiting for it as every process does, and passes it to the keeper that <paramref name="startTheKeeper"/> starts,
-   ///   given the time by which the experiment ends.
+   ///   Begins an experiment from this checkout, which lasts <paramref name="length"/> at the most, from when it gets the
+   ///   turn: takes the turn, waiting for it as every process does, and passes it to the keeper that
+   ///   <paramref name="startTheKeeper"/> starts, given the time by which the experiment ends.
    /// </summary>
    /// <remarks>
    ///   The keeper is a process the development tools start, which calls <see cref="Keep"/>. It holds the turn from before
@@ -64,9 +64,8 @@ public sealed class SandboxExperiment
    /// </remarks>
    public static SandboxExperiment Begin(TimeSpan length, Func<DateTime, Process> startTheKeeper)
    {
-      var until = DateTime.Now + length;
-      using var turn = SandboxTurn.Take(WhatItIsFor, until);
-      using var keeper = startTheKeeper(until);
+      using var turn = SandboxTurn.Take(WhatItIsFor, length);
+      using var keeper = startTheKeeper(turn.Until!.Value);
       try
       {
          return new SandboxExperiment(turn.PassTo(keeper));

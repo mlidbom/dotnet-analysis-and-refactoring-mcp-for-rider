@@ -66,20 +66,20 @@ public sealed class SandboxTurn : IDisposable
 
    /// <summary>
    ///   Waits until no other process holds the turn, then takes it for <paramref name="whatItIsFor"/>, which the
-   ///   processes that wait meanwhile name in their messages, with <paramref name="until"/>, the time by which it lets go
-   ///   at the latest, if it knows one.
+   ///   processes that wait meanwhile name in their messages; with <paramref name="forHowLongAtMost"/>, if it knows how
+   ///   long it holds the turn at the most, from when it takes it: its <see cref="Until"/>.
    /// </summary>
    /// <remarks>
    ///   It says on the error stream whenever another holder keeps it waiting. It gives up <see cref="HowLongToWait"/>
    ///   after it began to wait, or after the time by which a holder it waited for said it lets go, whichever is later.
    /// </remarks>
-   public static SandboxTurn Take(string whatItIsFor, DateTime? until = null)
+   public static SandboxTurn Take(string whatItIsFor, TimeSpan? forHowLongAtMost = null)
    {
       Directory.CreateDirectory(Path.GetDirectoryName(TheFile)!);
       var givingUp = DateTime.Now + HowLongToWait;
       var holderWaitedFor = "";
       SandboxTurn? turn;
-      while((turn = TryToTake(whatItIsFor, until)) is null)
+      while((turn = TryToTake(whatItIsFor, forHowLongAtMost)) is null)
       {
          var holder = HoldersLine();
          if(holder != holderWaitedFor)
@@ -127,7 +127,10 @@ public sealed class SandboxTurn : IDisposable
    /// <summary>Ends the turn, unless it was passed to another process: a process waiting for it takes it at its next try.</summary>
    public void Dispose() => _heldOpen.Dispose();
 
-   static SandboxTurn? TryToTake(string whatItIsFor, DateTime? until)
+   /// <summary>The time by which this turn lets go at the latest, if it was taken for a known length of time.</summary>
+   public DateTime? Until => _holder.Until;
+
+   static SandboxTurn? TryToTake(string whatItIsFor, TimeSpan? forHowLongAtMost)
    {
       FileStream file;
       try
@@ -139,7 +142,8 @@ public sealed class SandboxTurn : IDisposable
          return null;
       }
 
-      var holder = new SandboxTurnHolder(whatItIsFor, Environment.ProcessId, DateTime.Now, until);
+      var now = DateTime.Now;
+      var holder = new SandboxTurnHolder(whatItIsFor, Environment.ProcessId, now, now + forHowLongAtMost);
       Write(file, holder);
       return new SandboxTurn(file, holder);
    }
