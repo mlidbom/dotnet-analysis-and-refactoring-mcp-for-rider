@@ -1,0 +1,5 @@
+# What a copy of the fixture solution in the sandbox leaves out of its one commit, and keeps from one run to the next:
+# Rider's builds, its NuGet restores and its settings.
+bin/
+obj/
+.idea/

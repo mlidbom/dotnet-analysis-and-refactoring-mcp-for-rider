@@ -4,55 +4,121 @@ using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 
 /// <summary>
-///   A fresh copy of the fixture solution (<c>tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution</c>), which a
-///   sandbox Rider opens: the specifications change their copy, never the original.
+///   A copy of the fixture solution (<c>tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution</c>), which a sandbox Rider
+///   opens: the specifications change their copy, never the original. It is a git repository whose one commit is the
+///   copy: what a specification changes there is then changed since <c>HEAD</c>, as the tools that take
+///   <c>changedSince</c> see it.
 /// </summary>
+/// <remarks>
+///   The copy outlives the run, and the next run restores it with git rather than copying it again, as Magnus proposed
+///   (2026-12-03): what git ignores in it, Rider's builds and NuGet restores, stays, and so do Rider's caches of the files
+///   that didn't change. A fresh copy of the 2,400 files of the fixture's Compze costs every run a restore of its 129
+///   sprojs and an indexing of all its files.
+/// </remarks>
 static class FixtureSolutionCopy
 {
    /// <summary>
-   ///   Makes a copy in <paramref name="folder"/>, replacing the last run's, so that no run sees what an earlier one
-   ///   changed. It is a git repository whose one commit is the copy: what a specification changes there is then changed
-   ///   since <c>HEAD</c>, as the tools that take <c>changedSince</c> see it.
+   ///   Makes the copy in <paramref name="folder"/>, as the original is now, with nothing that an earlier run changed: it
+   ///   restores the copy there to its commit, and brings in what changed in the original since, or makes the copy afresh
+   ///   if there is none.
    /// </summary>
    public static void MakeIn(string folder)
    {
-      if(Directory.Exists(folder)) DeleteWithItsRepository(folder);
-      var original = Path.Combine(RepositoryRoot.Folder, "tests", TheSandboxWithTheFixtureSolution.SolutionName);
-      Directory.CreateDirectory(folder);
-      foreach(var subfolder in Directory.GetDirectories(original, "*", SearchOption.AllDirectories).Where(IsSource))
-         Directory.CreateDirectory(Path.Combine(folder, Path.GetRelativePath(original, subfolder)));
-      foreach(var file in Directory.GetFiles(original, "*", SearchOption.AllDirectories).Where(IsSource))
-         File.Copy(file, Path.Combine(folder, Path.GetRelativePath(original, file)));
-      PutTheSourceGeneratorIn(folder);
-      CommitAsTheOnlyCommit(folder);
-
-      bool IsSource(string path) =>
-         !Path.GetRelativePath(original, path).Split(Path.DirectorySeparatorChar).Any(it => it is "bin" or "obj" or ".idea");
+      if(Directory.Exists(Path.Combine(folder, ".git")))
+      {
+         RestoreItsCommit(folder);
+         if(TakeInTheFilesThatDiffer(folder)) Commit(folder, "--amend");
+      }
+      else
+      {
+         StartAnEmptyCopyIn(folder);
+         TakeInTheFilesThatDiffer(folder);
+         Commit(folder);
+      }
    }
 
    /// <summary>
-   ///   <see cref="TheFixtureSourceGenerator"/>, built with the specifications, which reference it for this:
-   ///   <c>Shapes.csproj</c> names it, where a copy has it.
+   ///   Undoes what the last run changed: its changes to the committed files, and the files it made. Not the files git
+   ///   ignores, which the fixture solution's <c>.gitignore</c> names.
    /// </summary>
-   /// <remarks>
-   ///   Not a project of the fixture solution's: Rider runs a source generator only once it is built, and a project of
-   ///   its own would show in the tools' answers about the solution.
-   /// </remarks>
-   static void PutTheSourceGeneratorIn(string folder)
+   static void RestoreItsCommit(string folder)
    {
-      var generators = Directory.CreateDirectory(Path.Combine(folder, "SourceGenerators")).FullName;
-      File.Copy(Path.Combine(AppContext.BaseDirectory, TheFixtureSourceGenerator.AssemblyFileName),
-                Path.Combine(generators, TheFixtureSourceGenerator.AssemblyFileName));
+      Git(folder, "reset", "--hard", "--quiet");
+      Git(folder, "clean", "-d", "--force", "--quiet");
    }
 
-   static void CommitAsTheOnlyCommit(string folder)
+   /// <summary>
+   ///   A git repository in <paramref name="folder"/> with no files, in place of whatever was there. Git keeps the bytes
+   ///   of its files as they are, with no conversion of line endings, so that a restored file is the original's, byte for
+   ///   byte, and <see cref="TakeInTheFilesThatDiffer"/> leaves it be.
+   /// </summary>
+   static void StartAnEmptyCopyIn(string folder)
    {
-      string[] identity = ["-c", "user.name=Specifications", "-c", "user.email=specifications@localhost"];
-      File.WriteAllLines(Path.Combine(folder, ".gitignore"), ["bin/", "obj/", ".idea/"]);
-      ExternalCommand.Run("git", ["init", "--quiet"], folder);
-      ExternalCommand.Run("git", ["add", "--all"], folder);
-      ExternalCommand.Run("git", [.. identity, "commit", "--quiet", "--message", "The fixture solution as copied"], folder);
+      if(Directory.Exists(folder)) DeleteWithItsRepository(folder);
+      Directory.CreateDirectory(folder);
+      Git(folder, "init", "--quiet");
+      Git(folder, "config", "core.autocrlf", "false");
    }
+
+   /// <summary>
+   ///   Copies in each file of <see cref="TheFilesOfACopy"/> whose copy differs from it or is missing, and deletes the
+   ///   copy's committed files that it doesn't have. Returns whether it changed anything.
+   /// </summary>
+   static bool TakeInTheFilesThatDiffer(string folder)
+   {
+      var files = TheFilesOfACopy();
+      var differing = files.Where(it => !HoldsTheSameBytes(Path.Combine(folder, it.Key), it.Value)).ToList();
+      foreach(var (pathInTheCopy, original) in differing)
+      {
+         var copy = Path.Combine(folder, pathInTheCopy);
+         Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+         File.Copy(original, copy, overwrite: true);
+      }
+
+      var gone = CommittedFiles(folder).Where(it => !files.ContainsKey(it)).ToList();
+      foreach(var pathInTheCopy in gone) File.Delete(Path.Combine(folder, pathInTheCopy));
+      return differing.Count > 0 || gone.Count > 0;
+   }
+
+   /// <summary>
+   ///   What a copy holds, by its path in the copy, and the file it copies: the original's files but Rider's builds,
+   ///   restores and settings, and <see cref="TheFixtureSourceGenerator"/>, built with the specifications, which reference
+   ///   it for this: <c>Shapes.csproj</c> names it, where a copy has it.
+   /// </summary>
+   /// <remarks>
+   ///   The source generator isn't a sproj of the fixture solution's: Rider runs a source generator only once it is
+   ///   built, and a sproj of its own would show in the tools' answers about the solution.
+   /// </remarks>
+   static Dictionary<string, string> TheFilesOfACopy()
+   {
+      var original = Path.Combine(RepositoryRoot.Folder, "tests", TheSandboxWithTheFixtureSolution.SolutionName);
+      var files = Directory.GetFiles(original, "*", SearchOption.AllDirectories)
+                           .Where(it => !IsRidersOwn(Path.GetRelativePath(original, it)))
+                           .ToDictionary(it => Path.GetRelativePath(original, it), it => it, StringComparer.OrdinalIgnoreCase);
+      files[Path.Combine("SourceGenerators", TheFixtureSourceGenerator.AssemblyFileName)] = Path.Combine(AppContext.BaseDirectory, TheFixtureSourceGenerator.AssemblyFileName);
+      return files;
+   }
+
+   /// <summary>Whether a path is in a folder that the fixture solution's <c>.gitignore</c> names: Rider's builds, restores and settings.</summary>
+   static bool IsRidersOwn(string pathInTheSolution) =>
+      pathInTheSolution.Split(Path.DirectorySeparatorChar).Any(it => it is "bin" or "obj" or ".idea");
+
+   static bool HoldsTheSameBytes(string copy, string original) =>
+      File.Exists(copy) && new FileInfo(copy).Length == new FileInfo(original).Length && File.ReadAllBytes(copy).AsSpan().SequenceEqual(File.ReadAllBytes(original));
+
+   /// <summary>The files of the copy's commit, by their path in the copy.</summary>
+   static IEnumerable<string> CommittedFiles(string folder) =>
+      ExternalCommand.Output("git", ["ls-files", "-z"], folder)
+                     .Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                     .Select(it => it.Replace('/', Path.DirectorySeparatorChar));
+
+   static void Commit(string folder, params string[] options)
+   {
+      Git(folder, "add", "--all");
+      Git(folder, ["-c", "user.name=Specifications", "-c", "user.email=specifications@localhost", "commit", "--quiet", .. options, "--message", "The fixture solution as copied"]);
+   }
+
+   static void Git(string folder, params string[] arguments) => ExternalCommand.Run("git", arguments, folder);
 
    /// <summary>Git makes the files of its object store read-only, which <see cref="Directory.Delete(string, bool)"/> refuses to delete.</summary>
    static void DeleteWithItsRepository(string folder)
