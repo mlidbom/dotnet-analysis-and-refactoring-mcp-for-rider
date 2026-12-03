@@ -156,7 +156,10 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   2026-12-03). `ManagedRider.ps1` connects to the built-in port and checks with `Get-NetTCPConnection` that the
   connection is the private JVM's: it found none Established (port 63343), so the capture failed; the next build
   passed and `a964b95` is installed. Not seen before. If it recurs, the check could retry once, or look the connection
-  up by the client's port in any state, before refusing.
+  up by the client's port in any state, before refusing. Possibly related: `Get-NetTCPConnection` also leaves out a
+  listening port whose binding process has ended, which netstat and .NET's `IPGlobalProperties` list. That refused the
+  primary update of 2026-12-03 until `2d28491`. If it misses live connections too, .NET's table or `GetExtendedTcpTable`
+  would serve the check better.
 - **The peer sandbox Rider once showed no window for 5 minutes** (royder-agent-rep, 2026-12-02 19:53), which failed the
   12 `WithAPeer` specifications of a full run; run alone right after, they passed. Its `idea.log` holds nothing of that
   start, only a later one at 19:58. Not seen before; if it recurs, find out what the JVM was doing.
