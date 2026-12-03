@@ -5,6 +5,7 @@ using Compze.xUnitBDD;
 
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 
+/// <summary>A batch of 101 renames, one more than a batch takes, for the size of its answer.</summary>
 public class When_a_batch_exceeds_the_rename_limit(TheSandboxWithTheFixtureSolution sandbox)
 {
    readonly TheSandboxWithTheFixtureSolution _sandbox = sandbox;
@@ -13,8 +14,8 @@ public class When_a_batch_exceeds_the_rename_limit(TheSandboxWithTheFixtureSolut
    {
       var file = _sandbox.PathOf("Shapes/Palette.cs");
       var original = File.ReadAllText(file);
-      var renames = Enumerable.Repeat(new { symbolName = "Shapes.Palette.Count", newName = "ColorCount" }, 17).ToArray();
-      _sandbox.McpServer.CallTool("rename_symbol", new { renames }).Must().Contain("No renames were applied");
+      var renames = Enumerable.Repeat(new { symbolName = "Shapes.Palette.Count", newName = "ColorCount" }, 101).ToArray();
+      _sandbox.McpServer.CallTool("rename_symbol", new { renames }).Must().Contain("'renames' must be an array of 1 to 100 items. No renames were applied");
       File.ReadAllText(file).Must().Be(original);
    }
 }

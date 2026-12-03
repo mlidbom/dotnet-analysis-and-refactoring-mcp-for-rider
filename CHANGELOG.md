@@ -11,9 +11,11 @@ plugin is a fork of.
 
 ### Added
 
-- `rename_symbol` accepts up to 16 `renames` per call. Give each symbol or position as it was before the first edit.
+- `rename_symbol` accepts up to 100 `renames` per call. Give each symbol or position as it was before the first edit.
   The answer reports each rename, preview or refusal in order, including the files it changed. Each edit uses the
-  same disk synchronization and save as a single rename.
+  same disk synchronization and save as a single rename. A batch starts renames for about 40 seconds, so that it
+  answers before the MCP client gives up on the call: each rename it didn't start says so, with the item to send it
+  again as, at its position after the earlier renames.
 
 - Each tool call is recorded, as a line of JSON in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls\calls.jsonl`:
   its tool and solution, how many files it named, whether it answered with an error, and how long it took, in all and

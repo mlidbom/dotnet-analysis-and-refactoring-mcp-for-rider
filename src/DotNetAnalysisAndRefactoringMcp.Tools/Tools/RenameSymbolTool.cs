@@ -50,7 +50,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       "update correctly, is not applied unless 'applyDespiteConflicts' is true. " +
       $"Pass 1 to {RenameBatch.MaximumSize} items in 'renames' for a batch. Use positions and symbolNames from before the first edit. " +
       "Each item reports its result in order and a conflict refuses only its item. Set dryRun and applyDespiteConflicts on the whole call. " +
-      "Disk synchronization and saving run for each edit. Use smaller batches for costly solution-wide renames.";
+      "Disk synchronization and saving run for each edit. A batch starts renames for about 40 seconds, to answer before the MCP client " +
+      "gives up: each rename it didn't start says so, with the item to send it again as, at its position after the earlier renames.";
 
    public object InputSchema => new
                                 {

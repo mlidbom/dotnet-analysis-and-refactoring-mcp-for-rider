@@ -29,6 +29,16 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    /// <summary>The fixture solution's solution file, at the root of its folder.</summary>
    public const string SolutionFile = SolutionName + ".slnx";
 
+   /// <summary>
+   ///   How long, in seconds, a batch of edits goes on starting edits in the sandbox, instead of the 40 everywhere else:
+   ///   a specification's batch runs out of time in seconds, not in most of a minute.
+   /// </summary>
+   /// <remarks>
+   ///   Set by the environment variable <c>DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS</c>, which the sandbox Rider
+   ///   inherits from this process. Ten seconds is several times what the other specifications' batches take.
+   /// </remarks>
+   public const int BatchSeconds = 10;
+
    readonly SandboxTurn _turn;
    readonly string _solutionFolder;
    readonly SandboxRider _sandbox;
@@ -46,6 +56,7 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
          sandbox.Install(_build);
          _solutionFolder = Path.Combine(sandbox.SolutionsFolder, SolutionName);
          FixtureSolutionCopy.MakeIn(_solutionFolder);
+         Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString());
          sandbox.Start(PathOf(SolutionFile));
          WaitUntilTheSolutionResolves();
          WaitUntilTheSourceGeneratorsRan();

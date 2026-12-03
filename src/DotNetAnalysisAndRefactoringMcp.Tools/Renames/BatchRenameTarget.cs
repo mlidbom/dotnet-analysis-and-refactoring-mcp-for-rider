@@ -85,4 +85,34 @@ sealed class BatchRenameTarget
          return parameter.GetContainingType()?.Properties.SingleOrDefault(it => it.ShortName == parameter.ShortName);
       return declaration?.DeclaredElement is {} element && element.GetElementType() == _kind ? element : null;
    }
+
+   /// <summary>
+   ///   This rename as a batch item of the code as it is now, for a caller to send again: at the position its declaration's
+   ///   name or its caret has after the batch's earlier renames, in the file it is in now, or, with neither, by its current
+   ///   name. Null once Rider no longer finds the symbol.
+   /// </summary>
+   /// <remarks>
+   ///   A position, not the name the caller gave: an earlier rename may have renamed its type or namespace, and a
+   ///   position names one symbol, where a qualified name may name a method's overloads.
+   /// </remarks>
+   public JObject? AsSentAgain()
+   {
+      if(Current() is not {} element) return null;
+      var item = _site is { Current: {} range } ? At(_site.File, range) : ByName(element);
+      item["newName"] = Arguments["newName"];
+      return item;
+
+      static JObject At(string file, DocumentRange range)
+      {
+         var (line, column) = PsiHelpers.GetLineColumn(range.StartOffset);
+         return new JObject { ["filePath"] = file, ["line"] = line, ["column"] = column };
+      }
+
+      JObject ByName(IDeclaredElement named)
+      {
+         var byName = new JObject { ["symbolName"] = PsiHelpers.GetQualifiedName(named) };
+         if(Arguments["kind"] is {} kind) byName["kind"] = kind;
+         return byName;
+      }
+   }
 }

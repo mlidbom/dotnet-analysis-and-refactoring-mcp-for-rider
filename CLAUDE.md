@@ -255,13 +255,20 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
 - **File-based tools** (`get_file_errors`, `list_symbols_in_file`, `fix_usings`, `format_file`) accept a `filePaths` array of strings.
 - **`search_symbol`** accepts a `queries` array of strings.
 - **`browse_namespace`** accepts a `namespaceNames` array of strings.
-- **`rename_symbol`** accepts 1–16 `renames`, each with `newName` and either `symbolName` (optionally `kind`) or
+- **`rename_symbol`** accepts 1–100 `renames`, each with `newName` and either `symbolName` (optionally `kind`) or
   `filePath`, `line` and `column`. Give every target as it is before the first rename. The batch tracks them through
   column shifts and file renames. Top-level `dryRun` previews each item against the original code and
   `applyDespiteConflicts` applies to every item. Results follow input order. An error conflict refuses its own item.
   Each actual rename has its own disk sync, main-thread turn and save. If the save reports a problem, later edits
-  are listed as unattempted. The 120-second backend timeout still applies. The standalone primary normally answers
-  after 55 seconds even if Rider is still working. Use smaller batches for expensive renames.
+  are listed as unattempted. The 100 is for the answer's size (`RenameBatch.MaximumSize`): 100 parameter renames
+  answer about 30,000 characters.
+- **A batch of edits has a time budget** (`Tools/BatchTimeBudget.cs`), not a count: an edit starts only while the
+  time since the tools took up the call, plus the slowest edit of the batch so far, is under 40 seconds, so that the
+  answer arrives before the standalone primary's 55 seconds, after which MCP clients give up. Each rename it didn't
+  start says so in its place, with the item to send it again as: at the position its declaration's name or caret has
+  after the earlier renames, in the file it is in now. The answer's last line says how long the batch ran.
+  `DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS` in Rider's environment sets another budget: the
+  specifications' sandbox Rider has 10 seconds.
 
 Results are concatenated with `=== [N/total] label ===` separators. Shared options (e.g. `maxResults`, `kinds`, `mode`) are specified at the top level and apply to all items. Single-input parameters remain for backward compatibility.
 
@@ -526,6 +533,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IMcpAlwaysLoadedTool.cs            # Marker: Claude Code loads the tool at a session's start (_meta anthropic/alwaysLoad)
     EditTransaction.cs                 # An edit tool's PSI transaction: committed, or rolled back and its files parsed anew
     ToolBatch.cs                       # Batch runner with per-item isolation; ToolText
+    BatchTimeBudget.cs                 # How long a batch of edits goes on starting edits: 40 s from the call's start, less its slowest edit
     FindUsagesTool.cs                  # find_usages — IFinder.FindReferences()
     GetSymbolInfoTool.cs               # get_symbol_info — detailed symbol metadata
     DocComment.cs                      # A declared element's doc comment: its summary and remarks as text (DocCommentText), doc: lines
