@@ -34,7 +34,8 @@ sealed class Rescans(ISolution solution, IShellLocks locks)
    readonly ISolution _solution = solution;
    readonly IShellLocks _locks = locks;
 
-   public async Task Request(Lifetime lifetime, IReadOnlyCollection<string> paths)
+   /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and waits for its answer, up to <see cref="RefreshTimeout"/>.</summary>
+   public async Task<Rescan> Request(Lifetime lifetime, IReadOnlyCollection<string> paths)
    {
       try
       {
@@ -53,12 +54,32 @@ sealed class Rescans(ISolution solution, IShellLocks locks)
          {
             await refresh.ConfigureAwait(false);
             Log.Verbose($"Rider's frontend answered a rescan of {paths.Count} paths in {asked.ElapsedMilliseconds} ms.");
-         } else
-            Log.Warn($"Rider's frontend didn't answer a rescan of {paths.Count} paths within {RefreshTimeout.TotalSeconds} s.");
+            return Rescan.Answered;
+         }
+
+         Log.Warn($"Rider's frontend didn't answer a rescan of {paths.Count} paths within {RefreshTimeout.TotalSeconds} s.");
+         return Rescan.Unanswered;
       }
       catch(Exception exception) when(exception is not OperationCanceledException)
       {
          Log.Warn(exception, ExceptionOrigin.Algorithmic, "DotNetAnalysisAndRefactoringMcp could not ask Rider to rescan changed files");
+         return Rescan.NotAsked;
       }
    }
+}
+
+/// <summary>How a request of <see cref="Rescans"/> went.</summary>
+enum Rescan
+{
+   /// <summary>Rider's frontend answered it: it has queued the paths, and takes them in some time after.</summary>
+   Answered,
+
+   /// <summary>
+   ///   Rider's frontend didn't answer it in time: busy, as on 2026-12-02, when it didn't answer a rescan of 683 files a
+   ///   rename had just saved, and the next edit then waited on it for good.
+   /// </summary>
+   Unanswered,
+
+   /// <summary>The request couldn't be made, which the log says why.</summary>
+   NotAsked
 }

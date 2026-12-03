@@ -10,7 +10,6 @@ using DotNetAnalysisAndRefactoringMcp.Tools.Json;
 using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
-using JetBrains.ReSharper.Psi;
 using JetBrains.Util;
 using JetBrains.Util.Logging;
 using Newtonsoft.Json.Linq;
@@ -130,8 +129,9 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
    Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record)
    {
+      var readiness = new ReadinessForAnEdit(_solution.Solution, _locks, execution, record, _deadline, _faults);
       if(_tool is not IMcpEditBatchTool batching || !batching.IsABatch(arguments))
-         return RunInSyncWithDisk(arguments, execution, record, savesTheEdit: true, work: synced => Work(synced, execution));
+         return RunInSyncWithDisk(arguments, execution, record, readiness, savesTheEdit: true, work: synced => Work(synced, execution));
 
       var time = new BatchTimeBudget(record, _deadline);
       if(time.AllowsNoEdit)
@@ -140,51 +140,61 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
                    : Task.FromResult(record.Answered(new { error = time.NoEditCanStart }));
 
       // The batch's edits each save themselves, as calls of their own.
-      return RunInSyncWithDisk(arguments, execution, record, savesTheEdit: false,
-                               work: synced => batching.RunTheBatch(synced, execution, time, edit => AsACallOfItsOwn(edit, execution, record)));
+      return RunInSyncWithDisk(arguments, execution, record, readiness, savesTheEdit: false,
+                               work: synced => batching.RunTheBatch(synced, execution, time, edit => AsACallOfItsOwn(edit, execution, record, readiness)));
    }
 
    /// <summary>
    ///   An edit of an <see cref="IMcpEditBatchTool"/>'s batch, run as a call of its own would be, with a record of its own,
    ///   which names the <paramref name="batch"/>'s.
    /// </summary>
-   Task<object> AsACallOfItsOwn(IBatchedEdit edit, McpToolExecution execution, ToolCallRecord batch)
+   Task<object> AsACallOfItsOwn(IBatchedEdit edit, McpToolExecution execution, ToolCallRecord batch, ReadinessForAnEdit readiness)
    {
       var record = batch.OfItsNextEdit();
-      return record.Records(() => RunInSyncWithDisk(edit.Arguments, execution, record, savesTheEdit: true,
+      return record.Records(() => RunInSyncWithDisk(edit.Arguments, execution, record, readiness, savesTheEdit: true,
                                                     work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit.AfterSave));
    }
 
    /// <summary>
-   ///   A call's flow around its <paramref name="work"/>: the disk sync before it, a refusal of an edit on a stale file,
-   ///   the save of what it edited, when <paramref name="savesTheEdit"/>, and the notes a caller should know of. The
-   ///   <paramref name="record"/> times each step.
+   ///   A call's flow around its <paramref name="work"/>, which is given the <paramref name="given"/> arguments as an
+   ///   <see cref="IMcpExpandableTool"/> expands them: the disk sync before it, a refusal of an edit on a stale file, the
+   ///   wait until Rider is ready for the work (<paramref name="readiness"/>), the save of what it edited, when
+   ///   <paramref name="savesTheEdit"/>, and the notes a caller should know of. The <paramref name="record"/> times each
+   ///   step.
    /// </summary>
-   /// <param name="work">The work, given the arguments as an <see cref="IMcpExpandableTool"/> expanded them.</param>
-   async Task<object> RunInSyncWithDisk(JObject arguments, McpToolExecution execution, ToolCallRecord record, bool savesTheEdit,
+   async Task<object> RunInSyncWithDisk(JObject given, McpToolExecution execution, ToolCallRecord record, ReadinessForAnEdit readiness, bool savesTheEdit,
                                         Func<JObject, Task<object>> work, Action<SavedEdit> afterSave = null)
    {
       var lifetime = execution.Lifetime;
       // Files the caller named, not the ones an expansion added: only those deserve a note of their own.
-      var requested = FileArguments.Absolute(arguments, _solution.Root);
+      var requested = FileArguments.Absolute(given, _solution.Root);
       record.NamesFiles(requested.Count);
-      if(_tool is IMcpExpandableTool expandable)
-         arguments = record.Timed(ToolCallStep.Expand, () => expandable.Expand(arguments));
+      var arguments = _tool is IMcpExpandableTool expandable ? record.Timed(ToolCallStep.Expand, () => expandable.Expand(given)) : given;
 
+      var edits = EditsFiles(arguments);
       var disk = await record.TimedAsync(ToolCallStep.DiskSync,
                                          () => new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState)
-                                                  .Run(lifetime, execution, FileArguments.Absolute(arguments, _solution.Root), EditsFiles(arguments)))
+                                                  .Run(lifetime, execution, FileArguments.Absolute(arguments, _solution.Root), edits))
                              .ConfigureAwait(false);
 
       var refusal = Refusal(disk, arguments);
       if(refusal != null)
          return record.Answered(new { error = refusal });
 
-      var indexingAsTheWorkBegan = await record.TimedAsync(ToolCallStep.Indexing, () => IndexingAsTheWorkBegins(lifetime)).ConfigureAwait(false);
+      if(edits)
+         await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.UntilTheFrontendHasAnswered(disk)).ConfigureAwait(false);
+
+      // An edit waits until ReSharper is done, or is cancelled: one begun while it indexes can miss what changed.
+      var indexingAsTheWorkBegan = edits
+                                      ? await record.TimedAsync(ToolCallStep.Indexing, () => readiness.UntilIndexed(_indexing)).ConfigureAwait(false)
+                                      : await record.TimedAsync(ToolCallStep.Indexing, () => IndexingAsTheWorkBegins(lifetime)).ConfigureAwait(false);
       if(indexingAsTheWorkBegan && JsonFormat.IsAskedFor(arguments))
          return record.Answered(new { error = "The solution is still loading or being indexed, so the answer could miss symbols. Ask again when GET /health says indexing is false." });
 
-      var saves = savesTheEdit && EditsFiles(arguments);
+      if(_tool is IMcpMainThreadTool)
+         await record.TimedAsync(ToolCallStep.ModuleReferences, () => readiness.UntilTheModuleReferencesAreComputed(arguments, edits)).ConfigureAwait(false);
+
+      var saves = savesTheEdit && edits;
       var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
       var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
       var saved = edit == null

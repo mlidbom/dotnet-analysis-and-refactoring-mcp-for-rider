@@ -115,6 +115,20 @@ sealed class ToolCallRecord
       }
    }
 
+   /// <summary>Runs <paramref name="step"/>, which answers nothing, adding the time it takes, awaits included, to the step's.</summary>
+   public async Task TimedAsync(ToolCallStep step, Func<Task> run)
+   {
+      var timing = Stopwatch.StartNew();
+      try
+      {
+         await run().ConfigureAwait(false);
+      }
+      finally
+      {
+         Took(step, timing.Elapsed);
+      }
+   }
+
    /// <summary>
    ///   Notes the call's <paramref name="answer"/>, an error if it is one, and returns it: what a tool answers before the
    ///   call adds its notes, which turn an answer into text.

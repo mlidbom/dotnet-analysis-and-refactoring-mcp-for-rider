@@ -45,6 +45,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 /// </remarks>
 public sealed class DiskSync
 {
+   static readonly ILogger Log = Logger.GetLogger<DiskSync>();
+
    // A tab open in an editor reloads at the frontend's pace: 0.2 s to 9 s measured. Waiting beats a stale answer.
    static readonly TimeSpan ReloadTimeout = TimeSpan.FromSeconds(10);
    static readonly TimeSpan ReloadPoll = TimeSpan.FromMilliseconds(100);
@@ -70,6 +72,9 @@ public sealed class DiskSync
    readonly ISolution _solution;
    readonly IShellLocks _locks;
    readonly DiskChanges _changes;
+
+   /// <summary>The paths of the last rescan the frontend didn't answer in time; none once it answers one.</summary>
+   IReadOnlyList<string> _unansweredRescan = [];
 
    /// <param name="settled">What the disk sync remembers from one call to the next, which the host holds.</param>
    public DiskSync(ISolution solution, IShellLocks locks, DiskChanges changes, IThreadShared<DiskSyncState> settled)
@@ -118,7 +123,7 @@ public sealed class DiskSync
                   .ToList();
 
       if(rescan.Count > 0)
-         await new Rescans(_solution, _locks).Request(lifetime, rescan);
+         await Rescan(lifetime, rescan);
 
       IReadOnlyList<string> projectFolders = absent.Count == 0 ? [] : await execution.Read(ProjectFolders);
       var waited = stale.Concat(deleted).Concat(absent.Where(WillJoinAProject)).ToList();
@@ -126,7 +131,7 @@ public sealed class DiskSync
       var state = before.Without(waited).With(after);
       Remember(suspects, state);
 
-      return new DiskReport(state.Stale, state.Absent.Where(named.Contains).ToList(), after.Deleted);
+      return new DiskReport(state.Stale, state.Absent.Where(named.Contains).ToList(), after.Deleted, _unansweredRescan);
 
       // A new file worth a wait: one the call names, or one in a project's folder, which an SDK-style project takes
       // in. A call that reaches its types by name, such as a search, finds them only once Rider has it. Not every new
@@ -135,6 +140,10 @@ public sealed class DiskSync
          named.Contains(file)
       || projectFolders.Any(folder => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
    }
+
+   /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and remembers whether it left them unanswered.</summary>
+   async Task Rescan(Lifetime lifetime, IReadOnlyCollection<string> paths) =>
+      _unansweredRescan = await new Rescans(_solution, _locks).Request(lifetime, paths) == Disk.Rescan.Unanswered ? [.. paths] : [];
 
    /// <summary>Rescanning the containing folder lets Rider discover that a file has disappeared.</summary>
    static string PathToRescan(string file) => File.Exists(file) ? file : Path.GetDirectoryName(file)!;
@@ -192,12 +201,19 @@ public sealed class DiskSync
       while(true)
       {
          var state = await execution.Read(() => Check(files));
-         if(state.IsClean || DateTime.UtcNow > deadline)
+         if(state.IsClean)
             return state;
+         if(DateTime.UtcNow > deadline)
+         {
+            Log.Verbose($"Rider hadn't taken in {files.Count - state.Stale.Count - state.Absent.Count - state.Deleted.Count} of {files.Count} files after {ReloadTimeout.TotalSeconds} s: "
+                      + $"{state.Stale.Count} stale, {state.Absent.Count} in no project, {state.Deleted.Count} deleted and still in their projects, "
+                      + $"such as {string.Join(", ", state.Stale.Concat(state.Absent).Concat(state.Deleted).Take(3))}");
+            return state;
+         }
 
          if(DateTime.UtcNow > nextRescan && rescanned.Count > 0)
          {
-            await new Rescans(_solution, _locks).Request(lifetime, rescanned);
+            await Rescan(lifetime, rescanned);
             nextRescan = DateTime.UtcNow + RescanAgainAfter;
          }
 
@@ -292,18 +308,25 @@ public sealed class DiskSync
 
 /// <summary>
 ///   The differences a tool call reports after disk sync: stale documents, named files missing from the project,
-///   and files this call waited for Rider to remove from the project after deletion.
+///   and files this call waited for Rider to remove from the project after deletion; and the paths of a rescan Rider's
+///   frontend didn't answer in time.
 /// </summary>
 public sealed class DiskReport
 {
-   public DiskReport(IReadOnlyList<string> stale, IReadOnlyList<string> absent, IReadOnlyList<string> deleted) =>
-      (Stale, Absent, Deleted) = (stale, absent, deleted);
+   public DiskReport(IReadOnlyList<string> stale, IReadOnlyList<string> absent, IReadOnlyList<string> deleted, IReadOnlyList<string> unansweredRescan) =>
+      (Stale, Absent, Deleted, UnansweredRescan) = (stale, absent, deleted, unansweredRescan);
 
    public IReadOnlyList<string> Stale { get; }
 
    public IReadOnlyList<string> Absent { get; }
 
    public IReadOnlyList<string> Deleted { get; }
+
+   /// <summary>
+   ///   The paths of the disk sync's last request to Rider's frontend to rescan them, if the frontend didn't answer it in
+   ///   time: it is busy, and hasn't taken them in. None when it answered.
+   /// </summary>
+   public IReadOnlyList<string> UnansweredRescan { get; }
 }
 
 internal sealed class DiskState

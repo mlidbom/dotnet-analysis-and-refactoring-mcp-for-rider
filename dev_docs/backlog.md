@@ -145,9 +145,19 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   being applied at 120 seconds ends the private Rider at once (`abandon.request`, not `stop.request`, whose JVM exit
   saves Rider's unsaved documents). In a desktop Rider the agent is told it may land at any time. Reproduced with a
   main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file, which has the frontend ask
-  whether to make it writable, didn't hang the sandbox Rider. Still to do, from the first two points above: the files
-  an edit saved count as changes on disk for the next call's sync, and an edit goes on after a rescan the frontend
-  hasn't answered.
+  whether to make it writable, didn't hang the sandbox Rider. Since 2026-12-03 an edit doesn't begin after a rescan the
+  frontend didn't answer: it asks again each second until the frontend answers, and is cancelled, saying so, if it
+  hasn't 15 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
+  the sandbox, whose frontend answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above:
+  the files an edit saved count as changes on disk for the next call's sync.
+- **Every update of the standalone primary opens every worktree as Rider would in a new profile** (edits-after-large-changes,
+  2026-12-03). `Update-InstalledRoyderPrimary.ps1` gives each package's private Rider a profile of its own,
+  `everyday-state-<package>`, so ReSharper's caches start empty: its database of the assemblies it has read, and each
+  solution's caches. The first rename in Royder's own solution after the update of 06:11 UTC took 62 s on Rider's main
+  thread, 30 of them computing module references from that empty database while the machine was busy; that part now
+  runs before the edit (`ModuleReferences`), but the opening and indexing cost the same after each update, two of them
+  by 06:11 UTC that day. What I'd try: copy the previous profile's `system/resharper-host` into the new one before its
+  first start, once the previous private Rider has stopped; ReSharper checks its caches against the files anyway.
 - **Ending an edit stuck in the private Rider costs every worktree there a cold reopen** (timed-out-edits,
   2026-12-03). The primary ends the whole private Rider (`IPrivateRider.EndAtOnceAsync`): ending only the stuck backend
   wedged every later close on 2026-12-02, and a close of its project goes through Rider's frontend, which was the stuck

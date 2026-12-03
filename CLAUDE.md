@@ -173,7 +173,8 @@ it reverted a file the agent had just restored. `tests/live_disk_sync.py` checks
 serves: `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls` for the everyday Riders and the standalone primary's
 private Rider, `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcpSandbox\calls` for the sandbox and its peer. A record has
 the time the call began, the solution, the tool, how many files the arguments named, the total time and each step's
-in milliseconds (`expand`, `diskSync`, `indexing`, `work`, `save`, `fileMoves`, those the call ran), and whether it
+in milliseconds (`expand`, `diskSync`, `indexing`, `moduleReferences`, `work`, `save`, `fileMoves`, those the call ran;
+see `ToolCallStep`), and whether it
 answered with an error: an object with an `error`, or a throw, the timeout included. Each edit of a batch
 (`IMcpEditBatchTool`) runs as a call of its own and has a record of its own, with `batch`, the batch's `id`, and `edit`,
 its place in it; the batch's record has `edits`, and its `work` holds every edit's time. A writer holds the file alone
@@ -342,6 +343,29 @@ minutes on Rider's main thread, in `MakeWritable`, waiting for Rider's frontend,
   `dev.magnus.royder/editsFiles`: the primary reads them. It compiles `EditCall.cs` and `CallersDeadline.cs` in.
 - The primary: see "Call and removal behavior" in `dev_docs/headless-royder/standalone-primary.md`.
 
+### What an edit waits for before it begins (`ReadinessForAnEdit`, since 2026-12-03)
+
+Before a refactoring's work begins on Rider's main thread, the call waits, off the main thread and cancellably, for
+what Rider would otherwise do or wait for there, where nothing stops it:
+
+- **ReSharper's module references** (`ModuleReferences`, the record's `moduleReferences` step), for every
+  `IMcpMainThreadTool`'s call, dry runs too: the modules that reference the module of each file the call names or
+  whose symbol it names, which ReSharper computes on first use from every module's references, and again after a
+  project's references change. On 2026-12-03 the first rename in Royder's own solution, just opened in the standalone
+  primary's new profile on a busy machine, spent about 30 of its 62 s on the main thread computing them, from its
+  database of 1,161 assemblies, then 16 s in a cache job of the renamed file, and ran past its caller's deadline.
+- **For an edit, Rider having taken in what changed on disk:** its frontend answering the disk sync's request to
+  rescan the changed files (`DiskReport.UnansweredRescan`; on 2026-12-02 an edit went on after an unanswered rescan
+  of 683 files and hung in `MakeWritable`), and ReSharper done indexing them, which an edit waits for as long as it
+  must, where a read waits a second and answers with a note.
+
+An edit waits until 15 s before its caller's deadline, so that, begun then, it has time to be done and answered. Not
+ready by then, it is cancelled before it began (`UnfinishedEdit`, `CancelledBeforeItBegan`), and the answer says what
+Rider was still doing. `When_ReSharper_is_still_computing_its_module_references_as_an_edit_must_begin` holds the
+computing with a fault for specifications (`FaultsForSpecifications`). `tests/live_edit_after_large_change.py` times a
+rename right after a git checkout of thousands of files, or, with `sandbox run --without-caches`, the first rename in a
+solution opened as in a new profile.
+
 ### Getting PSI files
 `IPsiSourceFile.GetPrimaryPsiFile()` does not exist. For language-agnostic access:
 ```csharp
@@ -491,6 +515,7 @@ src/DotNetAnalysisAndRefactoringMcp/   # THE HOST: what Rider loads; a change he
 src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between calls; same namespaces as before the split
   McpToolExecution.cs                  # Interruptible PSI reads, main-thread work, and whether it has begun (an edit before it is cancellable)
   Indexing.cs                          # ReSharper's indexing of a solution: whether it runs, a wait until it's done
+  ModuleReferences.cs                  # ReSharper's references between the solution's modules, computed in a read before a refactoring needs them
   CorruptedCaches.cs                   # Whether Rider's caches of a solution are corrupted, which /health, every answer and inspect_code say
   JsonOf.cs                            # JSON of the tools' objects without Newtonsoft's type caches, [JsonProperty] names
   Protocol/
@@ -566,7 +591,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     FileNotTheEditsResult.cs           # One that, saved, doesn't hold the edit's result: the edit landed at old offsets
     SavedEdit.cs                       # What became of an edit's files once saved: the two above
     FileMoves.cs                       # Files an edit moves, moved on disk after the save; FileMove.cs is one of them
-    Rescans.cs                         # Rider's frontend asked to rescan paths (FileSystemModel.RefreshPaths)
+    Rescans.cs                         # Rider's frontend asked to rescan paths (FileSystemModel.RefreshPaths): answered, unanswered, not asked
   ToolCallRecords/                     # How long each call took, step by step (see "Call records" above)
     ToolCallRecord.cs                  # One call's record: its steps timed, whether it was an error; a batch's edits' own records
     ToolCallStep.cs                    # The steps a call runs, in order: expand, disk sync, indexing, work, save, file moves
@@ -579,6 +604,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     EditCall.cs                        # A call that edits files, not a dry run: where its edit may land; the _meta keys. Compiled into the primary
     CallersDeadline.cs                 # How long the caller waits, from the call's _meta: an edit not begun by then is cancelled. Compiled into the primary
     UnfinishedEdit.cs                  # An edit's call ending before its edit: cancelled before it began, or still being applied
+    ReadinessForAnEdit.cs              # What a refactoring waits for before it begins on the main thread: module references, the frontend, indexing
     IMcpTool.cs                        # Tool interface: Name, Description, InputSchema, Execute
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)
     IMcpMainThreadTool.cs              # Marker: main thread, read lock, as Rider runs a refactoring
