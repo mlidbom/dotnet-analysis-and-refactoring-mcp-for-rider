@@ -118,7 +118,10 @@ measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
 6. Poll until the documents match disk (10 s), asking the frontend to rescan again each second: under load it answered
    a rescan and then didn't pass a deletion on within the 10 s (`tests/live_deletion_under_load.py`). Closed files
    match at once after step 3; a tab open in an editor matches whenever the frontend reloads it. A file still stale
-   after that wait is "settled": it is not waited on again until its disk time changes.
+   after that wait is "settled": it is not waited on again until its disk time changes. A file still on disk and in no
+   project after it is never waited on again, changed or not: what keeps it out, such as a `Compile Remove`, still
+   does. Until 2026-12-03 each change to one cost the next call the whole 10 s: right after a git checkout of 2,400
+   files, 10 of a rename's 12 s went to 6 files that Compze's `Scripts.csproj` doesn't compile.
 
 The watcher reports a change within 12 ms on an idle machine, and up to 247 ms under load (measured 2026-11-26). A call
 that arrives before then misses a change it doesn't name. An agent's next call comes seconds later, but a
