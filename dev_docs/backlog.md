@@ -1140,6 +1140,15 @@ The second round, under way:
   without dispatching a close; `verify_on_demand.py --check-rejected-open` exercises it. de5f76b, on a lost open
   reply, is a different case. The merge into main conflicts in `SharedRiderHost.cs` and `verify_on_demand.py`. Its
   Codex session is archived: `ClaudeTooling sessions restore codex:01a200ba-ae8a-7a03-8129-80982bcaf875`.
+- **What the primary's specifications don't cover yet** (royder-primary-checks, 2026-12-03). Since 644acb0 they wire the
+  primary as it serves (`PrimaryServices.AddPrimary`), with stand-ins for the Riders, so each of these is a
+  specification or two:
+  - `ManagedWorktrees`' two reopen triggers: `cachesCorrupted` in the private Rider's row, and a changed solution file.
+  - `ToolCatalogEvents`' event streams.
+  - The transport: the public port's hand-over and `PrimaryControlPipe`, which only `watch_public_port.py` exercises,
+    by hand.
+  - A small race: the stand-ins' ports are probed free and then bound, and the desktop stand-in binds later, on
+    demand, so another process could take its port meanwhile.
 
 ## Reading dotTrace snapshots without desktop Rider
 
