@@ -34,9 +34,10 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    public static JArray Listed(JArray? desktopRiders, JArray? privateRider, JArray pinnedTools)
    {
       var tools = (desktopRiders ?? []).Concat(privateRider ?? []).Concat(pinnedTools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
-      var listed = new JArray(tools,
-         ManagementTool(Warm, "Optionally open a trusted checkout ahead of the first analysis call. Pass its absolute solution filename and wait for readiness."),
-         ManagementTool(Close, "Close the managed Rider project. Answers Closed once its backend and workers exited, or Still closing: call again to wait on. The worktree stays on disk."));
+      // One sequence: JArray(tools, warm, close) inserted warm and close after the first tool, counting tools as one place.
+      var listed = new JArray(tools.Append(
+         ManagementTool(Warm, "Optionally open a trusted checkout ahead of the first analysis call. Pass its absolute solution filename and wait for readiness.")).Append(
+         ManagementTool(Close, "Close the managed Rider project. Answers Closed once its backend and workers exited, or Still closing: call again to wait on. The worktree stays on disk.")));
       listed.OfType<JObject>().Single(it => (string?)it["name"] == "list_solutions")["description"] =
          "List currently open solutions. " + OpenOnDemand;
       foreach(var tool in listed.OfType<JObject>())
