@@ -150,6 +150,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   hasn't by the time the edit must begin, 5 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
   the sandbox, whose frontend answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above:
   the files an edit saved count as changes on disk for the next call's sync.
+  **Reproduced in the sandbox** on 2026-12-03 at 08:13 UTC, in a full run of the specifications on
+  edits-after-large-changes (`backend.2026-12-03_0906.119276.log`): after
+  `When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_straight_after`'s rename of 583 files, the sandbox's
+  frontend logged almost nothing for 12 minutes, and answered no rescan. The type rename right after was cancelled at
+  50 s, "Rider was still taking in 549 files changed on disk: it hadn't answered a request to rescan them", and that
+  specification failed. A later `move_type_to_namespace`, whose disk sync had asked the frontend nothing, began and hung
+  560 s on Rider's main thread. Next: before every edit, ask the frontend something it must answer, such as a rescan
+  of the solution file when the disk sync asked it nothing, so that such an edit is cancelled too. The 3 runs of that
+  specification before, and 2 of mine, didn't wedge the frontend.
 - **A change to a file in a project's folder that the project doesn't compile costs the next call a 10 s wait**
   (edits-after-large-changes, 2026-12-03). The disk sync waits for an absent file in a project's folder as for a new
   one an SDK-style project will take in, and a file still absent after the wait is settled only until its disk time
