@@ -120,6 +120,12 @@ public sealed class SandboxRider
    public string SolutionsFolder => Path.Combine(_root, "solutions");
 
    /// <summary>
+   ///   The log of the runs of the specifications in the sandbox, a line for each: how long each step of the run took,
+   ///   such as opening the fixture solution, and the specifications themselves.
+   /// </summary>
+   public string SpecificationRunsLog => Path.Combine(_root, "specification-runs.log");
+
+   /// <summary>
    ///   The JVM options the sandbox's frontend starts with, after the installation's own: the heap limit,
    ///   <see cref="HeapLimitInMegabytes"/>.
    /// </summary>

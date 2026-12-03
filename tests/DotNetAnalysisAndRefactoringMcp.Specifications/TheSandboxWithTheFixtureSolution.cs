@@ -39,7 +39,9 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    /// </remarks>
    public const int BatchSeconds = 10;
 
+   readonly SpecificationRunTimes _times = new();
    readonly SandboxTurn _turn;
+   bool _setUp;
    readonly string _solutionFolder;
    readonly SandboxRider _sandbox;
    readonly PluginBuild _build;
@@ -47,20 +49,29 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    public TheSandboxWithTheFixtureSolution()
    {
       _turn = SandboxTurn.Take($"the specifications in {RepositoryRoot.Folder}");
+      _times.Took("waiting for the sandbox turn");
       var rider = RiderInstallation.OfThisUser();
       var sandbox = _sandbox = new SandboxRider(rider);
       try
       {
          _build = PluginBuild.FromTheWorkingTree(rider);
+         _times.Took("building the plugin");
          sandbox.Stop();
          sandbox.Install(_build);
+         _times.Took("installing it");
          _solutionFolder = Path.Combine(sandbox.SolutionsFolder, SolutionName);
          FixtureSolutionCopy.MakeIn(_solutionFolder);
+         _times.Took("making the fixture solution's copy");
          Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString());
          sandbox.Start(PathOf(SolutionFile));
+         _times.Took("opening it");
          WaitUntilTheSolutionResolves();
+         _times.Took("waiting until it resolves");
          WaitUntilTheSourceGeneratorsRan();
+         _times.Took("waiting for its source generators");
          CallEveryToolThatChangesNothingOnce();
+         _times.Took("calling each tool once");
+         _setUp = true;
       }
       catch
       {
@@ -70,12 +81,18 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
       }
    }
 
-   /// <summary>Stops the sandbox Rider once the run is over, and ends the run's <see cref="SandboxTurn"/>, even if stopping failed.</summary>
+   /// <summary>
+   ///   Stops the sandbox Rider once the run is over, notes the run's <see cref="SpecificationRunTimes"/>, and ends the
+   ///   run's <see cref="SandboxTurn"/>, even if stopping failed.
+   /// </summary>
    public void Dispose()
    {
       try
       {
+         _times.Took(_setUp ? "running the specifications" : "failing to set up");
          _sandbox.Stop();
+         _times.Took("stopping the sandbox");
+         _times.AppendTo(_sandbox.SpecificationRunsLog, RepositoryRoot.Folder);
       }
       finally
       {
