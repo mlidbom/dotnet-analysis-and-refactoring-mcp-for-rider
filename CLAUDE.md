@@ -583,7 +583,7 @@ tools/                                 # development tools: the sandbox Rider, d
   DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
 src/Royder.Primary/                    # the standalone primary: dev_docs/headless-royder/standalone-primary.md
 tools/Test-RoyderPrimaryWithoutRider.ps1  # the primary's checks that need no Rider, which every primary package runs first
-tests/Royder.Primary.Specifications/   # the primary's logic, such as how /health merges the Riders' rows: no Rider, seconds
+tests/Royder.Primary.Specifications/   # the primary wired as it serves, with stand-ins for the Riders (Harness/): no Rider, seconds
 tests/headless/                        # the primary run as a process: with stand-ins for Rider, or with a Rider, by hand
 tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there, copied as a git repository of one commit
@@ -607,8 +607,12 @@ Override port: `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT=9999`
 `tools/Test-RoyderPrimaryWithoutRider.ps1` runs the primary's checks that need no Rider, in about 30 seconds: its
 specifications, `tests/Royder.Primary.Specifications`, and the headless checks with stand-ins for Rider,
 `verify_cold_discovery.py`, `verify_answer_deadline.py` and `verify_record_replacement.ps1`. `New-RoyderPrimaryPackage.ps1`
-runs it before it packages, and packages nothing when one fails. Logic of the primary that only a running Rider reaches
-is taken out, as `PrimaryHealth` was, so that its specifications reach it. The checks that need a Rider, such as
+runs it before it packages, and packages nothing when one fails. The specifications wire the primary as `Program.cs`
+does, with `PrimaryServices.AddPrimary`, and replace only what can't run in a test: the desktop Riders and the private
+Rider's backend are stand-in HTTP servers at the ports the settings name, and the private Rider's process is a stand-in
+`IPrivateRider`. They specify the primary through `PrimaryRequests`, its answers to calls and its health, resolved from
+its container: a specification reaches the primary that way, never through visibility widened for it. The checks that
+need a Rider, such as
 `verify_on_demand.py`, are run by hand: `dev_docs/headless-royder/standalone-primary.md`'s Verification says when.
 
 ## Publishing

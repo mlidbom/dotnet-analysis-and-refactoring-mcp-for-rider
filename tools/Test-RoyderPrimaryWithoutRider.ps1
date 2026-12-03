@@ -7,8 +7,8 @@
    ran only when someone thought to: tests/headless/verify_cold_discovery.py failed on every run from 2026-11-22 to
    2026-11-29, and nobody noticed.
 
-   - tests/Royder.Primary.Specifications: the primary's logic, such as how /health merges the Riders' rows, the settings
-     and catalogs it refuses, and which checkouts it trusts.
+   - tests/Royder.Primary.Specifications: the primary wired as it serves, with stand-ins for the Riders: such as how
+     /health merges the Riders' rows, which checkouts it opens, and its worktrees' lifecycle.
    - tests/headless/verify_cold_discovery.py: with no Rider, the primary answers discovery at once, notices a desktop
      Rider's port opening and closing, sends a call again while the port changes hands, and stops gracefully.
    - tests/headless/verify_answer_deadline.py: a tool call is answered by the deadline while a slow Rider goes on.
