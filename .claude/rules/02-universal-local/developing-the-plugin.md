@@ -48,7 +48,8 @@ the sandbox Rider first: a second Rider, with folders of its own, its own tools 
 - `sandbox start` begins an experiment from your checkout: a process holds the sandbox turn for it until
   `sandbox stop`, or for an hour (`--for 2h` sets another length), and then stops the sandbox Riders. Other
   checkouts' runs and commands wait for it; your checkout's commands run within it, and your checkout's run of the
-  specifications ends it. `sandbox status` says who holds the turn.
+  specifications ends it. `sandbox status` says who holds the turn, which `dotnet test` doesn't show while a run waits
+  for it.
 - The sandbox runs on a Windows desktop that nobody sees, one per sandbox Rider and not a virtual desktop, so its
   windows never show or take the foreground (since 2026-11-26). Nobody can look at it there: `sandbox status` lists
   its windows by title.
