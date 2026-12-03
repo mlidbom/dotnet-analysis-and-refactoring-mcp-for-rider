@@ -496,6 +496,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     CallsNotShown.cs                   # The calls left out, by assembly, for the answer's last line
   TypeHierarchies/                     # get_type_hierarchy's trees: Supertypes, Subtypes; TypeHierarchy writes the outline
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
+    IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
@@ -504,6 +505,10 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     RenameConflicts.cs                 # The conflicts ReSharper reported, a line each, and whether one is an error
     RenameOutcome.cs                   # What a rename reported and changed: its answer, renamed, previewed or refused
     RenamedFile.cs                     # A file a rename renamed with its type: from, to, and its line in the answer
+    FileNotRenamed.cs                  # A file named after a renamed type that Rider refused to rename with it
+    FilesNamedAfterTheRenamedTypes.cs  # The files named after the renamed types: those renamed, and those refused
+    RenameBatch.cs                     # A renames batch: its targets resolved at once, then each rename as a call of its own
+    PreparedRename.cs                  # A batch item's refactoring and its save, its answer kept when a later step fails
     BatchRenameTarget.cs               # A symbol a batch resolved before its first rename, its item, and its tracker
     TargetTracking/                    # How a batch finds a target again after its earlier renames (ITargetTracker)
       RenameSite.cs                    # A source range that follows edits, Rider's reparsing and file renames
