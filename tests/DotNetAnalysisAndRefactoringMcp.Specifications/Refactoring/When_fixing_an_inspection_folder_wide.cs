@@ -13,9 +13,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_fixing_an_inspection_folder_wide(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static (string Answer, string OtherFile)? _observed;
+   static readonly RunOnce<(string Answer, string OtherFile)> Once = new();
 
-   readonly (string Answer, string OtherFile) _the = _observed ??= Observe(sandbox);
+   readonly (string Answer, string OtherFile) _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void it_says_it_applied_the_fix_in_the_folder() => _the.Answer.Must().Contain("each in the file's folder");
 

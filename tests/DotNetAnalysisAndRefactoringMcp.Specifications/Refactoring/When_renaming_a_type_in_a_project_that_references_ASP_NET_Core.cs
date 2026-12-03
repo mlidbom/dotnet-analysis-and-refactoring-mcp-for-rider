@@ -17,9 +17,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_type_in_a_project_that_references_ASP_NET_Core(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_preview_lists_the_files_it_would_change() => _the.Preview.Must().Satisfy(it => it.Contains("Exhibit.cs") && it.Contains("Gallery.cs"));
    [XF] public void the_rename_is_applied() => _the.Answer.Must().StartWith("Renamed sealed class Shapes.Web.Exhibit to Showpiece.");

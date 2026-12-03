@@ -15,9 +15,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_named_tuple_element_where_code_reads_it(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_code_that_reads_it_is_renamed() => _the.Lookup.Must().Contain("=> Measure(names).Length;");
    [XF] public void and_its_name_in_the_tuple_type() => _the.Lookup.Must().Contain("public static (int Length, bool Exact) Measure(");

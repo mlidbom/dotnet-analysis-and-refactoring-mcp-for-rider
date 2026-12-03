@@ -19,9 +19,9 @@ public class When_renaming_an_interface_method(TheSandboxWithTheFixtureSolution 
 {
    static readonly string[] Changed = ["IMeasured.cs", "Segment.cs", "StraightSegment.cs", "Route.cs"];
 
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void it_renames_the_interface_method() => _the.Files["IMeasured.cs"].Must().Contain("double Extent();");
    [XF] public void and_its_abstract_implementation() => _the.Files["Segment.cs"].Must().Contain("public abstract double Extent();");

@@ -13,8 +13,8 @@ public class When_a_batch_of_renames_fits_in_its_time_budget(TheSandboxWithTheFi
 {
    const string Type = "TwentyParameters";
 
-   static (string Answer, AMethodOfManyParameters Method)? _observed;
-   readonly (string Answer, AMethodOfManyParameters Method) _the = _observed ??= Rename(sandbox);
+   static readonly RunOnce<(string Answer, AMethodOfManyParameters Method)> Once = new();
+   readonly (string Answer, AMethodOfManyParameters Method) _the = Once.Result(() => Rename(sandbox));
 
    [XF] public void every_parameter_is_renamed() =>
       File.ReadAllText(_the.Method.File).Must().Be(_the.Method.Source(Type, renamed: 20));

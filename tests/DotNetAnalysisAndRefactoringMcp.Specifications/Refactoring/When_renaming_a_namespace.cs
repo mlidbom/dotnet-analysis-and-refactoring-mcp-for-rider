@@ -16,9 +16,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_namespace(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_answer_says_it_renamed_it() => _the.Answer.Must().StartWith("Renamed namespace Shapes.Drawing.Almanacs to Calendars.");
    [XF] public void its_declaration_is_renamed() => _the.Almanac.Must().StartWith("namespace Shapes.Drawing.Calendars;");

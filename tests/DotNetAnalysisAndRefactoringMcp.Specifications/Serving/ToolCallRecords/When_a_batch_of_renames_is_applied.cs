@@ -9,8 +9,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving.ToolCallRecords
 /// <summary>rename_symbol with two renames in Barometer.cs: the class, and its method.</summary>
 public class When_a_batch_of_renames_is_applied(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static IReadOnlyList<ToolCallRecord>? _recorded;
-   readonly IReadOnlyList<ToolCallRecord> _records = _recorded ??= Apply(sandbox);
+   static readonly RunOnce<IReadOnlyList<ToolCallRecord>> Once = new();
+   readonly IReadOnlyList<ToolCallRecord> _records = Once.Result(() => Apply(sandbox));
 
    ToolCallRecord TheBatch => _records.Single(it => it.IsABatchOfEdits);
    IReadOnlyList<ToolCallRecord> ItsEdits => [.. _records.Where(it => it.Batch == TheBatch.Id)];

@@ -16,9 +16,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_moving_a_type_to_another_namespace(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void it_says_it_moved_it() => _the.Answer.Must().Contain("Moved Lengths from Shapes.Drawing.Moving to Shapes.Drawing.Units");
 

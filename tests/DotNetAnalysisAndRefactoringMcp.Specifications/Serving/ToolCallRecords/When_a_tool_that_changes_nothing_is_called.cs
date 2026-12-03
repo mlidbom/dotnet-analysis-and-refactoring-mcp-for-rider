@@ -9,8 +9,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving.ToolCallRecords
 /// <summary>find_usages at a position in Circle.cs: a call that names one file and changes nothing.</summary>
 public class When_a_tool_that_changes_nothing_is_called(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static ToolCallRecord? _recorded;
-   readonly ToolCallRecord _record = _recorded ??= CallAndReadItsRecord(sandbox);
+   static readonly RunOnce<ToolCallRecord> Once = new();
+   readonly ToolCallRecord _record = Once.Result(() => CallAndReadItsRecord(sandbox));
    readonly string _solution = sandbox.PathOf(TheSandboxWithTheFixtureSolution.SolutionFile);
 
    [XF] public void its_record_names_the_tool() => _record.Tool.Must().Be("find_usages");

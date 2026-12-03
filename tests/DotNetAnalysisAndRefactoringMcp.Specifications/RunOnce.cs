@@ -1,0 +1,18 @@
+namespace DotNetAnalysisAndRefactoringMcp.Specifications;
+
+/// <summary>
+///   The setup a specification class shares among its specifications, run once, by the first of them: xUnit makes an
+///   instance of the class for each, so a static field of the class holds it.
+/// </summary>
+/// <remarks>
+///   A setup that failed fails every specification of the class with its exception, rather than running again on what it
+///   left behind. Run again, a batch of renames whose first run had renamed a class with its file met that file, and its
+///   conflict hid the first run's failure (2026-12-03).
+/// </remarks>
+sealed class RunOnce<T>
+{
+   Lazy<T>? _run;
+
+   /// <summary>What <paramref name="setUp"/> returned the first time a specification asked, or the exception it threw then.</summary>
+   public T Result(Func<T> setUp) => (_run ??= new Lazy<T>(setUp)).Value;
+}
