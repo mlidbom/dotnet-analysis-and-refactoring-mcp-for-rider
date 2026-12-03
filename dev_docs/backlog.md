@@ -102,16 +102,34 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **Finding an indexer's usages takes half a minute in a solution of real size** (realistic-fixture, 2026-12-03). With
-  the 2,100 files of C# of Compze in the fixture solution, `find_usages` of the indexer of `Shapes.Drawing.Sketch` took
-  28 s and 35 s in the sandbox, called twice in a row, where `find_usages` of `IShape.Area` took 28 ms. The incoming
-  call tree from `Circle.Area` meets the indexer at its second level and takes as long: 26 ms with `maxDepth` 1, 35 s
-  with 2. My guess, unchecked: an indexer has no name in the code that calls it, so ReSharper's word index can't narrow
-  the search, and `Finder.FindReferences` over the solution reads every file. I don't know whether Rider's own Find
-  Usages is as slow. It costs a full run of the specifications about 2.5 of its 11 minutes, through the five call trees
-  from `Circle.Area` that a run asks for. The setup's "calling each tool once", 46 s in the last full run, probably
-  holds one of them: it calls `get_call_hierarchy` incoming from `Circle.Area`. `AtRealSize.When_finding_the_usages_of_an_indexer`
-  is skipped on it.
+- **The symbol linker's specification runs give up after 20 minutes behind a sandbox experiment** (sandbox-turn-held,
+  2026-12-03). Since the merge of `sandbox-turn-held`, `sandbox start` holds the sandbox turn for up to an hour, and its
+  line in the turn file ends with ", until yyyy-MM-dd HH:mm:ss". Our `SandboxTurn.Take` waits until 20 minutes after
+  the latest holder's "until"; the linker's copy reads the line only for its messages, so it gives up after 20 minutes.
+  No symbol-linker session ran at the merge. Tell it when one does: it can port `SandboxTurnHolder` and the patience
+  in `Take`. The file's protocol is unchanged.
+- *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
+  (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,
+  `find_usages` of the indexer of `Shapes.Drawing.Sketch` took 22 to 35 s, and so did every incoming call tree that met
+  it, such as the one from `Circle.Area` at its second level.
+  - **Where the time went:** ReSharper's finder narrows the files it reads by its word index and to the element's own
+    search domain, the files of the sprojs that can see it. An indexer is written as no word, nor is an operator
+    (`CSharpSearcherFactory.GetAllPossibleWordsInFile`), and for such an element `FinderUtil.NarrowSearchDomain` skips
+    both narrowings: given the solution, the finder parsed all 4,441 of its files, 16 to 36 s.
+  - **Rider's own Find Usages was fast:** its `SearchDeclaredElementUsagesRequest`, run in the sandbox for the same
+    indexer, took 129 ms, and 6 ms again. It gives the finder the element's own search domain, within the solution's:
+    52 files here.
+  - **The fix:** `ReferenceSearch` does the same, for `find_usages`, `CodeThatCalls` and `move_type_to_namespace`.
+    `find_usages` of the indexer then took 0.23 s of work, and 8 ms again; the incoming tree from `Circle.Area` 65 ms.
+    Searched both ways, four indexers and an operator, four of them Compze's, gave the same references.
+  - **The specifications' run:** two full runs took 226 s and 219 s, against 547 s before. The setup's "calling each
+    tool once" took 2.4 and 3.2 s instead of 49, `When_every_tool_that_changes_nothing_answers` 1.2 s instead of 61, and
+    the two incoming trees from `Circle.Area` 0.1 s each instead of 29 and 27. Part of the rest came from the sandbox's
+    warm copy of the fixture, not the fix: in both runs the solution's inspection took 9 s.
+  - **Left:** an indexer or operator of a type that many sprojs can see still leaves many files to read: the indexer of
+    Compze's `IReadOnlyEntityCollection`, 1,866 files, 11.8 s, and `EntityId`'s `==`, 2,845 files, 6.4 s. ReSharper's
+    `ParallelFinder`, which Rider's Find Usages runs, took 2.2 s for the first, but calls the consumer on several
+    threads at once. A `performance:` comment in `ReferenceSearch` holds it.
 
 - **The first dry-run rename in a sandbox Rider takes 8 s in the fixture with Compze** (realistic-fixture, 2026-12-03).
   The setup's dry-run rename of `Circle` to `Disk`, the first rename the process runs, took 8.0 s in two runs, all of
@@ -790,6 +808,14 @@ Found while doing this, to fix:
   in `When_a_linked_compile_item_is_deleted_on_disk`, `list_symbols_in_file` on the linked file answered "0 symbols",
   where the specification expects `class StencilPattern`, and two of its facts failed. The class passed 3 of 3 run
   alone.
+  On 2026-12-03 it failed so in 3 of 5 runs on indexer-usages merged with main (`84efe59`): once in the full run, and
+  in 2 of 4 runs of the class alone. Run alone on main at `26f23b4` it passed, once. Each time one fact failed, the second
+  or third, at its first call. In the full run that call, `list_symbols_in_file` on the linked file, came 8 ms after
+  the previous fact had restored the file, and answered "0 symbols" in 31 ms: its disk sync found nothing to wait for.
+  Where that call worked, it had waited 100 ms for indexing. A guess, unchecked: the restored file holds the text Rider
+  kept in its document of the deleted file, so the disk sync finds it neither stale nor absent, while ReSharper's tree
+  of it is still the deleted file's. indexer-usages's setup no longer spends 30 s on an incoming tree that parsed every
+  file of the solution, so the class starts sooner after the solution opens, which may make the race likelier.
 
 The pilot's questions, answers and grading are in `~/.claude/dev_docs/usage/royder-code-understanding-trial.md`;
 `codex-tooling-owner` maintains the shared usage measurements.

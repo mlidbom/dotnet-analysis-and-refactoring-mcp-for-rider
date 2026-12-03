@@ -16,16 +16,25 @@ static class Program
    const string Usage = """
                         Usage: dotnet run --project tools/DotNetAnalysisAndRefactoringMcp.DevelopmentTools -- <command>
 
-                          sandbox start [<solution>]  Starts the sandbox Rider, opens the solution, waits until its MCP server
-                                                      answers on port 23841 with the solution indexed
-                          sandbox stop                Closes the sandbox Rider
+                          sandbox start [<solution>] [--for <time>]
+                                                      Starts the sandbox Rider, opens the solution, waits until its MCP server
+                                                      answers on port 23841 with the solution indexed. Begins an experiment
+                                                      from this checkout, unless one runs: a process that holds the sandbox
+                                                      turn for it until `sandbox stop`, or for <time> (1h unless given, such
+                                                      as 30m or 2h), at the end of which it stops the sandbox Riders
+                          sandbox stop                Closes the sandbox Rider; and ends this checkout's experiment, if one
+                                                      runs, closing the peer too
+                          sandbox keep-the-turn <until>
+                                                      What `sandbox start` runs in a process of its own, from a copy of the
+                                                      tools under %TEMP%, to hold the sandbox turn for an experiment: not for
+                                                      use by hand
                           sandbox run [--without-caches] <solution> <program> [arguments...]
                                                       Installs the working tree's build, opens the solution, runs the
                                                       program and closes Rider, holding the sandbox turn throughout;
                                                       --without-caches deletes ReSharper's caches before the start, as a
                                                       new profile, such as each update of the standalone primary's, has none
                           sandbox status              Whether it runs, its windows on the desktop nobody sees, what its MCP
-                                                      server answers
+                                                      server answers, and who holds the sandbox turn
                           sandbox install             Builds the working tree and puts it in the sandbox: only the tools,
                                                       served from the next call, unless the plugin changed (its host or its
                                                       frontend jar); then the plugin, restarting the sandbox if it runs
@@ -55,7 +64,9 @@ static class Program
                                                       lists its sprojs in the fixture's solution file
 
                         The commands that start, stop or install a sandbox wait for the sandbox turn, which a run of the
-                        specifications, this repository's or the symbol linker's, holds while it runs.
+                        specifications, this repository's or the symbol linker's, holds while it runs, and another
+                        checkout's experiment until it ends. Within this checkout's experiment they don't wait; a run of
+                        this checkout's specifications ends it.
                         """;
 
    static int Main(string[] arguments)
@@ -67,14 +78,15 @@ static class Program
 
       switch(arguments)
       {
-         case ["sandbox", "start"]:
-            InTheSandboxTurn("sandbox start", () => sandbox.Start());
-            break;
-         case ["sandbox", "start", var solution]:
-            InTheSandboxTurn("sandbox start", () => sandbox.Start(Path.GetFullPath(solution)));
-            break;
+         case ["sandbox", "start", .. var options]:
+            if(SandboxStartCommand.Run(sandbox, options)) break;
+            Console.Error.WriteLine(Usage);
+            return 1;
          case ["sandbox", "stop"]:
-            InTheSandboxTurn("sandbox stop", sandbox.Stop);
+            StopTheSandbox(sandbox);
+            break;
+         case ["sandbox", "keep-the-turn", var until]:
+            SandboxTurnKeeper.Keep(until);
             break;
          case ["sandbox", "run", "--without-caches", var solution, var program, .. var commandArguments]:
             RunInTheSandbox(sandbox, rider, solution, program, commandArguments, withoutCaches: true);
@@ -84,6 +96,7 @@ static class Program
             break;
          case ["sandbox", "status"]:
             foreach(var line in sandbox.Status()) Console.WriteLine(line);
+            Console.WriteLine(SandboxTurn.WhoHoldsIt() is {} holder ? $"The sandbox turn is held by {holder}." : "Nobody holds the sandbox turn.");
             break;
          case ["sandbox", "install"]:
             InTheSandboxTurn("sandbox install",
@@ -138,13 +151,34 @@ static class Program
    }
 
    /// <summary>
-   ///   Runs <paramref name="command"/>'s change to a sandbox in the <see cref="SandboxTurn"/>: it waits for a run of the
-   ///   specifications to end, instead of starting, stopping or reinstalling the sandbox under it.
+   ///   Runs <paramref name="command"/>'s change to a sandbox in the <see cref="SandboxTurn"/>: within this checkout's
+   ///   <see cref="SandboxExperiment"/> if one holds it, and otherwise holding it while the change runs. It waits for a run
+   ///   of the specifications, or another checkout's experiment, to end, instead of starting, stopping or reinstalling the
+   ///   sandbox under it.
    /// </summary>
    static void InTheSandboxTurn(string command, Action change)
    {
+      if(SandboxExperiment.OfThisCheckout() is not null)
+      {
+         change();
+         return;
+      }
+
       using var turn = SandboxTurn.Take($"the development tools' {command} in {RepositoryRoot.Folder}");
       change();
+   }
+
+   /// <summary>Ends this checkout's <see cref="SandboxExperiment"/>, if one runs, and otherwise stops the sandbox.</summary>
+   static void StopTheSandbox(SandboxRider sandbox)
+   {
+      if(SandboxExperiment.OfThisCheckout() is not {} experiment)
+      {
+         InTheSandboxTurn("sandbox stop", sandbox.Stop);
+         return;
+      }
+
+      experiment.End();
+      Console.WriteLine("Ended the experiment from this checkout: stopped the sandbox Riders, and let go of the sandbox turn.");
    }
 
    /// <summary>

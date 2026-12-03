@@ -18,7 +18,6 @@ using JetBrains.ReSharper.Psi.CSharp.Util;
 using JetBrains.ReSharper.Psi.DataContext;
 using JetBrains.ReSharper.Psi.Files;
 using JetBrains.ReSharper.Psi.Search;
-using JetBrains.ReSharper.Psi.Transactions;
 using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.ReSharper.Refactorings.Move.MoveToNamespace;
 using Newtonsoft.Json.Linq;
@@ -207,22 +206,17 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
    }
 
    /// <summary>The C# files that call the type's extension methods, which the move gives no using.</summary>
-   List<IPsiSourceFile> ExtensionMethodCallers(ITypeElement type)
+   static List<IPsiSourceFile> ExtensionMethodCallers(ITypeElement type)
    {
       var files = new HashSet<IPsiSourceFile>();
-      var finder = _solution.GetPsiServices().Finder;
-      var domain = SearchDomainFactory.Instance.CreateSearchDomain(_solution, false);
       foreach(var method in type.Methods.Where(it => it.IsExtensionMethod))
-         finder.FindReferences(method,
-                               domain,
-                               new FindResultConsumer(result =>
-                               {
-                                  if(result is FindResultReference reference && reference.Reference.GetTreeNode().GetSourceFile() is {} file
-                                                                             && file.PrimaryPsiLanguage.Is<CSharpLanguage>())
-                                     files.Add(file);
-                                  return FindExecution.Continue;
-                               }),
-                               NullProgressIndicator.Create());
+         ReferenceSearch.Find(method, result =>
+         {
+            if(result is FindResultReference reference && reference.Reference.GetTreeNode().GetSourceFile() is {} file
+                                                       && file.PrimaryPsiLanguage.Is<CSharpLanguage>())
+               files.Add(file);
+            return FindExecution.Continue;
+         });
       files.ExceptWith(SourceFilesOf(type));
       return [.. files];
    }
@@ -250,18 +244,15 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
 
    static List<IPsiSourceFile> SourceFilesOf(IDeclaredElement element) => [.. element.GetSourceFiles()];
 
-   List<IPsiSourceFile> FilesReferencing(ITypeElement type)
+   static List<IPsiSourceFile> FilesReferencing(ITypeElement type)
    {
       var files = new HashSet<IPsiSourceFile>();
-      _solution.GetPsiServices().Finder.FindReferences(type,
-                                                       SearchDomainFactory.Instance.CreateSearchDomain(_solution, false),
-                                                       new FindResultConsumer(result =>
-                                                       {
-                                                          if(result is FindResultReference reference && reference.Reference.GetTreeNode().GetSourceFile() is {} file)
-                                                             files.Add(file);
-                                                          return FindExecution.Continue;
-                                                       }),
-                                                       NullProgressIndicator.Create());
+      ReferenceSearch.Find(type, result =>
+      {
+         if(result is FindResultReference reference && reference.Reference.GetTreeNode().GetSourceFile() is {} file)
+            files.Add(file);
+         return FindExecution.Continue;
+      });
       return [.. files];
    }
 

@@ -9,14 +9,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Navigation.IncomingCall
 ///   Circle.Area implements IShape.Area, which code calls on shapes of any kind. Until 2026-11-25 the tree was JSON,
 ///   with no line of code at any caller.
 /// </summary>
-/// <remarks>
-///   It asks once, for every fact: in the fixture with Compze, the tree takes 20 s (2026-12-03).
-/// </remarks>
 public class When_asking_who_calls_an_implementation(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static string? _answered;
-
-   readonly string _answer = _answered ??= sandbox.McpServer.CallTool("get_call_hierarchy", new { symbolName = "Circle.Area", direction = "incoming" });
+   readonly string _answer = sandbox.McpServer.CallTool("get_call_hierarchy", new { symbolName = "Circle.Area", direction = "incoming" });
 
    [XF] public void it_starts_at_the_implementation_saying_that_calls_through_the_interface_are_included() =>
       _answer.Must().Contain("\nShapes.Circle.Area  Shapes\\Circle.cs:6  (includes calls through Shapes.IShape.Area)\n");

@@ -3,10 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using JetBrains.DocumentModel;
-using JetBrains.Util;
-using JetBrains.Util.dataStructures.TypedIntrinsics;
-using JetBrains.Application.Progress;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Search;
@@ -118,10 +114,8 @@ public class FindUsagesTool : IMcpAlwaysLoadedTool
 
       // Collect raw usages
       var rawUsages = new List<RawUsage>();
-      var psiServices = _solution.GetPsiServices();
-      var searchDomain = SearchDomainFactory.Instance.CreateSearchDomain(_solution, false);
 
-      // Shared consumer logic for all FindReferences calls
+      // Shared consumer logic for all reference searches
       FindExecution HandleResult(FindResult findResult)
       {
          if(rawUsages.Count >= SearchCap)
@@ -176,11 +170,7 @@ public class FindUsagesTool : IMcpAlwaysLoadedTool
       foreach(var member in searched.Concat(superMembers.SelectMany(it => it.InSource)))
       {
          if(hitLimit) break;
-         psiServices.Finder.FindReferences(
-            member,
-            searchDomain,
-            new FindResultConsumer(HandleResult),
-            NullProgressIndicator.Create());
+         ReferenceSearch.Find(member, HandleResult);
       }
 
       // Deduplicate: keep only one usage per line per file
