@@ -263,8 +263,9 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   are listed as unattempted. The 100 is for the answer's size (`RenameBatch.MaximumSize`): 100 parameter renames
   answer about 30,000 characters.
 - **A batch of edits has a time budget** (`Tools/BatchTimeBudget.cs`): an edit starts only while the
-  time since the tools took up the call, plus the slowest edit of the batch so far, is under 40 seconds, so that the
-  answer arrives before the standalone primary's 55 seconds, after which MCP clients give up. Each rename it didn't
+  time since the tools took up the call, plus the slowest edit of the batch so far, is under the caller's deadline less
+  15 seconds (`CallersDeadline`), so that the answer arrives before the standalone primary's deadline, after which MCP
+  clients give up: 40 seconds for the usual 55, less when the primary's warm-up took some of it. Each rename it didn't
   start says so in its place, with the item to send it again as: at the position its declaration's name or caret has
   after the earlier renames, in the file it is in now. The answer's last line says how long the batch ran.
   `DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS` in Rider's environment sets another budget: the
@@ -567,7 +568,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IMcpAlwaysLoadedTool.cs            # Marker: Claude Code loads the tool at a session's start (_meta anthropic/alwaysLoad)
     EditTransaction.cs                 # An edit tool's PSI transaction: committed, or rolled back and its files parsed anew
     ToolBatch.cs                       # Batch runner with per-item isolation; ToolText
-    BatchTimeBudget.cs                 # How long a batch of edits goes on starting edits: 40 s from the call's start, less its slowest edit
+    BatchTimeBudget.cs                 # How long a batch of edits goes on starting edits: until 15 s before the caller's deadline, less its slowest edit
     FindUsagesTool.cs                  # find_usages — IFinder.FindReferences()
     GetSymbolInfoTool.cs               # get_symbol_info — detailed symbol metadata
     DocComment.cs                      # A declared element's doc comment: its summary and remarks as text (DocCommentText), doc: lines

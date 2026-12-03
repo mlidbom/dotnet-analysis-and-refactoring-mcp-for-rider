@@ -132,7 +132,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       _tool is IMcpEditBatchTool batching && batching.IsABatch(arguments)
          // The batch's edits each save themselves, as calls of their own.
          ? RunInSyncWithDisk(arguments, execution, record, savesTheEdit: false,
-                             work: synced => batching.RunTheBatch(synced, execution, new BatchTimeBudget(record), edit => AsACallOfItsOwn(edit, execution, record)))
+                             work: synced => batching.RunTheBatch(synced, execution, new BatchTimeBudget(record, _deadline), edit => AsACallOfItsOwn(edit, execution, record)))
          : RunInSyncWithDisk(arguments, execution, record, savesTheEdit: true, work: synced => Work(synced, execution));
 
    /// <summary>
