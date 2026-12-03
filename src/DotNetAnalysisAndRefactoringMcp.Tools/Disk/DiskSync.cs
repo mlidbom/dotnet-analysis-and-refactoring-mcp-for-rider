@@ -112,7 +112,7 @@ public sealed class DiskSync
          await new CacheRepairs(_solution, _locks).Repair(lifetime, unregistered);
 
       var deleted = before.Deleted.Where(x => IsUnsettled(it => it.Absent, x)).ToList();
-      var absent = before.Absent.Where(x => IsUnsettled(it => it.Absent, x) && !WasInNoProjectAfterAWait(x)).ToList();
+      var absent = before.Absent.Where(x => IsUnsettled(it => it.Absent, x)).ToList();
       var rescan = stale.Concat(unregistered).Concat(deleted).Select(PathToRescan)
                   .Concat(absent)
                   .Concat(absent.Select(Path.GetDirectoryName))
@@ -267,19 +267,6 @@ public sealed class DiskSync
       ProjectFilesAt(file).Select(it => it.ToSourceFiles().FirstOrDefault())
                           .FirstOrDefault(it => it != null)
                           ?.Document;
-
-   /// <summary>
-   ///   Whether an earlier call found <paramref name="file"/> on disk and in no project, after it had waited for Rider to
-   ///   take it in. A change to it since doesn't make it worth another wait: what keeps it out of its project, such as a
-   ///   <c>Compile Remove</c>, still does.
-   /// </summary>
-   /// <remarks>
-   ///   Until 2026-12-03 a change to such a file cost the next call the disk sync's whole 10 s wait, each time: right after
-   ///   a git checkout of 2,400 files, 10 of a rename's 12 s were spent on 6 C# files in the folder of Compze's
-   ///   <c>Scripts.csproj</c>, which compiles none (<c>tests/live_edit_after_large_change.py</c>).
-   /// </remarks>
-   bool WasInNoProjectAfterAWait(string file) =>
-      _settled.Locked(it => it.Absent.TryGetValue(file, out var time) && time != DateTime.MinValue);
 
    /// <summary>
    ///   Whether a file is worth a reload and a wait: it was not left in <paramref name="settled"/> by an earlier
