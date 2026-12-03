@@ -65,8 +65,11 @@ plugin is a fork of.
 
 ### Fixed
 
-- Edit tools allow an in-flight save to finish before warning that a file on disk differs from the edit.
-  On a batch rename, Rider's document and the file briefly agreed on the old text before the frontend wrote the edit.
+- Edit tools no longer warn that a file on disk doesn't hold the edit's result while Rider is still saving it, and answer
+  once Rider has written the files and let go of them. Rider's frontend empties a file before writing it, and began
+  writing an edit up to 0.8 s after it, while Rider's copy already agreed with the file on the text before the edit:
+  the answer warned that the file differed, "from line 1: \"\" on disk", a batch of renames stopped there, and a read
+  right after the answer could find the file empty or fail as "being used by another process"
 - `rename_symbol` tries a file Rider refuses to rename again, and a file still refused is a warning in an answer that says what it renamed. Rider's frontend refused 1 of 37 moves in one day's renames, and the call failed with "Can't move file or folder", though the code was renamed
 - The primary sends a call again while a Rider's port refuses connections, for up to 40 seconds: when the backend serving the port closes its solution, another takes the port over up to 30 seconds later. The call failed with "No connection could be made because the target machine actively refused it", and the primary closed the solution as lost, so that the retry waited for it to open again
 - A C# 14 extension block's property is found by its name in its static class, such as `ShapeExtensions.Diameter`, in every tool that takes a `symbolName`: it was found only by its name alone. The static class lists such a property only as the accessor it compiles to, `get_Diameter`

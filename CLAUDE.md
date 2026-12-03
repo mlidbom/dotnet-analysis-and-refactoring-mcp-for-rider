@@ -139,11 +139,24 @@ then goes back to the text before the edit, as if it had read the file before th
 file holds the edit's text while its copy differs is reconciled with disk (`Disk/Reconciliation.cs`), as the disk sync does.
 `tests/live_edit_race.py` reproduces that race in the sandbox.
 
+Rider's frontend writes a file it saves with IntelliJ's safe write (`Disk/SafeWrite.cs`): it copies the file to `name~`,
+opens it, which empties it, writes the text through to the disk, closes it and deletes the copy. Under load the file read
+empty for more than half a second, and the frontend began writing an edit 0.8 s after the call. Meanwhile Rider's copy can
+go back to the text before the edit, so that it looks saved: the backend takes in a change on disk from the save before,
+at times within 30 ms of the edit. So the call records the documents the edit changes and the text it gives each, from
+ReSharper's notice of every change made in a document transaction, which a reload isn't (`Disk/BeforeAnEdit.cs`), and the
+save is judged by that text (`Disk/FileSave.cs`): a
+file that holds the text it held before, reads empty or has the copy beside it isn't written yet, and the waits go on,
+up to 10 s from the save's start, rather than say it doesn't hold the edit. The answer comes once each file holds the
+edit's text with no copy beside it, so that a read right after it finds the file whole, and free: a read that shares it
+only with readers, as `File.ReadAllText`, failed while the frontend held it. `tests/live_save_window.py` watches a file
+while Rider saves renames in it, and showed the false warning in each of five runs before the fix (2026-12-03).
+
 Rider's backend computes an edit on its copy of a file and sends it to the frontend as changes at offsets, which the
 frontend applies to its own copy and saves: when one copy hasn't taken in a change on disk, the edit lands at the wrong
 places (2026-11-24). So before an edit the disk sync gives the watcher 100 ms, and asks the frontend to rescan every
-suspect, not only those the backend had stale. After the save, a file that doesn't hold the text the edit gave Rider's
-copy gets a WARNING in the answer (`Disk/FileNotTheEditsResult.cs`). `tests/live_edit_after_disk_change.py` reproduces
+suspect, not only those the backend had stale. After the save, a file that has held another text than the edit gave
+Rider's copy for half a second gets a WARNING in the answer (`Disk/FileNotTheEditsResult.cs`). `tests/live_edit_after_disk_change.py` reproduces
 it in the sandbox.
 
 A tool that moves files (`IMcpFileMovingTool`, such as `move_type_to_namespace`) moves them on disk after that save
@@ -543,6 +556,9 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     CacheRepairs.cs                    # ReSharper's caches of files rebuilt from their documents, as its PsiCachesRepairService does
     DiskText.cs                        # Whether a file on disk holds a document's text (line endings, BOM aside)
     UnsavedDocuments.cs                # An edit's documents saved before the answer: through Rider's frontend, waited for
+    BeforeAnEdit.cs                    # The documents unsaved as an edit begins, and a record of those it changes, with their texts
+    FileSave.cs                        # Rider's save of an edit's text to a file, looked at on disk (FileSaveState): done, writing, not begun, another text
+    SafeWrite.cs                       # IntelliJ's safe write, by which the frontend saves a file: name~ beside it, the file empty until written
     DocumentNotSaved.cs                # One that Rider hadn't saved in time, and how its file differed, for the note
     FileNotTheEditsResult.cs           # One that, saved, doesn't hold the edit's result: the edit landed at old offsets
     SavedEdit.cs                       # What became of an edit's files once saved: the two above

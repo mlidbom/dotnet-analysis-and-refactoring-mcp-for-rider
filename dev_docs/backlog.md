@@ -124,23 +124,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   it work; the same dry run later in a run took 60 ms. Probably what ReSharper sets up on a rename's first use, at the
   solution's size. Not looked into: an agent's first rename in a newly opened solution may wait as long.
 
-- **The batch rename specifications fail at times in a run of the whole suite** (optimize-royder, 2026-12-03). Two of
-  four full runs on d6def26 failed there, the third passed, and one on 26a898c passed; run alone they passed. Seen:
-  - `When_a_batch_of_renames_runs_out_of_time`: its first item, the class `ManyParameters` renamed to
-    `ManyCoordinates`, refused with an error conflict, which the answer doesn't place (see "`rename_symbol`'s conflicts
-    don't say where they are"); the rest of that class failed from it.
-  - `When_applying_a_batch_of_renames`: reading `Interval.cs`, the file the batch's type rename renamed, right after the
-    answer failed with "being used by another process"; in the same run its `Displacement.cs` was missing when the
-    specification began. If Rider still holds a file a rename renamed when Royder answers, an agent's read right after
-    can fail the same way, so it may be Royder's, not the specification's.
-  - `When_a_batch_of_renames_runs_out_of_time` on 4b51651: after the class rename had renamed `ManyParameters.cs` to
-    `ManyCoordinates.cs`, the ninth parameter's rename answered "WARNING: ... on disk doesn't hold this edit's result",
-    the file "differs from line 1: \"\" on disk": Royder read it empty. So the batch stopped with "Not attempted: check
-    the files reported by the earlier rename", while the file ended right. Most likely Royder's check
-    (`FileNotTheEditsResult`, through `DiskText`) read the file while Rider's frontend was writing it: a false warning
-    that an agent acts on. The first two look like the same race, read from the specification's side.
-  The failing runs' logs, while the hub keeps them: `C:\Dev\AgentTMP\optimize-royder-flaky-batch-specs\`.
-
 - **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
   20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on
   disk. The next call, a small namespace rename at 20:49:50, had the disk sync ask the frontend to rescan 683 paths,
