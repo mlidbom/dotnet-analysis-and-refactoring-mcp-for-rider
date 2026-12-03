@@ -33,6 +33,9 @@ class PrivateWorktree:
         self.repository.mkdir()
         git(self.repository, "init", "-q")
         git(self.repository, "config", "core.hooksPath", str(scratch / "no-hooks"))
+        # bug: since 2026-12-03 the fixture solution holds a frozen copy of Compze, 2,400 files and 129 sprojs, which
+        #   this copies too, so the check would open a solution many times the size it was written for. Copy only the
+        #   hand-written sprojs, and a solution file listing them alone.
         for name in git(ROOT, "ls-files", "-z", "--", FIXTURE.as_posix()).split("\0"):
             if name:
                 target = self.repository / Path(name).relative_to(FIXTURE)

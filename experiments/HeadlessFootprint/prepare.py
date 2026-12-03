@@ -77,6 +77,9 @@ def prepare(source):
         raise ValueError("Use a fresh scratch directory, or reuse its prepared fixture with the runtime script.")
     (HOME / "NuGet.Config").write_text("<configuration><packageSources><clear/></packageSources></configuration>")
     copy_inputs(source, "experiments/HeadlessHost", HOST)
+    # bug: since 2026-12-03 the fixture solution holds a frozen copy of Compze, 2,400 files and 129 sprojs, which this
+    #   copies too: the footprint measured would be another solution's, and with NuGet's sources cleared above, Compze's
+    #   packages wouldn't restore. Copy only the hand-written sprojs, and a solution file listing them alone.
     copy_inputs(source, "tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution", REPO)
     (REPO / ".gitignore").write_text("bin/\nobj/\n")
     run("git", "init", "-b", "fixture", REPO)
