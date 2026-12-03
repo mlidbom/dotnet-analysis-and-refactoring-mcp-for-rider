@@ -13,7 +13,7 @@
     <Compile Remove="Hosting/Launcher/WindowsJob.cs;Hosting/Launcher/ConnectedRiderRequest.cs" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Its specifications run its logic that needs no Rider, such as how /health merges the Riders' rows. -->
+    <!-- Its specifications wire it as it serves, with stand-ins for the Riders, and resolve its components, all internal. -->
     <InternalsVisibleTo Include="Royder.Primary.Specifications" />
   </ItemGroup>
   <ItemGroup>

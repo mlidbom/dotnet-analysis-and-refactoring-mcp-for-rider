@@ -23,17 +23,16 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    const string SolutionName = "Full .sln/.slnx path to open a trusted checkout on demand, or an open solution's name or unique path segment. "
                              + "Omit when file paths identify the target or it is the only open solution.";
 
-   public async Task<JArray> Listed(CancellationToken cancel) => Listed(await ordinary.Tools(cancel), await ManagedTools(cancel), pinned.Tools);
-
    /// <summary>
-   ///   The tools the primary lists, from those the desktop Riders and the private Rider list now, each null while it
-   ///   lists none, and those of the pinned catalog: one tool of each name, as the desktop Riders define it, else the
-   ///   private Rider, else the pinned catalog, and the worktree lifecycle operations. Every solution selector, a tool's
+   ///   The tools the primary lists now: one tool of each name, as the desktop Riders define it, else the private Rider,
+   ///   else the pinned catalog, and the worktree lifecycle operations. Every solution selector, a tool's
    ///   <c>solutionName</c>, is described as the primary selects a solution.
    /// </summary>
-   public static JArray Listed(JArray? desktopRiders, JArray? privateRider, JArray pinnedTools)
+   public async Task<JArray> Listed(CancellationToken cancel)
    {
-      var tools = (desktopRiders ?? []).Concat(privateRider ?? []).Concat(pinnedTools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
+      var desktop = await ordinary.Tools(cancel) ?? [];
+      var managed = await ManagedTools(cancel) ?? [];
+      var tools = desktop.Concat(managed).Concat(pinned.Tools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
       // One sequence: JArray(tools, warm, close) inserted warm and close after the first tool, counting tools as one place.
       var listed = new JArray(tools.Append(
          ManagementTool(Warm, "Optionally open a trusted checkout ahead of the first analysis call. Pass its absolute solution filename and wait for readiness.")).Append(

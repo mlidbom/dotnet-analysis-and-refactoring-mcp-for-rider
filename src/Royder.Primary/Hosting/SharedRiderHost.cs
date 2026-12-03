@@ -11,7 +11,7 @@ using Royder.Primary.Worktrees;
 namespace Royder.Primary.Hosting;
 
 /// <summary>Owns one recoverable private Rider JVM. Commands affecting its projects are serialized across primary processes.</summary>
-internal sealed class SharedRiderHost
+internal sealed class SharedRiderHost : IPrivateRider
 {
    readonly SharedRiderSettings settings;
    readonly RiderSupervisor supervisor;

@@ -1,20 +1,28 @@
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
-using Royder.Primary.Transport;
+using Royder.Primary.Specifications.Harness;
 
 // ReSharper disable InconsistentNaming
 
 namespace Royder.Primary.Specifications.Health;
 
-/// <summary>Before the private Rider's backend has registered the worktree's solution, so that its health lists none.</summary>
-public class When_the_private_Rider_is_opening_a_worktree
+/// <summary>A call for a worktree had the private Rider open its solution, which it has yet to do.</summary>
+public class When_the_private_Rider_is_opening_a_worktree : APrimaryWithStandInRiders
 {
-   const string TheWorktree = @"C:\Dev\Opening";
+   JObject _health = null!;
 
-   readonly JObject _health = new PrimaryHealth(desktopRiders: null, privateRider: ARidersHealth.Listing(), openingWorktrees: [TheWorktree]).Json;
+   public When_the_private_Rider_is_opening_a_worktree() => Settings["answerWithinSeconds"] = 1;
 
-   [XF] public void it_lists_the_worktree_as_opening() => _health["openingWorktrees"]!.Values<string>().Must().SequenceEqual([TheWorktree]);
+   public override async ValueTask InitializeAsync()
+   {
+      await base.InitializeAsync();
+      PrivateRider.HoldsTheOpens();
+      await CallNamingAFileIn(Repositories.Named);
+      _health = await Health();
+   }
+
+   [XF] public void it_lists_the_worktree_as_opening() => _health["openingWorktrees"]!.Values<string>().Must().SequenceEqual([Repositories.Named]);
 
    [XF] public void it_says_something_is_indexing_though_no_solution_is_listed() => ((bool)_health["indexing"]!).Must().BeTrue();
 }

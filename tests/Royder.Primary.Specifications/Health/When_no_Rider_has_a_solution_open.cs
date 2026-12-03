@@ -1,16 +1,22 @@
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
-using Royder.Primary.Transport;
+using Royder.Primary.Specifications.Harness;
 
 // ReSharper disable InconsistentNaming
 
 namespace Royder.Primary.Specifications.Health;
 
-/// <summary>The primary's health while no desktop Rider listens and the private Rider has nothing open.</summary>
-public class When_no_Rider_answers
+/// <summary>The primary's health while no desktop Rider runs and the private Rider has nothing open.</summary>
+public class When_no_Rider_has_a_solution_open : APrimaryWithStandInRiders
 {
-   readonly JObject _health = new PrimaryHealth(desktopRiders: null, privateRider: null, openingWorktrees: []).Json;
+   JObject _health = null!;
+
+   public override async ValueTask InitializeAsync()
+   {
+      await base.InitializeAsync();
+      _health = await Health();
+   }
 
    [XF] public void it_lists_no_solution() => ListedSolution.In(_health).Must().BeEmpty();
 

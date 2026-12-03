@@ -23,6 +23,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Royder.Primary\Royder.Primary.csproj" />
+    <!-- The primary's host, and the stand-ins for the Riders' MCP servers. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <ItemGroup>

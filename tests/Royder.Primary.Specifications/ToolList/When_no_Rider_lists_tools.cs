@@ -1,25 +1,23 @@
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
+using Royder.Primary.Specifications.Harness;
 using Royder.Primary.Transport;
 
 // ReSharper disable InconsistentNaming
 
 namespace Royder.Primary.Specifications.ToolList;
 
-/// <summary>A cold start: no desktop Rider listens and the private Rider has nothing open, so the pinned catalog's tools are listed.</summary>
-public class When_no_Rider_lists_tools
+/// <summary>A cold start: no desktop Rider runs and the private Rider has nothing open, so the pinned catalog's tools are listed.</summary>
+public class When_no_Rider_lists_tools : APrimaryWithStandInRiders
 {
-   static readonly JObject TheToolWithoutASolutionSelector = new()
-   {
-      ["name"] = "describe_royder", ["description"] = "A tool of no solution.",
-      ["inputSchema"] = new JObject { ["type"] = "object", ["properties"] = new JObject { ["topic"] = new JObject { ["type"] = "string" } } }
-   };
+   JArray _listed = null!;
 
-   readonly JArray _listed = PrimaryToolCatalog.Listed(desktopRiders: null, privateRider: null, pinnedTools: new JArray(
-      ATool.WithASolutionSelector("list_solutions", "The Rider's own description of list_solutions."),
-      ATool.WithASolutionSelector("find_usages", "Find usages."),
-      TheToolWithoutASolutionSelector));
+   public override async ValueTask InitializeAsync()
+   {
+      await base.InitializeAsync();
+      _listed = await ListedTools();
+   }
 
    [XF] public void it_lists_the_pinned_catalog_s_tools_then_warm_worktree_and_close_worktree() =>
       ATool.NamesOf(_listed).Must().SequenceEqual(["list_solutions", "find_usages", "describe_royder", "warm_worktree", "close_worktree"]);

@@ -1,0 +1,26 @@
+using Royder.Primary.Worktrees;
+
+namespace Royder.Primary.Hosting;
+
+/// <summary>
+///   The private Rider: the one Rider the primary runs for itself, with no window, in which it opens the solutions of
+///   trusted worktrees that no desktop Rider has open. Its backend serves Royder's tools for them.
+/// </summary>
+interface IPrivateRider
+{
+   /// <summary>
+   ///   Opens <paramref name="solutionPath"/>, a solution of <paramref name="checkout"/>, starting the private Rider if
+   ///   it doesn't run. Returns once its backend for the solution answers.
+   /// </summary>
+   Task OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation);
+
+   /// <summary>
+   ///   Closes the project of <paramref name="solutionPath"/>, and discards its private settings when
+   ///   <paramref name="discard"/>, as for a worktree Git removed or replaced. Returns once its backend and the
+   ///   processes that backend started have exited.
+   /// </summary>
+   Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation);
+
+   /// <summary>Stops the private Rider, if it runs.</summary>
+   Task StopAsync(CancellationToken cancellation);
+}

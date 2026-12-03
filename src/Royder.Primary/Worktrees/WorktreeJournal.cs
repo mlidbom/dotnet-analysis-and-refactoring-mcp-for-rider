@@ -20,7 +20,7 @@ sealed class WorktreeJournal(string profile)
       return _projects.Values.ToArray();
    }
 
-   public async Task Recover(SharedRiderHost host, PrimarySettings settings, CancellationToken cancel)
+   public async Task Recover(IPrivateRider host, PrimarySettings settings, CancellationToken cancel)
    {
       var projects = Read().ToArray();
       foreach(var it in projects)

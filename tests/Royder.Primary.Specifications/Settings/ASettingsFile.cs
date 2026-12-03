@@ -20,10 +20,13 @@ public abstract class ASettingsFile : IDisposable
          ["rider"] = new JsonObject
          {
             ["profileDirectory"] = InTheFolder("profile"), ["riderHome"] = InTheFolder("rider"), ["assetsDirectory"] = InTheFolder("assets"),
-            ["toolsBuild"] = "primary-0123456789abcdef", ["remoteDevPort"] = 24931, ["backendMcpPort"] = 24941
+            ["toolsBuild"] = TheToolsBuild, ["remoteDevPort"] = 24931, ["backendMcpPort"] = 24941
          }
       };
    }
+
+   /// <summary>The tools build the settings name, whose catalog the primary serves on a cold start.</summary>
+   protected const string TheToolsBuild = "primary-0123456789abcdef";
 
    /// <summary>The settings as the file will hold them, which only name what they must at first.</summary>
    protected JsonObject Settings { get; }

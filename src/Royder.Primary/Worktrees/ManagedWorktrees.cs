@@ -6,7 +6,7 @@ using Royder.Primary.Transport;
 namespace Royder.Primary.Worktrees;
 
 /// <summary>Owns the worktrees in one private Rider JVM, from opening a project to releasing the last worker.</summary>
-sealed class ManagedWorktrees(PrimarySettings settings, SharedRiderHost host, RiderReadiness readiness, RiderEndpoint backend,
+sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, RiderReadiness readiness, RiderEndpoint backend,
                              OrdinaryRiders ordinary, WorktreeJournal journal, PreviousPrimary predecessor, TimeProvider clock,
                              IHostApplicationLifetime lifetime, ILogger<ManagedWorktrees> log) : BackgroundService
 {

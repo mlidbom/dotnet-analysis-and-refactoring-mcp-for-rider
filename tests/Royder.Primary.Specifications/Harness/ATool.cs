@@ -1,6 +1,6 @@
 using Newtonsoft.Json.Linq;
 
-namespace Royder.Primary.Specifications.ToolList;
+namespace Royder.Primary.Specifications.Harness;
 
 /// <summary>A tool as a Rider or the pinned catalog lists it in answer to <c>tools/list</c>, made up by a specification.</summary>
 static class ATool
