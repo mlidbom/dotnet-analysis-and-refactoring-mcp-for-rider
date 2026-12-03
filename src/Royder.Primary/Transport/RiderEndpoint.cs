@@ -16,9 +16,10 @@ sealed class RiderEndpoint(HttpClient http, int port)
    static readonly TimeSpan HowLongAPortMayRefuse = TimeSpan.FromSeconds(40);
 
    /// <summary>
-   ///   The answer to <paramref name="request"/>, sent again while the port refuses connections, for at most
-   ///   <see cref="HowLongAPortMayRefuse"/>. A refused connection delivered nothing, so an edit is never sent twice.
-   ///   <paramref name="waiting"/> ends the wait, not a request once sent.
+   ///   The answer to the request <paramref name="request"/> makes, made anew and sent again while the port refuses
+   ///   connections, for at most <see cref="HowLongAPortMayRefuse"/>: such as with the time left of the caller's deadline.
+   ///   A refused connection delivered nothing, so an edit is never sent twice. <paramref name="waiting"/> ends the wait,
+   ///   not a request once sent.
    /// </summary>
    /// <remarks>
    ///   Each of a Rider's backends loads Royder, and the first to start serves the port, routing to the others' ports.
@@ -27,12 +28,12 @@ sealed class RiderEndpoint(HttpClient http, int port)
    ///   Rider closed another worktree's project, and the primary then closed the agent's project too, as lost: its retry
    ///   waited for Rider to open it again.
    /// </remarks>
-   public async Task<JObject> SendOnceThePortListens(JObject request, CancellationToken waiting)
+   public async Task<JObject> SendOnceThePortListens(Func<JObject> request, CancellationToken waiting)
    {
       var started = Stopwatch.GetTimestamp();
       while(true)
       {
-         try { return await Send(request, CancellationToken.None); }
+         try { return await Send(request(), CancellationToken.None); }
          catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused } &&
                                             Stopwatch.GetElapsedTime(started) < HowLongAPortMayRefuse)
          {

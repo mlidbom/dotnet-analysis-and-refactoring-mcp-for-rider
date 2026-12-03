@@ -80,8 +80,10 @@ try {
          break
       }
       if ([IO.File]::Exists((Join-Path $Run 'abandon.request'))) {
+         # Ends the job at once, without the JVM's exit, which would save the documents it holds unsaved: after an initial
+         # open that failed, and for an edit Rider is still applying past its time, part of which they can hold.
          $state.phase = 'Stopping'
-         break  # Initial open failed before any caller received this private job.
+         break
       }
       if ($plan.Contains('managedAssets') -and $checkOwner.Elapsed.TotalSeconds -ge 2) {
          $checkOwner.Restart()

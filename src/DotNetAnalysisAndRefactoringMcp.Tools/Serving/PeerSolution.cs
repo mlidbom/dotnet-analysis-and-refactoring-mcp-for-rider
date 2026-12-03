@@ -46,6 +46,9 @@ sealed class PeerSolution(IMcpServer server, PeerRegistration peer) : OpenSoluti
                          Method = "tools/call",
                          Params = new JObject { ["name"] = tool, ["arguments"] = arguments }
                       };
+      // Such as the caller's deadline, which the peer's tools answer an edit by.
+      if(request.Params?["_meta"] is JObject meta)
+         forwarded.Params["_meta"] = meta;
       try
       {
          return JsonRpcResponse.Parse(_peersServer.Send(forwarded, CallTimeout));

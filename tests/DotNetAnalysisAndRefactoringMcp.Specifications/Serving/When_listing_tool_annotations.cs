@@ -36,4 +36,14 @@ public class When_listing_tool_annotations
 
    [XF] public void no_state_changing_tool_promises_that_repeating_a_call_has_no_further_effect() =>
       ToolsWith("idempotentHint", false).Must().SequenceEqual(ToolsWith("readOnlyHint", false));
+
+   /// <summary>
+   ///   The standalone primary reads it, to tell an agent whose call it answers by its deadline that an edit may still
+   ///   land. Not <c>reload_projects</c>, which changes Rider's state, not files.
+   /// </summary>
+   [XF] public void the_tools_that_edit_files_are_marked_so_in_their_meta() =>
+      _tools.Where(it => it.TryGetProperty("_meta", out var meta)
+                      && meta.TryGetProperty("dev.magnus.royder/editsFiles", out var editsFiles) && editsFiles.GetBoolean())
+            .Select(it => it.GetProperty("name").GetString()!).Order(StringComparer.Ordinal).ToArray()
+            .Must().SequenceEqual(["apply_quick_fix", "apply_suggestions", "fix_usings", "format_file", "generate_members", "move_type_to_namespace", "rename_symbol"]);
 }

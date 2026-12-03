@@ -11,7 +11,7 @@ using Royder.Primary.Worktrees;
 namespace Royder.Primary.Hosting;
 
 /// <summary>Owns one recoverable private Rider JVM. Commands affecting its projects are serialized across primary processes.</summary>
-internal sealed class SharedRiderHost
+internal sealed class SharedRiderHost : IPrivateRider
 {
    readonly SharedRiderSettings settings;
    readonly RiderSupervisor supervisor;
@@ -164,6 +164,31 @@ internal sealed class SharedRiderHost
          generation.Adopt(settings,stopping:true);
          await supervisor.Command("stop",null,generation.Launch.Run,cancellation).ConfigureAwait(false);
       }
+   }
+
+   /// <summary>
+   ///   Ends the private Rider at once: its supervisor ends every process of its job, skipping the JVM's own exit. Returns
+   ///   once they have ended. For an edit Rider is still applying past its time, which would otherwise land whenever Rider
+   ///   got to it.
+   /// </summary>
+   /// <remarks>
+   ///   <para>
+   ///     Not the JVM's exit, as <see cref="StopAsync"/> asks for first: an IDE saves the documents it holds unsaved as it
+   ///     exits, and they can hold the part of the edit Rider had applied. Nor ending the one backend's process: on
+   ///     2026-12-02 every close in the private Rider timed out after that, for 16 minutes, until it was stopped.
+   ///   </para>
+   ///   <para>
+   ///     Without the lock that serializes the other commands (<see cref="Acquire"/>): a command stuck on the Rider being
+   ///     ended can hold it for minutes, and fails once the Rider has gone. The supervisor reads <c>abandon.request</c>
+   ///     every 200 ms.
+   ///   </para>
+   /// </remarks>
+   public async Task EndAtOnceAsync(CancellationToken cancellation)
+   {
+      var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
+      if(generation == null) return;
+      File.WriteAllText(Path.Combine(generation.Launch.Run, "abandon.request"), "");
+      await generation.WaitUntilEnded(TimeSpan.FromSeconds(30), cancellation).ConfigureAwait(false);
    }
 
    async Task<int> Post(string verb,string solution,RiderGeneration generation,CancellationToken cancellation)

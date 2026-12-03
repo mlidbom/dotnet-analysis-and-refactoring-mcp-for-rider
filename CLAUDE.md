@@ -263,8 +263,9 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   are listed as unattempted. The 100 is for the answer's size (`RenameBatch.MaximumSize`): 100 parameter renames
   answer about 30,000 characters.
 - **A batch of edits has a time budget** (`Tools/BatchTimeBudget.cs`): an edit starts only while the
-  time since the tools took up the call, plus the slowest edit of the batch so far, is under 40 seconds, so that the
-  answer arrives before the standalone primary's 55 seconds, after which MCP clients give up. Each rename it didn't
+  time since the tools took up the call, plus the slowest edit of the batch so far, is under the caller's deadline less
+  15 seconds (`CallersDeadline`), so that the answer arrives before the standalone primary's deadline, after which MCP
+  clients give up: 40 seconds for the usual 55, less when the primary's warm-up took some of it. Each rename it didn't
   start says so in its place, with the item to send it again as: at the position its declaration's name or caret has
   after the earlier renames, in the file it is in now. The answer's last line says how long the batch ran.
   `DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS` in Rider's environment sets another budget: the
@@ -307,6 +308,23 @@ actions own their write transactions. Listing and dry-run paths stay read-only.
 Other `IMcpWriteTool` implementations retain main-thread write dispatch. Each
 request has a solution-bound lifetime and a 120-second timeout; termination
 cancels queued work and requests interruption of active background reads.
+
+### An edit that runs out of time (`EditCall`, since 2026-12-03)
+
+Royder never tells an agent that an edit failed, or went unanswered, while it can still land. Ending a call's
+lifetime stops what the call still waits for, not a refactoring Rider is running: on 2026-12-02 a rename hung four
+minutes on Rider's main thread, in `MakeWritable`, waiting for Rider's frontend, after its call had timed out.
+
+- `McpToolExecution` knows whether a call's work has begun on Rider's main thread (`OnMainThread`,
+  `UnderTheWriteLock`, `ThenOnMainThread` for `ReadThenMain`'s continuation). `CancelUnlessBegunOnTheMainThread`
+  decides it atomically against the work's beginning: cancelled work never begins.
+- An edit (`EditCall`: an `IMcpEditTool`'s call that isn't a dry run) not begun by the caller's deadline less 5
+  seconds is cancelled and answered so (`UnfinishedEdit`, `CancelledBeforeItBegan`). The standalone primary gives
+  its deadline in the call's `_meta` (`CallersDeadline`); other callers are taken to wait 55 seconds. One begun goes
+  on, and is answered at 120 seconds as still being applied, saying where it may land (`StillBeingApplied`).
+- Both answers carry `_meta` `dev.magnus.royder/unfinishedEdit`, and edit tools' definitions carry
+  `dev.magnus.royder/editsFiles`: the primary reads them. It compiles `EditCall.cs` and `CallersDeadline.cs` in.
+- The primary: see "Call and removal behavior" in `dev_docs/headless-royder/standalone-primary.md`.
 
 ### Getting PSI files
 `IPsiSourceFile.GetPrimaryPsiFile()` does not exist. For language-agnostic access:
@@ -455,7 +473,7 @@ src/DotNetAnalysisAndRefactoringMcp/   # THE HOST: what Rider loads; a change he
     IMcpSolution.cs                    # An open solution as one request sees it: what of it outlives a tools build
     ToolFailure.cs                     # One-line crash text
 src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between calls; same namespaces as before the split
-  McpToolExecution.cs                  # Interruptible PSI reads and read-then-main-thread continuations
+  McpToolExecution.cs                  # Interruptible PSI reads, main-thread work, and whether it has begun (an edit before it is cancellable)
   Indexing.cs                          # ReSharper's indexing of a solution: whether it runs, a wait until it's done
   CorruptedCaches.cs                   # Whether Rider's caches of a solution are corrupted, which /health, every answer and inspect_code say
   JsonOf.cs                            # JSON of the tools' objects without Newtonsoft's type caches, [JsonProperty] names
@@ -496,6 +514,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     CallsNotShown.cs                   # The calls left out, by assembly, for the answer's last line
   TypeHierarchies/                     # get_type_hierarchy's trees: Supertypes, Subtypes; TypeHierarchy writes the outline
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
+    IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
@@ -504,6 +523,19 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     RenameConflicts.cs                 # The conflicts ReSharper reported, a line each, and whether one is an error
     RenameOutcome.cs                   # What a rename reported and changed: its answer, renamed, previewed or refused
     RenamedFile.cs                     # A file a rename renamed with its type: from, to, and its line in the answer
+    FileNotRenamed.cs                  # A file named after a renamed type that Rider refused to rename with it
+    FilesNamedAfterTheRenamedTypes.cs  # The files named after the renamed types: those renamed, and those refused
+    Batches/                           # rename_symbol's renames: a batch of renames, each run as a call of its own
+      RenameBatch.cs                   # A renames batch: its targets resolved at once, then each rename as a call of its own
+      PreparedRename.cs                # A batch item's refactoring and its save, its answer kept when a later step fails
+      BatchRenameTarget.cs             # A symbol a batch resolved before its first rename, its item, and its tracker
+      TargetTracking/                  # How a batch finds a target again after its earlier renames (ITargetTracker)
+        RenameSite.cs                  # A source range that follows edits, Rider's reparsing and file renames
+        SiteTracker.cs                 # A tracker that follows a RenameSite, and finds its target there
+        DeclarationNameTracker.cs      # By the name in its declaration
+        PositionalPropertyTracker.cs   # A positional record's property, by the name of the parameter that declares it
+        CaretTracker.cs                # By the caret the caller gave, which a named tuple element's rename needs
+        ElementPointerTracker.cs       # By ReSharper's pointer, for a target with no declaration or caret to track
   Disk/
     GitChanges.cs                      # Files changed since a git ref (for get_file_errors changedSince)
     DiskSync.cs                        # Reconcile + rescan + wait until Rider's copy matches disk, before every call
@@ -525,6 +557,9 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     McpTools.cs                        # The tools a solution is served with, created anew for every request
     FileArguments.cs                   # filePath / filePaths / symbols[].filePath / renames[].filePath of a call
     ToolCall.cs                        # One call's flow: disk sync, stale-file refusal, dispatch by kind, timeout, notes
+    EditCall.cs                        # A call that edits files, not a dry run: where its edit may land; the _meta keys. Compiled into the primary
+    CallersDeadline.cs                 # How long the caller waits, from the call's _meta: an edit not begun by then is cancelled. Compiled into the primary
+    UnfinishedEdit.cs                  # An edit's call ending before its edit: cancelled before it began, or still being applied
     IMcpTool.cs                        # Tool interface: Name, Description, InputSchema, Execute
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)
     IMcpMainThreadTool.cs              # Marker: main thread, read lock, as Rider runs a refactoring
@@ -533,7 +568,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IMcpAlwaysLoadedTool.cs            # Marker: Claude Code loads the tool at a session's start (_meta anthropic/alwaysLoad)
     EditTransaction.cs                 # An edit tool's PSI transaction: committed, or rolled back and its files parsed anew
     ToolBatch.cs                       # Batch runner with per-item isolation; ToolText
-    BatchTimeBudget.cs                 # How long a batch of edits goes on starting edits: 40 s from the call's start, less its slowest edit
+    BatchTimeBudget.cs                 # How long a batch of edits goes on starting edits: until 15 s before the caller's deadline, less its slowest edit
     FindUsagesTool.cs                  # find_usages — IFinder.FindReferences()
     GetSymbolInfoTool.cs               # get_symbol_info — detailed symbol metadata
     DocComment.cs                      # A declared element's doc comment: its summary and remarks as text (DocCommentText), doc: lines
@@ -568,6 +603,10 @@ tools/                                 # development tools: the sandbox Rider, d
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/ToolCallRecords/  # the call records read, and summed per tool (ToolCallTimings)
   DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/FixtureSolution/ # `fixture take-compze`: the fixture's frozen Compze taken from a clone
+src/Royder.Primary/                    # the standalone primary: dev_docs/headless-royder/standalone-primary.md
+tools/Test-RoyderPrimaryWithoutRider.ps1  # the primary's checks that need no Rider, which every primary package runs first
+tests/Royder.Primary.Specifications/   # the primary wired as it serves, with stand-ins for the Riders (Harness/): no Rider, seconds
+tests/headless/                        # the primary run as a process: with stand-ins for Rider, or with a Rider, by hand
 tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider; each run's steps timed in the sandbox's specification-runs.log
   AtRealSize/                          # calls timed on the fixture at a real codebase's size: renames, a large namespace rename and the edit after it, get_file_errors
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there; its copy is a git repository of one commit, restored with git each run
@@ -586,6 +625,19 @@ running backend has the DLL mapped, and copying over it corrupted the mapped ima
 range" on a watcher thread).
 
 Override port: `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT=9999`
+
+### Checking the standalone primary
+
+`tools/Test-RoyderPrimaryWithoutRider.ps1` runs the primary's checks that need no Rider, in about 30 seconds: its
+specifications, `tests/Royder.Primary.Specifications`, and the headless checks with stand-ins for Rider,
+`verify_cold_discovery.py`, `verify_answer_deadline.py` and `verify_record_replacement.ps1`. `New-RoyderPrimaryPackage.ps1`
+runs it before it packages, and packages nothing when one fails. The specifications wire the primary as `Program.cs`
+does, with `PrimaryServices.AddPrimary`, and replace only what can't run in a test: the desktop Riders and the private
+Rider's backend are stand-in HTTP servers at the ports the settings name, and the private Rider's process is a stand-in
+`IPrivateRider`. They specify the primary through `PrimaryRequests`, its answers to calls and its health, resolved from
+its container: a specification reaches the primary that way, never through visibility widened for it. The checks that
+need a Rider, such as
+`verify_on_demand.py`, are run by hand: `dev_docs/headless-royder/standalone-primary.md`'s Verification says when.
 
 ## Publishing
 

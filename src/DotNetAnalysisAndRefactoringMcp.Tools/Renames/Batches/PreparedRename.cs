@@ -6,7 +6,7 @@ using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.Lifetimes;
 using Newtonsoft.Json.Linq;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches;
 
 /// <summary>
 ///   A batch item's refactoring and its save. Keeps the refactoring's answer even when a later step fails,

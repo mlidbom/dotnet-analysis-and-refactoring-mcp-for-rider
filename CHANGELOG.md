@@ -13,8 +13,8 @@ plugin is a fork of.
 
 - `rename_symbol` accepts up to 100 `renames` per call. Give each symbol or position as it was before the first edit.
   The answer reports each rename, preview or refusal in order, including the files it changed. Each edit uses the
-  same disk synchronization and save as a single rename. A batch starts renames for about 40 seconds, so that it
-  answers before the MCP client gives up on the call: each rename it didn't start says so, with the item to send it
+  same disk synchronization and save as a single rename. A batch starts renames until 15 seconds before the caller's deadline,
+  about 40 seconds, so that it answers before the MCP client gives up on the call: each rename it didn't start says so, with the item to send it
   again as, at its position after the earlier renames.
 
 - Each tool call is recorded, as a line of JSON in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls\calls.jsonl`:
@@ -37,6 +37,16 @@ plugin is a fork of.
 
 ### Changed
 
+- An edit is never answered as failed, or unanswered, while it can still land. One Rider hasn't begun by the caller's
+  deadline, which the standalone primary gives the tools in the call's `_meta`, is cancelled, never begins, and is
+  answered so. One Rider has begun and is still applying is answered as such, with where it may still land: the files
+  the call names, and any other it changes, such as those that use the symbol it renames. Until now such an edit was
+  answered as having timed out after 120 seconds, and could land minutes later. In the primary's private Rider, an edit
+  still being applied at 120 seconds ends that Rider at once, so that none of it can land later; the answer says
+  whether any file in the worktree was written since the edit was sent, and the worktree opens again, cold, at its next
+  call. In a desktop Rider, which the primary never ends, the answer says the edit may land at any time. How such an
+  edit ended is told once, after the next answer for its worktree. The tools that edit files say so in their
+  definitions' `_meta`, `dev.magnus.royder/editsFiles`
 - Every tool's answer ends its lines with a line feed alone. `find_usages`, `get_symbol_info`, `search_symbol`, `list_symbols_in_file`, `get_file_errors`, `inspect_code`, `flow`, `browse_namespace`, `get_solution_structure`, the edit tools, and every answer in JSON ended them with a carriage return and a line feed; the other tools with a line feed alone
 - `get_symbol_source` answers in text: the declaration's whole lines, numbered as a file read shows them, under a `Name — path:first-last` heading. It answered a JSON object holding the source in an escaped string, without line numbers, its first line cut at the declaration's first column. A declaration over 20,000 characters is cut at a line, and the answer says where to read on
 - `get_call_hierarchy`'s outgoing tree answers in text, an indented outline of `Type.Member  path:line` with paths relative to the work tree, and in JSON with `format: "json"`. Besides calls through a name, it follows `new`, properties with code, indexers, user-defined operators and methods passed as delegates, and lists an interface, abstract or virtual member's implementations or overrides under a call to it. It shows the solution's own code, counting by assembly the calls into compiled code it leaves out: `namespaces` narrows it, `assemblies` adds compiled assemblies by name. A callee met again points to its calls listed above instead of repeating them. For `GetSymbolSourceTool.Execute` at depth 2 the answer is 36 lines in 4,615 characters, where it was 48 nodes, 32 of them calls into compiled code, in 16,912 characters of JSON

@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
-using JetBrains.Lifetimes;
 using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
@@ -42,10 +41,10 @@ interface IMcpEditBatchTool : IMcpEditTool
    bool IsABatch(JObject arguments);
 
    /// <summary>
-   /// Runs the batch <paramref name="arguments"/> ask for, each edit through <paramref name="asACallOfItsOwn"/>, and answers
-   /// for them all.
+   /// Runs the batch <paramref name="arguments"/> ask for, each edit through <paramref name="asACallOfItsOwn"/> while the
+   /// <paramref name="time"/> allows another, and answers for them all.
    /// </summary>
-   Task<object> RunTheBatch(JObject arguments, McpToolExecution execution, Lifetime lifetime, Func<IBatchedEdit, Task<object>> asACallOfItsOwn);
+   Task<object> RunTheBatch(JObject arguments, McpToolExecution execution, BatchTimeBudget time, Func<IBatchedEdit, Task<object>> asACallOfItsOwn);
 }
 
 /// <summary>One edit of an <see cref="IMcpEditBatchTool"/>'s batch, which runs as a call of its own.</summary>

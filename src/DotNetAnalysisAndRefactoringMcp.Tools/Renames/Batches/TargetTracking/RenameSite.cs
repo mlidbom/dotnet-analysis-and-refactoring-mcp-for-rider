@@ -3,9 +3,10 @@ using System;
 using JetBrains.DocumentModel;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
+using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.Util;
 
-namespace DotNetAnalysisAndRefactoringMcp.Renames;
+namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
 /// <summary>
 ///   A source range that follows edits within a refactoring, and survives Rider reparsing or renaming the file
@@ -20,7 +21,22 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
    TextRange _range = original.TextRange;
    IRangeMarker? _marker;
 
+   /// <summary>The site of <paramref name="declaration"/>'s name; null when it has no valid name range or no source file.</summary>
+   public static RenameSite? AtTheNameOf(IDeclaration declaration)
+   {
+      var name = declaration.GetNameDocumentRange();
+      return name.IsValid() && declaration.GetSourceFile() is {} declaredIn ? new RenameSite(declaredIn, name) : null;
+   }
+
    public DocumentRange? Current => _marker?.DocumentRange is {} range && range.IsValid() ? range : null;
+
+   /// <summary>The declaration whose name is exactly this site's range now, if any.</summary>
+   public IDeclaration? DeclarationNamedHere()
+   {
+      if(Current is not {} range) return null;
+      var tree = PsiHelpers.GetPsiFile(Source);
+      return tree?.FindFirstDeclarationByNameRange(tree.Translate(range), exactRange: true);
+   }
 
    /// <summary>Starts tracking the range before the next rename gets to change this file.</summary>
    public void TrackInCurrentDocument(ISolution solution)

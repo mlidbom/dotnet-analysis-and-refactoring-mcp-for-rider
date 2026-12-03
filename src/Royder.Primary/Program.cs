@@ -2,11 +2,10 @@ using Microsoft.AspNetCore.Connections;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Royder.Primary;
-using Royder.Primary.Hosting;
 using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
 
-using var http = new HttpClient(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(150) };
+using var http = PrimaryServices.RiderClient();
 if(args is ["capture-catalog", var port, var build, var file])
 {
    await ToolCatalog.Capture(new RiderEndpoint(http, int.Parse(port)), build, file, CancellationToken.None);
@@ -38,33 +37,17 @@ if(args is not ["serve", var settingsFile])
 
 var settings = PrimarySettings.Read(settingsFile);
 using var owner = WorktreeJournal.OwnProfile(settings.Rider.ProfileDirectory);
-var pinned = new ToolCatalog(settings.CatalogFile, settings.Rider.ToolsBuild);
-var publicPort = await PublicPort.Open(settings.Port);
 var host = WebApplication.CreateSlimBuilder();
+host.Services.AddPrimary(settings, http);
+var publicPort = await PublicPort.Open(settings.Port);
 host.WebHost.ConfigureKestrel(server => server.Listen(new PublicEndPoint(publicPort.Address)));
 host.Services.AddSingleton(publicPort);
 host.Services.AddSingleton(publicPort.Predecessor);
 host.Services.AddSingleton<IConnectionListenerFactory, PublicPortListener>();
+host.Services.AddHostedService<PrimaryControlPipe>();
 // Without a time, what happened when had to be worked out from the private Rider's own logs (2026-11-24).
 host.Logging.AddSimpleConsole(it => it.TimestampFormat = "yyyy-MM-dd HH:mm:ss.fff ");
 host.Services.Configure<HostOptions>(it => it.ShutdownTimeout = TimeSpan.FromMinutes(3));
-host.Services.AddSingleton(settings);
-host.Services.AddSingleton(settings.Rider);
-host.Services.AddSingleton(new WorktreeJournal(settings.Rider.ProfileDirectory));
-host.Services.AddSingleton(http);
-host.Services.AddSingleton(pinned);
-host.Services.AddSingleton(TimeProvider.System);
-host.Services.AddSingleton(new RiderEndpoint(http, settings.Rider.BackendMcpPort));
-host.Services.AddSingleton<OrdinaryRiders>();
-host.Services.AddSingleton<RiderReadiness>();
-host.Services.AddSingleton<SharedRiderHost>(_ => new SharedRiderHost(settings.Rider, http));
-host.Services.AddSingleton<ManagedWorktrees>();
-host.Services.AddHostedService(it => it.GetRequiredService<ManagedWorktrees>());
-host.Services.AddSingleton<PrimaryToolCatalog>();
-host.Services.AddSingleton<PrimaryRequests>();
-host.Services.AddHostedService<PrimaryControlPipe>();
-host.Services.AddSingleton<ToolCatalogEvents>();
-host.Services.AddHostedService(it => it.GetRequiredService<ToolCatalogEvents>());
 
 await using var app = host.Build();
 if(publicPort.Predecessor.ProcessId is { } predecessor) app.Logger.LogInformation("Took over the public port from the primary in process {Predecessor}.", predecessor);
@@ -88,7 +71,7 @@ app.Use(async (context, next) =>
    if(publicPort.HasBeenHandedOver) context.Response.Headers.Connection = "close";
    await next(context);
 });
-app.MapGet("/health", async (PrimaryRequests requests, CancellationToken cancel) => Json(await requests.Health(cancel)));
+app.MapGet("/health", async (PrimaryRequests requests, CancellationToken cancel) => Json((await requests.Health(cancel)).Json));
 app.MapGet("/", (HttpResponse response, ToolCatalogEvents events, CancellationToken cancel) => events.Stream(response, cancel));
 app.MapDelete("/", () => Results.NoContent());
 app.MapPost("/", async (HttpRequest httpRequest, PrimaryRequests requests, CancellationToken cancel) =>

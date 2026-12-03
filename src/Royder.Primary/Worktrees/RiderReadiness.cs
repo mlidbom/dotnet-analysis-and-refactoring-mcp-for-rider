@@ -30,7 +30,7 @@ sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog, Rider
 
    /// <summary>
    ///   What Rider has yet to do, by <paramref name="row"/>, its health of the solution, before it can answer for the
-   ///   solution: null when nothing.
+   ///   solution with the tools built against the packaged host: null when nothing.
    /// </summary>
    string? WhatRiderHasYetToDo(JObject? row)
    {

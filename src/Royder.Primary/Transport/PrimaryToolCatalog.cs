@@ -23,14 +23,20 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    const string SolutionName = "Full .sln/.slnx path to open a trusted checkout on demand, or an open solution's name or unique path segment. "
                              + "Omit when file paths identify the target or it is the only open solution.";
 
+   /// <summary>
+   ///   The tools the primary lists now: one tool of each name, as the desktop Riders define it, else the private Rider,
+   ///   else the pinned catalog, and the worktree lifecycle operations. Every solution selector, a tool's
+   ///   <c>solutionName</c>, is described as the primary selects a solution.
+   /// </summary>
    public async Task<JArray> Listed(CancellationToken cancel)
    {
       var desktop = await ordinary.Tools(cancel) ?? [];
       var managed = await ManagedTools(cancel) ?? [];
       var tools = desktop.Concat(managed).Concat(pinned.Tools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
-      var listed = new JArray(tools,
-         ManagementTool(Warm, "Optionally open a trusted checkout ahead of the first analysis call. Pass its absolute solution filename and wait for readiness."),
-         ManagementTool(Close, "Close the managed Rider project. Answers Closed once its backend and workers exited, or Still closing: call again to wait on. The worktree stays on disk."));
+      // One sequence: JArray(tools, warm, close) inserted warm and close after the first tool, counting tools as one place.
+      var listed = new JArray(tools.Append(
+         ManagementTool(Warm, "Optionally open a trusted checkout ahead of the first analysis call. Pass its absolute solution filename and wait for readiness.")).Append(
+         ManagementTool(Close, "Close the managed Rider project. Answers Closed once its backend and workers exited, or Still closing: call again to wait on. The worktree stays on disk.")));
       listed.OfType<JObject>().Single(it => (string?)it["name"] == "list_solutions")["description"] =
          "List currently open solutions. " + OpenOnDemand;
       foreach(var tool in listed.OfType<JObject>())
@@ -42,6 +48,10 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    /// <summary>Whether a call to <paramref name="tool"/> can be served: the pinned catalog has it, or a Rider lists it now.</summary>
    public async Task<bool> Provides(string tool, CancellationToken cancel) =>
       pinned.Provides(tool) || (await Listed(cancel)).OfType<JObject>().Any(it => (string?)it["name"] == tool);
+
+   /// <summary>The definition of <paramref name="tool"/>: the pinned catalog's, or else the one a Rider lists now.</summary>
+   public async Task<JObject?> Definition(string tool, CancellationToken cancel) =>
+      pinned.Definition(tool) ?? (await Listed(cancel)).OfType<JObject>().FirstOrDefault(it => (string?)it["name"] == tool);
 
    /// <summary>The private Rider's tools, while it has a managed worktree open.</summary>
    async Task<JArray?> ManagedTools(CancellationToken cancel)

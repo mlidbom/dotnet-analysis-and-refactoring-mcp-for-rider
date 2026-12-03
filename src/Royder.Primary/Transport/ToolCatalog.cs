@@ -11,7 +11,10 @@ sealed class ToolCatalog
    public JObject Initialize { get; }
    public string HostHash { get; }
 
-   public bool Provides(string toolName) => Tools.OfType<JObject>().Any(it => (string?)it["name"] == toolName);
+   public bool Provides(string toolName) => Definition(toolName) != null;
+
+   /// <summary>The definition of the tool named <paramref name="toolName"/>, if the catalog has it.</summary>
+   public JObject? Definition(string toolName) => Tools.OfType<JObject>().FirstOrDefault(it => (string?)it["name"] == toolName);
 
    public ToolCatalog(string file, string expectedBuild)
    {

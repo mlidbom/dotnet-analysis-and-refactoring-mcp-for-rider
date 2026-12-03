@@ -38,8 +38,9 @@ $client = [Net.Sockets.TcpClient]::new()
 try {
    Add-Type -Path "$PSScriptRoot/ConnectedRiderRequest.cs"
    $null = $client.ConnectAsync([Net.IPAddress]::Loopback, $port).WaitAsync([TimeSpan]::FromSeconds(5)).GetAwaiter().GetResult()
-   $peer = Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -RemoteAddress 127.0.0.1 -RemotePort $client.Client.LocalEndPoint.Port -State Established -ErrorAction Stop
-   if ($peer.OwningProcess -ne $jvm.Id -or !(Get-LiveIdentity $state.hostProcess)) { throw 'Built-in HTTP connection does not belong to the private JVM.' }
+   $owner = (Get-TcpTable)::OwnerOfTheConnection($port, $client.Client.LocalEndPoint.Port)
+   if ($null -eq $owner) { throw "Windows' TCP table has no connection to the private Rider's built-in HTTP port $port." }
+   if ($owner -ne $jvm.Id -or !(Get-LiveIdentity $state.hostProcess)) { throw 'Built-in HTTP connection does not belong to the private JVM.' }
    $encrypted = [IO.File]::ReadAllBytes((Join-Path $run host-token.dpapi))
    $token = [Text.Encoding]::ASCII.GetString([Security.Cryptography.ProtectedData]::Unprotect($encrypted, $null, 'CurrentUser'))
    $ifMatch = if ($Operation -ne 'open') { $tag } else { '' }

@@ -41,6 +41,17 @@ already exists" for a lambda parameter renamed to the name of a sibling lambda's
 C# keeps apart: agents pass `applyDespiteConflicts`, and the answer could say that this conflict is often ReSharper's
 alone.
 
+`rename_symbol`'s answer grows with what it changed (royder-batch-time-budget, 2026-12-03): a rename lists every file
+it changed, so one that changed 382 files answers about 25 KB, and a batch of a few such renames passes what Claude Code
+shows a model (25,000 tokens; an answer over 50,000 characters is said to go to a file instead), however few its items.
+An ambiguity error lists every candidate, about 2.4 KB an item. Wanted: the first 20 files and how many more, and the
+candidates capped likewise. With that, `RenameBatch.MaximumSize`, 100 for the answer's size, could go.
+
+A batch's edits take about 180 ms each, 104 of them the disk sync, of which 100 are its wait for the watcher before an
+edit (the call records of a run of the specifications, 2026-12-03). Within a batch only Rider's own saves change the
+files between edits, which is the edit race the wait is partly for (`tests/live_edit_race.py`), so whether it can be
+shorter there is a question for that probe, not a given.
+
 ## Next: reading code without opening files
 
 Magnus's ideas, 2026-11-20, as Claude judged them against what the tools answered that day. After the pass over the
@@ -100,6 +111,23 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   Usages is as slow. It costs a full run of the specifications about 2.5 of its 11 minutes, through the five call trees
   from `Circle.Area` that a run asks for. `AtRealSize.When_finding_the_usages_of_an_indexer` is skipped on it.
 
+- **The batch rename specifications fail at times in a run of the whole suite** (optimize-royder, 2026-12-03). Two of
+  four full runs on d6def26 failed there, the third passed, and one on 26a898c passed; run alone they passed. Seen:
+  - `When_a_batch_of_renames_runs_out_of_time`: its first item, the class `ManyParameters` renamed to
+    `ManyCoordinates`, refused with an error conflict, which the answer doesn't place (see "`rename_symbol`'s conflicts
+    don't say where they are"); the rest of that class failed from it.
+  - `When_applying_a_batch_of_renames`: reading `Interval.cs`, the file the batch's type rename renamed, right after the
+    answer failed with "being used by another process"; in the same run its `Displacement.cs` was missing when the
+    specification began. If Rider still holds a file a rename renamed when Royder answers, an agent's read right after
+    can fail the same way, so it may be Royder's, not the specification's.
+  - `When_a_batch_of_renames_runs_out_of_time` on 4b51651: after the class rename had renamed `ManyParameters.cs` to
+    `ManyCoordinates.cs`, the ninth parameter's rename answered "WARNING: ... on disk doesn't hold this edit's result",
+    the file "differs from line 1: \"\" on disk": Royder read it empty. So the batch stopped with "Not attempted: check
+    the files reported by the earlier rename", while the file ended right. Most likely Royder's check
+    (`FileNotTheEditsResult`, through `DiskText`) read the file while Rider's frontend was writing it: a false warning
+    that an agent acts on. The first two look like the same race, read from the specification's side.
+  The failing runs' logs, while the hub keeps them: `C:\Dev\AgentTMP\optimize-royder-flaky-batch-specs\`.
+
 - **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
   20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on
   disk. The next call, a small namespace rename at 20:49:50, had the disk sync ask the frontend to rescan 683 paths,
@@ -113,12 +141,35 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   was the wrong way: from then on every close in that private Rider timed out at 180 s, the worktree's reopen waited
   behind them for 16 minutes, and only `stop.request` (21:10:37) cleared it, the new Rider opening it at once. A stuck
   backend is to be ended by stopping its private Rider, or by a close the primary makes able to end a stuck one.
+  **Since 2026-12-03 no agent is told such an edit failed, or went unanswered, while it can still land** (CLAUDE.md's
+  "An edit that runs out of time"): an edit Rider hasn't begun by the caller's deadline is cancelled, and one still
+  being applied at 120 seconds ends the private Rider at once (`abandon.request`, not `stop.request`, whose JVM exit
+  saves Rider's unsaved documents). In a desktop Rider the agent is told it may land at any time. Reproduced with a
+  main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file, which has the frontend ask
+  whether to make it writable, didn't hang the sandbox Rider. Still to do, from the first two points above: the files
+  an edit saved count as changes on disk for the next call's sync, and an edit goes on after a rescan the frontend
+  hasn't answered.
+- **Ending an edit stuck in the private Rider costs every worktree there a cold reopen** (timed-out-edits,
+  2026-12-03). The primary ends the whole private Rider (`IPrivateRider.EndAtOnceAsync`): ending only the stuck backend
+  wedged every later close on 2026-12-02, and a close of its project goes through Rider's frontend, which was the stuck
+  party then. Worth trying when it recurs: whether the frontend answers a forced close of the one project
+  (`ProjectManagerEx.forceCloseProject`, as the management plugin's discard does, without its veto check) while the
+  backend's main thread is stuck, and ends that backend without saving.
+- **A rename that changes a read-only file leaves it unsaved, and a copy of it named with a `~` beside it**
+  (timed-out-edits, 2026-12-03, `tests/live_stuck_edit.py`). The rename of `Circle` with `Drawing.cs` read-only answered
+  in 13 s that Rider hadn't saved `Drawing.cs`, after waiting 10 s for it, and left `Drawing.cs~`, untracked, in the
+  worktree. An edit could refuse a read-only file it names before it begins, and say which; one it reaches through
+  references only Rider knows of.
 
-- **The primary package's catalog capture once found no connection to its private Rider** (royder-agent-rep,
-  2026-12-03). `ManagedRider.ps1` connects to the built-in port and checks with `Get-NetTCPConnection` that the
-  connection is the private JVM's: it found none Established (port 63343), so the capture failed; the next build
-  passed and `a964b95` is installed. Not seen before. If it recurs, the check could retry once, or look the connection
-  up by the client's port in any state, before refusing.
+- *Done 2026-12-03 (`42440e6`, installed 06:11):* **`Get-NetTCPConnection` answered with no TCP connection at all**
+  (royder-agent-rep). With about 2,000 connections open, 1,500 in TIME_WAIT, its CIM provider listed none while
+  netstat listed them; UDP endpoints still came back. Every private Rider open and status failed `ManagedRider.ps1`'s
+  check that the built-in HTTP connection is the private JVM's, for at least three agents from about 05:50, and its
+  warm-ups hung; a private Rider start would have failed `RemoteDevHost.ps1`'s listener checks. The catalog capture's
+  failure earlier that night ("found none Established", port 63343) was the first sign. It also leaves out a listener
+  whose process has ended, which refused the primary update until `2d28491`. The launcher now reads
+  `GetExtendedTcpTable` (`Hosting/Launcher/TcpTable.cs`), asking again with the size it reports until the table fits.
+  Not found: why the provider lists nothing, and what makes the 1,500 TIME_WAIT connections; no port dominates them.
 - **The peer sandbox Rider once showed no window for 5 minutes** (royder-agent-rep, 2026-12-02 19:53), which failed the
   12 `WithAPeer` specifications of a full run; run alone right after, they passed. Its `idea.log` holds nothing of that
   start, only a later one at 19:58. Not seen before; if it recurs, find out what the JVM was doing.
@@ -195,6 +246,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   for it, say 30 seconds, and otherwise answer that the checkout is ready and the call is to be repeated, as for a
   call that arrives while it opens. The save itself failed because Royder's checks of the file held it against
   writing: fixed in `DiskText.Of` the same day.
+  A batch of renames has the same gap (royder-batch-time-budget, 2026-12-03): its `BatchTimeBudget` of 40 s counts
+  from when the tools took up the call, not from when the primary did, so a batch dispatched after a 45-second open runs
+  past the 55. Both would be closed by the primary passing the tools the time it has left, such as in the call's
+  `_meta`, which the budget and the dispatch both go by.
+  **Since 2026-12-03 the primary passes it** (`CallersDeadline`, timed-out-edits): the tools cancel an edit Rider
+  hasn't begun 5 s before it, which answers that nothing was changed; a batch starts edits until 15 s before it, and
+  none with less left; and an edit begun and still running at the deadline is answered as such, with where it may
+  land, and how it ended in the next answer for its worktree. Not done: dispatching an edit only with, say, 30 s left,
+  so that a begun edit is answered by its own result more often.
 - **`close_worktree` says its outcome only in words** (tooling-owner, 2026-11-26, not urgent). ClaudeTooling's
   `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `~/.claude`) calls it by a plain `tools/call` before
   removing a worktree, asks again up to 5 times while the answer is `Still closing`, and tells the answers apart only
@@ -859,7 +919,7 @@ The spike, before any design:
    call reaches it, how it meets the tooling owner's requirements, and what of the tools moves behind a seam between
    the two hosts.
 
-The spike's first round, 2026-11-22, by the Codex helpers (`dev_docs/codex-helpers.md`), each on an independent
+The spike's first round, 2026-11-22, by the Codex helpers, each on an independent
 question, as gpt-collaborators advised; `headless-royder` coordinates, reviews and merges. Each experiment's README says
 how to run it and what it found:
 
@@ -1117,6 +1177,15 @@ The second round, under way:
   without dispatching a close; `verify_on_demand.py --check-rejected-open` exercises it. de5f76b, on a lost open
   reply, is a different case. The merge into main conflicts in `SharedRiderHost.cs` and `verify_on_demand.py`. Its
   Codex session is archived: `ClaudeTooling sessions restore codex:01a200ba-ae8a-7a03-8129-80982bcaf875`.
+- **What the primary's specifications don't cover yet** (royder-primary-checks, 2026-12-03). Since 644acb0 they wire the
+  primary as it serves (`PrimaryServices.AddPrimary`), with stand-ins for the Riders, so each of these is a
+  specification or two:
+  - `ManagedWorktrees`' two reopen triggers: `cachesCorrupted` in the private Rider's row, and a changed solution file.
+  - `ToolCatalogEvents`' event streams.
+  - The transport: the public port's hand-over and `PrimaryControlPipe`, which only `watch_public_port.py` exercises,
+    by hand.
+  - A small race: the stand-ins' ports are probed free and then bound, and the desktop stand-in binds later, on
+    demand, so another process could take its port meanwhile.
 
 ## Reading dotTrace snapshots without desktop Rider
 

@@ -125,6 +125,8 @@ On this machine, `tools/New-RoyderPrimaryPackage.ps1 -Install` does all of it, f
 ./tools/New-RoyderPrimaryPackage.ps1 -Install
 ~~~
 
+It first runs the checks that need no Rider, `tools/Test-RoyderPrimaryWithoutRider.ps1` (see Verification), and
+packages nothing when one fails. Without `-Install` it builds the package and captures its catalog, and installs nothing.
 It builds into `%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp/primary/<commit>`, then captures the catalog with a
 temporary settings file beside it. That file has no `desktopPort`, so the capture opens its own private Rider rather
 than verifying the desktop's build. It uses ports other than the running primary's (24930, 24931 and 24941) and a
@@ -135,6 +137,8 @@ they have closed, which they do after 30 idle minutes (`idleSeconds`), for an ho
 `Update-InstalledRoyderPrimary.ps1 -CloseOpenProjects` doesn't wait: the previous primary closes them as it stops,
 once the calls in flight are answered, and their agents' next calls open them again, cold. Projects in a journal
 whose private Rider runs nothing any more, its run stopped or failed with no process left, count as closed.
+Shutdown cancels any warm-ups still in progress and waits for them to close their projects and finish writing
+the worktree journal before it recovers that journal and releases the profile.
 
 **When the running primary can't close its projects,** as on 2026-11-24 when every close failed, the update would
 wait out its hour. Stop it by hand first, then update: `Disable-ScheduledTask -TaskName RoyderPrimary`, end
@@ -160,10 +164,30 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 - Every tool call is answered within `answerWithinSeconds`, 55 by default, since Claude Code gives up on an MCP call
   after 60 seconds and then tells the agent only "The operation timed out.". A cold open still running by then answers
   that the solution is still opening, how long the warm-up has run and what it waits for, such as Rider indexing it,
-  and only the warm-up continues. A call Rider is still working on answers that
-  it goes on in Rider: an edit in it still lands. The 60 seconds is Claude Code's default per-request limit for an
-  HTTP server; `MCP_TOOL_TIMEOUT`, or a `timeout` on the server's entry in `.mcp.json`, raises it. The tooling owner
-  kept the default (2026-11-24): "still opening, retry" tells an agent more than a long wait.
+  and only the warm-up continues. A lookup Rider is still working on answers that it goes on in Rider. The 60 seconds
+  is Claude Code's default per-request limit for an HTTP server; `MCP_TOOL_TIMEOUT`, or a `timeout` on the server's
+  entry in `.mcp.json`, raises it. The tooling owner kept the default (2026-11-24): "still opening, retry" tells an
+  agent more than a long wait.
+- An edit is never answered as failed, or unanswered, while it can still land (since 2026-12-03; CLAUDE.md's "An edit
+  that runs out of time"). The primary gives the tools what is left of its deadline in the call's `_meta`, and they
+  cancel an edit Rider hasn't begun by then, which never begins, and say so. An edit they haven't answered by the
+  deadline Rider has begun: the answer says it may still land, and where: the files the call names, and any other it
+  changes, such as those that use the symbol it renames. An edit tool's definition says it is one, in its `_meta`.
+  An edit is not sent with less than half a second of the deadline left, as after a warm-up that took nearly all of it:
+  the answer says so, and that nothing was changed.
+  - **In an ordinary Rider,** which the primary never ends, the edit may land at any time.
+  - **In the private Rider,** the tools answer at 120 seconds that Rider is still applying it, and the primary then
+    ends the private Rider at once, `abandon.request`, its supervisor ending every process of its job: none of the
+    edit can land later. Not the JVM's exit, `stop.request`, which saves the documents Rider holds unsaved, part of
+    the edit among them; nor ending the one backend, which on 2026-12-02 left every later close in the private Rider
+    timing out for 16 minutes. Every worktree it had open opens again, cold, at its next call. The primary also ends
+    it for an edit the private Rider doesn't answer at all, by its HTTP client's 150 seconds.
+  - **How it ended** is told once, in a text block of its own after the next answer for the worktree, whatever tool
+    that is of, but for one in the JSON form, which programs such as the symbol linker read (`LateEditOutcomes`):
+    Rider's answer, or that the primary ended the private Rider, with the files in the worktree written since the edit
+    was sent, by `git ls-files --modified --others` and their write times.
+  - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
+    and every close goes through it.
 - A call a Rider's port refuses is sent again each second, for up to 40 seconds: a refused connection delivered nothing.
   The port is served by the first of a Rider's backends, and when its solution closes, another backend's watchdog takes
   it over up to 30 seconds later. Until 2026-12-02 the agent got "No connection could be made because the target
@@ -212,11 +236,39 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 
 ## Verification
 
-With a built package, the following test creates a disposable repository and exercises the public HTTP endpoint.
+**The checks that need no Rider** run before every package, in about 30 seconds: `tools/Test-RoyderPrimaryWithoutRider.ps1`,
+which `New-RoyderPrimaryPackage.ps1` runs first, and which runs alone too. Until 2026-12-03 nothing ran them:
+`verify_cold_discovery.py` failed on every run from 2026-11-22 to 2026-11-29, and nobody noticed.
+
+- `tests/Royder.Primary.Specifications`: the primary wired as it serves (`PrimaryServices.AddPrimary`), with stand-ins
+  for the desktop Riders and the private Rider, and real Git repositories, in seconds. How `/health` merges the Riders'
+  rows, how `tools/list` merges the Riders' tools and the pinned catalog's, what a call is told while the private Rider
+  warms up its worktree, which checkouts it opens and which it refuses, the worktrees' lifecycle (opening once,
+  `warm_worktree`, `close_worktree`, yielding to a desktop Rider, closing when idle, reopening a worktree Git replaced),
+  and the settings and pinned catalogs the primary refuses. The assembly creates the Git repositories once. A
+  specification that changes them sets `ChangesTheRepositories` to take a private copy. Git's
+  `worktree add --relative-paths` keeps the linked worktree registered with the main checkout in that copy.
+- `tests/headless/verify_cold_discovery.py`: with no Rider, discovery is answered at once, a desktop Rider's port
+  opening and closing is noticed at the next request, a call is sent again while that port changes hands, and a stop
+  waits for the call in flight.
+- `tests/headless/verify_answer_deadline.py`: a tool call is answered by the deadline while a slow Rider goes on, and a
+  call Rider answers in time passes its answer on.
+- `tests/headless/verify_record_replacement.ps1`: the private Rider's launcher replaces its records while readers have
+  them open.
+
+The two Python checks run the primary built from the working tree against stand-ins for desktop Rider, with the
+installed settings' pinned catalog (`-Settings` names others).
+
+**The checks that need a Rider** take minutes and are run by hand: before installing a package built on a new Rider,
+and after a change to how the primary opens, routes or closes solutions. With a built package, the following test
+creates a disposable repository and exercises the public HTTP endpoint.
 It checks two racing first calls, generated source references in each worktree, independent removal and replacement,
 and release of the final idle host. Include `--main-checkout` to exercise a real rename in the main checkout, check
 its existing project settings byte-for-byte and timestamp-for-timestamp, and verify that a removal request leaves
-it open. Run with `--check-timeout` to verify a timed-out cold edit never executes. `--check-solution-edit` verifies that a project added to an open solution's file
+it open. Run with `--check-timeout` to verify a timed-out cold edit never executes, and that an edit the private Rider
+is still applying past its timeout ends with the private Rider, lands nowhere, and is told of in the next answer: its
+primary runs with `DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS=allowed`, which the private Rider
+inherits, so that the call can hold Rider's main thread and shorten its timeout by its `_meta`. `--check-solution-edit` verifies that a project added to an open solution's file
 joins the others. `--check-global-settings` verifies, with an everyday APPDATA of its own, that the private Rider
 applies the everyday global settings over the file they inject.
 
@@ -225,7 +277,7 @@ python -B tests/headless/verify_on_demand.py --primary C:/Royder/packages/curren
 ~~~
 
 The ordinary Rider regression suite is `dotnet test tests/DotNetAnalysisAndRefactoringMcp.Specifications`.
-With the same installed settings, `tests/headless/verify_cold_discovery.py` exercises cold discovery, measures
-requests with an absent ordinary endpoint, and verifies detection when that endpoint appears and disappears.
-With an ordinary Rider running, `tests/headless/verify_ordinary_routing.py` also compares the two endpoints'
-solution lists and JSON declarations for a specified solution and symbol.
+With an ordinary Rider running, `tests/headless/verify_ordinary_routing.py` compares the two endpoints'
+solution lists and JSON declarations for a specified solution and symbol. `tests/headless/verify_source_generator_readiness.py`
+checks, with the installed Rider, that `/health` reports source generators' readiness on a cold open, and
+`tests/headless/watch_public_port.py` calls the installed primary throughout an install and says whether any call failed.

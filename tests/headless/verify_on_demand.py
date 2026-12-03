@@ -205,6 +205,9 @@ def verify(args):
         return text
 
     environment = None
+    if args.check_timeout:
+        # The private Rider inherits it: a call may then hold Rider's main thread, and have a shorter timeout, by its _meta.
+        environment = dict(os.environ, DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS="allowed")
     if args.check_global_settings:
         # The primary's private Rider takes the everyday Rider's global settings from the APPDATA it runs with.
         environment = dict(os.environ, APPDATA=str(everyday_settings(lab / "appdata", args.rider)))
@@ -369,6 +372,31 @@ def verify(args):
             generated(first)
             assert source.read_bytes() == original and source.exists() and not (first/"RenameMustNeverRun.cs").exists()
             print("PASS: timed-out edit was never dispatched; its worktree still warmed up", flush=True)
+            # On 2026-12-02 a rename hung four minutes on the private Rider's main thread, waiting for its frontend, after
+            # its call had timed out; until 2026-12-03 nothing kept it from landing whenever Rider got to it. This one
+            # holds the main thread as it begins, a fault the private Rider allows here, past a timeout of 20 seconds.
+            ended_run = generation()[0]
+            held = request("tools/call", dict(name="rename_symbol", arguments=dict(filePath=str(source), line=2, column=14, newName="HeldRenameMustNeverLand"),
+                                              _meta={"dev.magnus.royder/holdTheMainThreadSeconds": 90, "dev.magnus.royder/timeoutSeconds": 20}))
+            text = held["content"][0]["text"]
+            assert held.get("isError") and text.startswith("Rider began this edit and is still applying it") and "Royder ends its private Rider" in text, held
+            print("Still applying:", text, flush=True)
+            wait_until(lambda: json.loads((ended_run/"state.json").read_text(encoding="utf-8-sig"))["phase"] == "Stopped", 90,
+                       "the primary to end the private Rider still applying the edit")
+            ended = json.loads((ended_run/"state.json").read_text(encoding="utf-8-sig"))
+            assert not ended["jobRemaining"] and not ended["survivors"], ended
+            # The primary records how the edit ended once it has looked for files written since it was sent.
+            time.sleep(3)
+            assert source.read_bytes() == original and not (first/"HeldRenameMustNeverLand.cs").exists()
+            # The next call for the worktree opens it again, cold, and tells how the edit ended.
+            reopening = request("tools/call", dict(name="find_usages", arguments=dict(filePath=str(source), line=4, column=source.read_text().splitlines()[3].index("Twice")+1)))
+            told = [block["text"] for block in reopening["content"][1:]]
+            assert any(it.startswith("What became of the rename_symbol call that Royder answered at") and "Royder ended its private Rider" in it
+                       and "none of it landed" in it for it in told), reopening
+            print("Told:", told, flush=True)
+            generated(first)
+            assert source.read_bytes() == original and not (first/"HeldRenameMustNeverLand.cs").exists()
+            print("PASS: an edit still being applied past its timeout ended with the private Rider; none of it landed, and the next answer said so", flush=True)
             return lab
         if args.check_solution_edit:
             generated(first)
@@ -511,7 +539,7 @@ if __name__ == "__main__":
     parser.add_argument("--catalog", type=Path, help="Previously captured catalog for this exact package build")
     parser.add_argument("--check-replacement", action="store_true", help="Immediately reuse an externally removed worktree path")
     parser.add_argument("--check-idle", action="store_true", help="Wait for the final idle solution and JVM to stop")
-    parser.add_argument("--check-timeout", action="store_true", help="Verify a timed-out cold edit never executes")
+    parser.add_argument("--check-timeout", action="store_true", help="Verify a timed-out cold edit never executes, and an edit still being applied past its timeout ends with the private Rider")
     parser.add_argument("--check-solution-choice", action="store_true", help="Verify which of several solutions in one folder is opened for a file: by its project, or as the repository names")
     parser.add_argument("--check-solution-edit", action="store_true", help="Verify a project added to an open solution's file joins the others")
     parser.add_argument("--check-unregistered-close", action="store_true", help="Verify close_worktree lets go of a worktree Git no longer lists")

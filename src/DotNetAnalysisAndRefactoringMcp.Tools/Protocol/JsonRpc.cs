@@ -50,8 +50,9 @@ public class JsonRpcRequest
    /// <summary>The response to a <c>tools/call</c> that a tool answered with <paramref name="text"/>.</summary>
    public JsonRpcResponse ToolAnswer(string text) => Answer(new CallToolResult { Content = { new ContentBlock { Text = text } } });
 
-   /// <summary>The response to a <c>tools/call</c> that no tool could answer, saying why.</summary>
-   public JsonRpcResponse ToolError(string message) => Answer(new CallToolResult { IsError = true, Content = { new ContentBlock { Text = message } } });
+   /// <summary>The response to a <c>tools/call</c> that no tool could answer, saying why, with the result's <paramref name="meta"/>, if any.</summary>
+   public JsonRpcResponse ToolError(string message, JObject meta = null) =>
+      Answer(new CallToolResult { IsError = true, Content = { new ContentBlock { Text = message } }, Meta = meta });
 }
 
 public class JsonRpcResponse

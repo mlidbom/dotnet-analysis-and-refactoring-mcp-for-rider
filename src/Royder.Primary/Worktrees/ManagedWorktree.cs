@@ -78,6 +78,12 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
    /// <summary>A partially closed project remains unavailable until a later cleanup confirms closure.</summary>
    public void RetryCloseLater() => _activity.Locked(it => it.Closing = false);
 
+   /// <summary>
+   ///   Takes it out of use for good, as the private Rider it was open in has been ended: the maintenance closes it once no
+   ///   call holds it, which has nothing left to close in Rider, and the worktree's next call opens it again.
+   /// </summary>
+   public void EndedWithItsRider() => _activity.Locked(it => it.Ready = false);
+
    public Lease? TryUse() => _activity.Locked(it =>
    {
       if(!it.Ready) return null;
