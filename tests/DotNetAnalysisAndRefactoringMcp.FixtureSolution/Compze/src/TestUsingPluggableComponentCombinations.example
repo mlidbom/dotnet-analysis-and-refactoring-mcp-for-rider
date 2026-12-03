@@ -1,0 +1,53 @@
+#When running tests, all tests that uses dependency injection and persistence will 
+#be executed once for every configured combination of components in this file.
+#Format is PersistenceLayer:DIContainer:Serializer:Transport. Comment out the ones you do not want with #.
+#The serializer is SystemTextJson, the default, or Newtonsoft.
+#Empty/Whitespace lines are ignored
+
+#MsSql:Microsoft:SystemTextJson:AspNetCore
+#PgSql:Microsoft:SystemTextJson:AspNetCore
+#MySql:Microsoft:SystemTextJson:AspNetCore
+#Sqlite:Microsoft:SystemTextJson:AspNetCore
+SqliteMemory:Microsoft:SystemTextJson:AspNetCore
+
+#MsSql:Microsoft:SystemTextJson:NamedPipes
+#PgSql:Microsoft:SystemTextJson:NamedPipes
+#MySql:Microsoft:SystemTextJson:NamedPipes
+#Sqlite:Microsoft:SystemTextJson:NamedPipes
+SqliteMemory:Microsoft:SystemTextJson:NamedPipes
+
+#MsSql:Autofac:SystemTextJson:AspNetCore
+#PgSql:Autofac:SystemTextJson:AspNetCore
+#MySql:Autofac:SystemTextJson:AspNetCore
+#Sqlite:Autofac:SystemTextJson:AspNetCore
+#SqliteMemory:Autofac:SystemTextJson:AspNetCore
+
+#MsSql:Autofac:SystemTextJson:NamedPipes
+#PgSql:Autofac:SystemTextJson:NamedPipes
+#MySql:Autofac:SystemTextJson:NamedPipes
+#Sqlite:Autofac:SystemTextJson:NamedPipes
+#SqliteMemory:Autofac:SystemTextJson:NamedPipes
+
+#MsSql:DryIoc:SystemTextJson:AspNetCore
+#PgSql:DryIoc:SystemTextJson:AspNetCore
+#MySql:DryIoc:SystemTextJson:AspNetCore
+#Sqlite:DryIoc:SystemTextJson:AspNetCore
+#SqliteMemory:DryIoc:SystemTextJson:AspNetCore
+
+#MsSql:DryIoc:SystemTextJson:NamedPipes
+#PgSql:DryIoc:SystemTextJson:NamedPipes
+#MySql:DryIoc:SystemTextJson:NamedPipes
+#Sqlite:DryIoc:SystemTextJson:NamedPipes
+#SqliteMemory:DryIoc:SystemTextJson:NamedPipes
+
+#MsSql:LightInject:SystemTextJson:AspNetCore
+#PgSql:LightInject:SystemTextJson:AspNetCore
+#MySql:LightInject:SystemTextJson:AspNetCore
+#Sqlite:LightInject:SystemTextJson:AspNetCore
+#SqliteMemory:LightInject:SystemTextJson:AspNetCore
+
+#MsSql:LightInject:SystemTextJson:NamedPipes
+#PgSql:LightInject:SystemTextJson:NamedPipes
+#MySql:LightInject:SystemTextJson:NamedPipes
+#Sqlite:LightInject:SystemTextJson:NamedPipes
+#SqliteMemory:LightInject:SystemTextJson:NamedPipes

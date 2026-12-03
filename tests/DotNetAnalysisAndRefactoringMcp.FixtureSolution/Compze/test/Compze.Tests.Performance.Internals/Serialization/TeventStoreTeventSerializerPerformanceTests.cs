@@ -1,0 +1,81 @@
+using Compze.DependencyInjection;
+using Compze.Tests.Infrastructure.Matrix;
+using Compze.Internals.Testing;
+using Compze.Internals.Testing.Performance;
+using Compze.Tests.Common.Wiring;
+using Compze.Tests.Infrastructure;
+using Compze.Tests.Infrastructure.XUnit;
+using Compze.DependencyInjection.Abstractions;
+using Compze.Internals.SystemCE;
+using Compze.Internals.SystemCE.LinqCE;
+using Compze.Teventive.Taggregates.BaseClasses;
+using Compze.Teventive.TeventStore.Abstractions._internal;
+using Newtonsoft.Json;
+using Compze.Serialization.Newtonsoft._private.TeventStore;
+
+namespace Compze.Tests.Performance.Internals.Serialization;
+
+public class TeventStoreTeventSerializerPerformanceTests : UniversalTestBase
+{
+   readonly IDependencyInjectionContainer _container;
+   readonly ITeventStoreSerializer _teventSerializer;
+
+   public TeventStoreTeventSerializerPerformanceTests()
+   {
+      var builder = TestEnv.DIContainer.CreateWithCurrentTestsPluggableComponents();
+      builder.Registrar.TypeIdentifierMapper(registrar => registrar.RequirePerformanceTestTypeMappings());
+      _container = builder.Build();
+      _teventSerializer = _container.Resolve<ITeventStoreSerializer>();
+   }
+
+   protected override void DisposeInternal() => _container.Dispose();
+
+   [PCT] public void Should_roundtrip_simple_tevent_1000_times_in_50_milliseconds()
+   {
+      var wrappedTevent = new TaggregateTevent<TestTevent>(new TestTevent(test1: "Test1", test2: "Test2"));
+
+      //Warmup
+      _teventSerializer.Deserialize(typeof(TaggregateTevent<TestTevent>), _teventSerializer.Serialize(wrappedTevent));
+
+      TimeAsserter.Execute(
+         () =>
+         {
+            var teventJson = _teventSerializer.Serialize(wrappedTevent);
+            _teventSerializer.Deserialize(typeof(TaggregateTevent<TestTevent>), teventJson);
+         },
+         iterations: 1000,
+         maxTotal: 50.Milliseconds()
+      );
+   }
+
+   [PCT] public void Should_roundtrip_simple_tevent_within_80_percent_of_default_serializer_performance()
+   {
+      const int iterations = 1000;
+      const double allowedSlowdown = 1.8;
+
+      var wrappedTevents = 1.Through(iterations).Select(_ => new TaggregateTevent<TestTevent>(new TestTevent(test1: "Test1", test2: "Test2"))).ToList();
+
+      var settings = NewtonsoftTeventStoreSerializer.JsonSettings;
+
+      //Warmup
+      _teventSerializer.Deserialize(typeof(TaggregateTevent<TestTevent>), _teventSerializer.Serialize(wrappedTevents.First()));
+      JsonConvert.DeserializeObject<TaggregateTevent<TestTevent>>(JsonConvert.SerializeObject(wrappedTevents.First(), settings), settings);
+
+      var defaultSerializerPerformanceNumbers = StopwatchCE.TimeExecution(() =>
+      {
+         var teventJson = wrappedTevents.Select(it => JsonConvert.SerializeObject(it, settings))
+                                 .ToList();
+         teventJson.ForEach(it => JsonConvert.DeserializeObject<TaggregateTevent<TestTevent>>(it, settings));
+      });
+
+      var allowedTime = defaultSerializerPerformanceNumbers.MultiplyBy(allowedSlowdown).EnvMultiply(unoptimized: 1.2);
+
+      TimeAsserter.Execute(() =>
+                           {
+                              var teventJson = wrappedTevents.Select(_teventSerializer.Serialize)
+                                                      .ToList();
+                              teventJson.ForEach(it => _teventSerializer.Deserialize(typeof(TaggregateTevent<TestTevent>), it));
+                           },
+                           maxTotal: allowedTime);
+   }
+}

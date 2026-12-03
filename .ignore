@@ -1,0 +1,3 @@
+# Text searches, ripgrep's and the tools built on it, pass over the fixture solution's frozen copy of Compze: its 2,400
+# files of another codebase would drown this repository's own. See the README in it.
+/tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/Compze/

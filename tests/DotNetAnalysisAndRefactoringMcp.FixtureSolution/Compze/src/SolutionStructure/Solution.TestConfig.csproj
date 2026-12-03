@@ -1,0 +1,10 @@
+<!-- ReSharper disable MarkupAttributeTypo -->
+<Project Sdk="Microsoft.NET.Sdk">
+   <Import Project="solutionstructure.minimal-build-involvement.props" />
+
+   <ItemGroup>
+      <None Include="../**/*test*.json" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*.autoinclude.cs" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
+      <None Include="../**/*TestUsingPluggableComponentCombinations*" Exclude="$(CompzeExcludes)" KeepDuplicates="false" />
+   </ItemGroup>
+</Project>

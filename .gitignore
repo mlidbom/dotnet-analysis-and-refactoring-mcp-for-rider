@@ -5,6 +5,8 @@ obj/
 *.suo
 *.DotSettings.user
 packages/
+# A folder of the fixture solution's frozen Compze, which holds source
+!/tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/Compze/**/Packages/
 TestResults/
 *.nupkg
 *.zip

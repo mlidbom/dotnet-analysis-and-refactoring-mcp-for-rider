@@ -1,0 +1,34 @@
+using AccountManagement.API.ValidationAttributes;
+using Compze.Abstractions;
+using Newtonsoft.Json;
+using System.ComponentModel.DataAnnotations;
+using Compze.Tessaging.TessageTypes;
+
+// ReSharper disable PropertyCanBeMadeInitOnly.Global
+
+namespace AccountManagement.API;
+
+public partial class AccountResource
+{
+   public static partial class Tommand
+   {
+      public class ChangeEmail : Remotable.AtMostOnce.AtMostOnceTypermediaTommand
+      {
+         [JsonConstructor, System.Text.Json.Serialization.JsonConstructor]public ChangeEmail(EntityId accountId, string email)
+         {
+            AccountId = accountId;
+            Email = email;
+         }
+
+         internal ChangeEmail(EntityId accountId) => AccountId = accountId;
+
+         [Required] public EntityId AccountId { get; private set; }
+         [Required] [Email] public string Email { get; private set; } = string.Empty;
+
+         public ChangeEmail WithEmail(string email) => new(AccountId)
+                                                       {
+                                                          Email = email
+                                                       };
+      }
+   }
+}
