@@ -26,8 +26,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
 
    bool IMcpEditBatchTool.IsABatch(JObject arguments) => arguments["renames"] != null;
 
-   Task<object> IMcpEditBatchTool.RunTheBatch(JObject arguments, McpToolExecution execution, Lifetime lifetime, Func<IBatchedEdit, Task<object>> asACallOfItsOwn) =>
-      new RenameBatch(_solution, this, arguments).Run(execution, lifetime, asACallOfItsOwn);
+   Task<object> IMcpEditBatchTool.RunTheBatch(JObject arguments, McpToolExecution execution, BatchTimeBudget time, Func<IBatchedEdit, Task<object>> asACallOfItsOwn) =>
+      new RenameBatch(_solution, this, arguments).Run(execution, time, asACallOfItsOwn);
 
    public string Name => "rename_symbol";
    public ToolAnnotations Annotations => ToolAnnotations.SolutionEdit;

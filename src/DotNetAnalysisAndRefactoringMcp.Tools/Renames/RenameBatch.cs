@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Tools;
-using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -35,12 +34,11 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
 
    readonly List<BatchRenameTarget> _targets = [];
 
-   public async Task<object> Run(McpToolExecution execution, Lifetime lifetime, Func<IBatchedEdit, Task<object>> runItem)
+   public async Task<object> Run(McpToolExecution execution, BatchTimeBudget time, Func<IBatchedEdit, Task<object>> runItem)
    {
       if(_arguments["renames"] is not JArray { Count: > 0 and <= MaximumSize })
          return new { error = $"'renames' must be an array of 1 to {MaximumSize} items. No renames were applied." };
 
-      var time = new BatchTimeBudget(execution);
       var batch = ToolBatch.Of(_arguments, "renames", "newName");
       var prepared = await execution.OnMainThread(_tool.Name, () => batch.Items.Select(it => (Item: it, Target: it.Isolated(() => Resolve(it.Arguments)))).ToList())
                                     .ConfigureAwait(false);
@@ -59,7 +57,7 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
          else
          {
             var rename = new PreparedRename(resolved, () => item.Isolated(() => Apply(resolved)));
-            answers[index] = await time.Timed(() => rename.Run(runItem, lifetime)).ConfigureAwait(false);
+            answers[index] = await time.Timed(() => rename.Run(runItem, execution.Lifetime)).ConfigureAwait(false);
             saveUnverified = rename.SaveUnverified;
          }
       }

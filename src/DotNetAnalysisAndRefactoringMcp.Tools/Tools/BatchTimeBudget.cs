@@ -2,6 +2,7 @@
 using System;
 using System.Globalization;
 using System.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
 
@@ -26,22 +27,22 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///     budget: an edit started late that took as long as that one would answer after the client gave up.
 ///   </para>
 ///   <para>
-///     Counted from when the tools took up the call (<see cref="McpToolExecution.SinceTheCallBegan"/>), which leaves out
-///     the time the call spent on its way to them, such as the standalone primary's opening the solution first.
+///     Counted by the clock of the call's <see cref="ToolCallRecord"/>, from when the tools took up the call, which leaves
+///     out the time the call spent on its way to them, such as the standalone primary's opening the solution first.
 ///   </para>
 ///   <para>
 ///     <c>DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS</c> in Rider's environment sets another budget: the
 ///     specifications' sandbox Rider has a short one, so that a batch runs out of time in seconds.
 ///   </para>
 /// </remarks>
-sealed class BatchTimeBudget(McpToolExecution execution)
+sealed class BatchTimeBudget(ToolCallRecord call)
 {
    /// <summary>The environment variable that sets another budget, in seconds, for every batch of a Rider.</summary>
    public const string SecondsVariable = "DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS";
 
    static readonly TimeSpan Usual = TimeSpan.FromSeconds(40);
 
-   readonly McpToolExecution _execution = execution;
+   readonly ToolCallRecord _call = call;
    readonly TimeSpan _budget = Environment.GetEnvironmentVariable(SecondsVariable) is { Length: > 0 } seconds
                                   ? TimeSpan.FromSeconds(double.Parse(seconds, CultureInfo.InvariantCulture))
                                   : Usual;
@@ -56,8 +57,8 @@ sealed class BatchTimeBudget(McpToolExecution execution)
    {
       get
       {
-         if(_stoppedAt == null && _execution.SinceTheCallBegan + _slowestEdit >= _budget)
-            _stoppedAt = _execution.SinceTheCallBegan;
+         if(_stoppedAt == null && _call.SinceItBegan + _slowestEdit >= _budget)
+            _stoppedAt = _call.SinceItBegan;
          return _stoppedAt == null;
       }
    }
@@ -65,11 +66,11 @@ sealed class BatchTimeBudget(McpToolExecution execution)
    /// <summary>Runs <paramref name="edit"/>, and counts how long it took toward the slowest edit of the batch.</summary>
    public async Task<T> Timed<T>(Func<Task<T>> edit)
    {
-      var started = _execution.SinceTheCallBegan;
+      var started = _call.SinceItBegan;
       try { return await edit().ConfigureAwait(false); }
       finally
       {
-         var took = _execution.SinceTheCallBegan - started;
+         var took = _call.SinceItBegan - started;
          if(took > _slowestEdit) _slowestEdit = took;
       }
    }

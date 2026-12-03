@@ -55,7 +55,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
       using var request = Lifetime.Define(_solution.Lifetime, $"DotNetAnalysisAndRefactoringMcp.{_tool.Name}");
       using var timer = new CancellationTokenSource();
       var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution);
-      var task = RunAsync(arguments, request.Lifetime, execution, record);
+      var task = RunAsync(arguments, execution, record);
       // A call that times out goes on until it notices its lifetime ended, on the build it started on.
       var running = _solution.KeepTheBuildLoaded();
       _ = task.ContinueWith(_ => running.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
@@ -77,21 +77,21 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
       return JsonOf.Text(await task.ConfigureAwait(false));
    }
 
-   Task<object> RunAsync(JObject arguments, Lifetime lifetime, McpToolExecution execution, ToolCallRecord record) =>
+   Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record) =>
       _tool is IMcpEditBatchTool batching && batching.IsABatch(arguments)
          // The batch's edits each save themselves, as calls of their own.
-         ? RunInSyncWithDisk(arguments, lifetime, execution, record, savesTheEdit: false,
-                             work: synced => batching.RunTheBatch(synced, execution, lifetime, edit => AsACallOfItsOwn(edit, lifetime, execution, record)))
-         : RunInSyncWithDisk(arguments, lifetime, execution, record, savesTheEdit: true, work: synced => Work(synced, lifetime, execution));
+         ? RunInSyncWithDisk(arguments, execution, record, savesTheEdit: false,
+                             work: synced => batching.RunTheBatch(synced, execution, new BatchTimeBudget(record), edit => AsACallOfItsOwn(edit, execution, record)))
+         : RunInSyncWithDisk(arguments, execution, record, savesTheEdit: true, work: synced => Work(synced, execution));
 
    /// <summary>
    ///   An edit of an <see cref="IMcpEditBatchTool"/>'s batch, run as a call of its own would be, with a record of its own,
    ///   which names the <paramref name="batch"/>'s.
    /// </summary>
-   Task<object> AsACallOfItsOwn(IBatchedEdit edit, Lifetime lifetime, McpToolExecution execution, ToolCallRecord batch)
+   Task<object> AsACallOfItsOwn(IBatchedEdit edit, McpToolExecution execution, ToolCallRecord batch)
    {
       var record = batch.OfItsNextEdit();
-      return record.Records(() => RunInSyncWithDisk(edit.Arguments, lifetime, execution, record, savesTheEdit: true,
+      return record.Records(() => RunInSyncWithDisk(edit.Arguments, execution, record, savesTheEdit: true,
                                                     work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit.AfterSave));
    }
 
@@ -101,17 +101,10 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
    ///   <paramref name="record"/> times each step.
    /// </summary>
    /// <param name="work">The work, given the arguments as an <see cref="IMcpExpandableTool"/> expanded them.</param>
-   /// <remarks>
-   ///   refactor: the call's lifetime, its <see cref="McpToolExecution"/> and its <see cref="ToolCallRecord"/> travel
-   ///   together through <see cref="RunAsync"/>, <see cref="AsACallOfItsOwn"/>, this and <see cref="Work"/>, and into
-   ///   <see cref="IMcpEditBatchTool.RunTheBatch"/>: seven parameters here. A type for a call under way should hold
-   ///   them, each edit of a batch being one of its own with the batch's lifetime and execution. To do once the time
-   ///   budget for batch renames has merged, which changes <see cref="IMcpEditBatchTool.RunTheBatch"/>'s callers
-   ///   (royder-call-timings, 2026-12-03).
-   /// </remarks>
-   async Task<object> RunInSyncWithDisk(JObject arguments, Lifetime lifetime, McpToolExecution execution, ToolCallRecord record, bool savesTheEdit,
+   async Task<object> RunInSyncWithDisk(JObject arguments, McpToolExecution execution, ToolCallRecord record, bool savesTheEdit,
                                         Func<JObject, Task<object>> work, Action<SavedEdit> afterSave = null)
    {
+      var lifetime = execution.Lifetime;
       // Files the caller named, not the ones an expansion added: only those deserve a note of their own.
       var requested = FileArguments.Absolute(arguments, _solution.Root);
       record.NamesFiles(requested.Count);
@@ -148,12 +141,12 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
    }
 
    /// <summary>The tool's work, on the thread and under the lock its kind asks for.</summary>
-   Task<object> Work(JObject arguments, Lifetime lifetime, McpToolExecution execution) =>
+   Task<object> Work(JObject arguments, McpToolExecution execution) =>
       _tool switch
       {
          IMcpAsyncTool asyncTool => asyncTool.ExecuteAsync(arguments, execution),
          IMcpMainThreadTool      => execution.OnMainThread(_tool.Name, () => _tool.Execute(arguments)),
-         IMcpWriteTool           => WriteAsync(arguments, lifetime),
+         IMcpWriteTool           => WriteAsync(arguments, execution.Lifetime),
          _                       => execution.Read(() => _tool.Execute(arguments)),
       };
 

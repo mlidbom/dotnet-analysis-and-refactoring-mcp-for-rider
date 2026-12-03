@@ -28,7 +28,7 @@ sealed class ToolCallRecord
    static readonly ILogger Log = Logger.GetLogger<ToolCallRecord>();
 
    readonly DateTime _began = DateTime.UtcNow;
-   readonly Stopwatch _total = Stopwatch.StartNew();
+   readonly Stopwatch _sinceItBegan = Stopwatch.StartNew();
    readonly string _id = Guid.NewGuid().ToString("N");
    readonly string _solution;
    readonly string _tool;
@@ -77,6 +77,12 @@ sealed class ToolCallRecord
          Append();
       }
    }
+
+   /// <summary>
+   ///   How long ago the call began: the call's one clock, by which its total is recorded and a
+   ///   <see cref="BatchTimeBudget"/> stops a batch of edits.
+   /// </summary>
+   public TimeSpan SinceItBegan => _sinceItBegan.Elapsed;
 
    /// <summary>Notes how many files the call's arguments name.</summary>
    public void NamesFiles(int count) => _measured.Locked(it => it.Files = count);
@@ -158,7 +164,7 @@ sealed class ToolCallRecord
                        ["tool"] = _tool,
                        ["id"] = _id,
                        ["files"] = it.Files,
-                       ["totalMs"] = Milliseconds(_total.Elapsed),
+                       ["totalMs"] = Milliseconds(SinceItBegan),
                        ["steps"] = new JObject(it.Steps.OrderBy(step => step.Key).Select(step => new JProperty(NameOf(step.Key), Milliseconds(step.Value)))),
                        ["error"] = it.Error
                     };
