@@ -30,7 +30,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///     to leave the project model. ReSharper's caches of a changed file that the project model hasn't registered yet
 ///     are rebuilt from its document (<see cref="CacheRepairs"/>). Rider keeps some explicitly included files as
 ///     missing project items. A call that waited for such a deletion reports it. Later calls can edit other files while
-///     the item remains missing.
+///     the item remains missing. After a restore, the call waits for Rider to clear <see cref="IProjectFile.IsMissing"/>.
+///     The document can already match disk while the file's syntax tree is still empty.
 ///   </para>
 ///   <para>
 ///     The frontend's rescan alone lands anywhere from 0.1 s to 9 s later (measured). So stale documents are
@@ -100,7 +101,7 @@ public sealed class DiskSync
 
       var stale = before.Stale.Where(x => IsUnsettled(it => it.Stale, x)).ToList();
       if(stale.Count > 0)
-         await new Reconciliation(_solution, _locks).Reconcile(lifetime, () => stale.Select(Document).OfType<IDocument>());
+         await new Reconciliation(_solution, _locks).Reconcile(lifetime, () => stale.Select(file => PresentDocument(ProjectFilesAt(file))).OfType<IDocument>());
 
       var unregistered = await execution.Read(() => UnregisteredChanges(changes));
       if(unregistered.Count > 0)
@@ -213,15 +214,15 @@ public sealed class DiskSync
       foreach(var file in files)
       {
          Interruption.Current.CheckAndThrow();
+         var projectFiles = ProjectFilesAt(file).ToList();
          if(!File.Exists(file))
          {
-            if(ProjectFilesAt(file).Any())
+            if(projectFiles.Count > 0)
                deleted.Add(file);
-            continue;
          }
-
-         var document = Document(file);
-         if(document == null)
+         else if(projectFiles.Any(it => it.IsMissing))
+            stale.Add(file);
+         else if(PresentDocument(projectFiles) is not {} document)
             absent.Add(file);
          else if(!DiskText.Holds(file, document.GetText()))
             stale.Add(file);
@@ -242,15 +243,16 @@ public sealed class DiskSync
    IReadOnlyList<string> UnregisteredChanges(DiskChangeSet changes) =>
       changes.Files.Take(MaxChecked)
              .Where(File.Exists)
-             .Where(file => ProjectFilesAt(file).Any(it => it.LastWriteTimeUtc != File.GetLastWriteTimeUtc(file)))
+             .Where(file => ProjectFilesAt(file).Any(it => !it.IsMissing && it.LastWriteTimeUtc != File.GetLastWriteTimeUtc(file)))
              .ToList();
 
    IEnumerable<IProjectFile> ProjectFilesAt(string file) => _solution.FindProjectItemsByLocation(Parse(file)).OfType<IProjectFile>();
 
-   IDocument? Document(string file) =>
-      ProjectFilesAt(file).Select(it => it.ToSourceFiles().FirstOrDefault())
-                          .FirstOrDefault(it => it != null)
-                          ?.Document;
+   static IDocument? PresentDocument(IEnumerable<IProjectFile> projectFiles) =>
+      projectFiles.Where(it => !it.IsMissing)
+                  .Select(it => it.ToSourceFiles().FirstOrDefault())
+                  .FirstOrDefault(it => it != null)
+                  ?.Document;
 
    /// <summary>
    ///   Whether a file is worth a reload and a wait: it was not left in <paramref name="settled"/> by an earlier

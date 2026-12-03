@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\StencilPattern.cs" Link="StencilPattern.cs" />
+    <Compile Include="..\Shared\Library\BrushPattern.cs" Link="BrushPattern.cs" />
   </ItemGroup>
 
   <!-- Built from tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator, and put here in each copy of the solution. -->

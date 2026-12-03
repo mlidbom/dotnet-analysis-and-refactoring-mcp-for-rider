@@ -120,6 +120,11 @@ measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
    match at once after step 3; a tab open in an editor matches whenever the frontend reloads it. A file still stale
    after that wait is "settled": it is not waited on again until its disk time changes.
 
+A linked `Compile` item can stay in its project after deletion. When its file is back on disk,
+`DiskSync` waits until Rider clears `IProjectFile.IsMissing` as well as checking the document's text.
+On 2026-12-03 the document already held the restored class while its PSI tree was empty. Rebuilding the caches
+before the project model registered the restore still gave `list_symbols_in_file` zero symbols.
+
 The watcher reports a change within 12 ms on an idle machine, and up to 247 ms under load (measured 2026-11-26). A call
 that arrives before then misses a change it doesn't name. An agent's next call comes seconds later, but a
 specification's comes at once: specifications change files through `SandboxMcpServer.ChangeOnDiskAndWaitForTheFileWatcher`.

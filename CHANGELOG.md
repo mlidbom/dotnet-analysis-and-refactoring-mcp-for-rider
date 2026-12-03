@@ -65,6 +65,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- The first call after restoring a deleted linked source file waits for Rider to register the restore.
+  `list_symbols_in_file` could report zero symbols even when the file on disk and Rider's document both declared the type.
+
 - Edit tools no longer warn that a file on disk doesn't hold the edit's result while Rider is still saving it, and answer
   once Rider has written the files and let go of them. Rider's frontend empties a file before writing it, and began
   writing an edit up to 0.8 s after it, while Rider's copy already agreed with the file on the text before the edit:

@@ -8,18 +8,11 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving;
 
 public class When_a_linked_compile_item_is_deleted_on_disk(TheSandboxWithTheFixtureSolution sandbox)
 {
-   /// <summary>
-   ///   bug: the first call on the linked file after a fact restored it can answer from the tree of the deleted file,
-   ///   "0 symbols": the second or third fact fails at its first call, in 3 of 5 runs on 2026-12-03. See the entry on
-   ///   <c>When_a_linked_compile_item_is_deleted_on_disk</c> in <c>dev_docs/backlog.md</c>.
-   /// </summary>
-   const string ARestoredFileCanAnswerFromItsDeletedTree = "A restored file's first call can answer from the deleted file's tree: see dev_docs/backlog.md";
-
    readonly SandboxMcpServer _server = sandbox.McpServer;
    readonly string _linked = sandbox.PathOf("Shared/StencilPattern.cs");
    readonly string _otherFile = sandbox.PathOf("Shapes/DrawingStencil.cs");
 
-   [XF(Skip = ARestoredFileCanAnswerFromItsDeletedTree)] public void only_the_first_read_warns_that_the_deleted_file_is_still_in_the_project_model() =>
+   [XF] public void only_the_first_read_warns_that_the_deleted_file_is_still_in_the_project_model() =>
       WhileTheLinkedFileIsDeleted(() =>
       {
          var first = ReadOtherFile();
@@ -31,7 +24,7 @@ public class When_a_linked_compile_item_is_deleted_on_disk(TheSandboxWithTheFixt
          first.Must().Contain("still in Rider's project model");
       });
 
-   [XF(Skip = ARestoredFileCanAnswerFromItsDeletedTree)] public void only_the_first_edit_is_refused_while_the_deleted_file_remains_in_the_project_model() =>
+   [XF] public void only_the_first_edit_is_refused_while_the_deleted_file_remains_in_the_project_model() =>
       WhileTheLinkedFileIsDeleted(() =>
       {
          var first = EditOtherFile();
@@ -44,7 +37,7 @@ public class When_a_linked_compile_item_is_deleted_on_disk(TheSandboxWithTheFixt
          first.Must().Contain("still in Rider's project model");
       });
 
-   [XF(Skip = ARestoredFileCanAnswerFromItsDeletedTree)] public void overlapping_first_calls_warn_the_reader_and_refuse_the_edit() =>
+   [XF] public void overlapping_first_calls_warn_the_reader_and_refuse_the_edit() =>
       WhileTheLinkedFileIsDeleted(() =>
       {
          var read = Task.Run(ReadOtherFile);
@@ -54,12 +47,37 @@ public class When_a_linked_compile_item_is_deleted_on_disk(TheSandboxWithTheFixt
          edit.Must().Contain("deleted on disk");
       });
 
-   string ReadOtherFile() => _server.CallTool("list_symbols_in_file", new { filePath = _otherFile });
+   /// <summary>
+   ///   The file watcher ignores Library. A tools swap collects unused documents in the backend. The first read
+   ///   can then get a new document with the restored text while the project item still counts as missing.
+   /// </summary>
+   [XF] public void the_first_read_lists_the_restored_declaration_even_without_a_watcher_notification()
+   {
+      var file = sandbox.PathOf("Shared/Library/BrushPattern.cs");
+      var original = File.ReadAllBytes(file);
+      try
+      {
+         File.Delete(file);
+         SymbolsOf(file).Must().Contain("deleted on disk");
+         sandbox.DeployTheToolsAgain();
+         ReadOtherFile();
+         sandbox.ToolsAfterCollection();
+      }
+      finally
+      {
+         File.WriteAllBytes(file, original);
+      }
+
+      SymbolsOf(file).Must().Contain("class BrushPattern");
+   }
+
+   string SymbolsOf(string file) => _server.CallTool("list_symbols_in_file", new { filePath = file });
+   string ReadOtherFile() => SymbolsOf(_otherFile);
    string EditOtherFile() => _server.CallTool("fix_usings", new { filePath = _otherFile });
 
    void WhileTheLinkedFileIsDeleted(Action check)
    {
-      _server.CallTool("list_symbols_in_file", new { filePath = _linked }).Must().Contain("class StencilPattern");
+      SymbolsOf(_linked).Must().Contain("class StencilPattern");
       var original = File.ReadAllBytes(_linked);
       try
       {
