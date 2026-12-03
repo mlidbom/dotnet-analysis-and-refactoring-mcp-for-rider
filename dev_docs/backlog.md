@@ -109,7 +109,20 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   with 2. My guess, unchecked: an indexer has no name in the code that calls it, so ReSharper's word index can't narrow
   the search, and `Finder.FindReferences` over the solution reads every file. I don't know whether Rider's own Find
   Usages is as slow. It costs a full run of the specifications about 2.5 of its 11 minutes, through the five call trees
-  from `Circle.Area` that a run asks for. `AtRealSize.When_finding_the_usages_of_an_indexer` is skipped on it.
+  from `Circle.Area` that a run asks for. The setup's "calling each tool once", 46 s in the last full run, probably
+  holds one of them: it calls `get_call_hierarchy` incoming from `Circle.Area`. `AtRealSize.When_finding_the_usages_of_an_indexer`
+  is skipped on it.
+
+- **About 20 edit specifications ask again, for each fact, when their observation failed** (realistic-fixture,
+  2026-12-03). They cache what they observed as `static Observed? _observed;` and `_observed ??= Observe(sandbox)`, so
+  an observation that throws stays null, and each of the class's facts runs it again: a rename that times out costs each
+  fact the call's 120 s. With 7485887's cref check put back, a class of 7 facts took 12 minutes so. The `AtRealSize`
+  specifications cache a `Lazy<Observed>`, which keeps the exception: every fact fails at once. The others should too.
+
+- **The first dry-run rename in a sandbox Rider takes 8 s in the fixture with Compze** (realistic-fixture, 2026-12-03).
+  The setup's dry-run rename of `Circle` to `Disk`, the first rename the process runs, took 8.0 s in two runs, all of
+  it work; the same dry run later in a run took 60 ms. Probably what ReSharper sets up on a rename's first use, at the
+  solution's size. Not looked into: an agent's first rename in a newly opened solution may wait as long.
 
 - **The batch rename specifications fail at times in a run of the whole suite** (optimize-royder, 2026-12-03). Two of
   four full runs on d6def26 failed there, the third passed, and one on 26a898c passed; run alone they passed. Seen:
