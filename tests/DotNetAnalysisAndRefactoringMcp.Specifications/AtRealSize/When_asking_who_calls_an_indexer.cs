@@ -21,9 +21,9 @@ public class When_asking_who_calls_an_indexer(TheSandboxWithTheFixtureSolution s
    /// </summary>
    const double SecondsItsWorkMayTake = 2;
 
-   static Lazy<Observed>? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = (_observed ??= new Lazy<Observed>(() => Observe(sandbox))).Value;
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void it_lists_Sketch_Draw_with_the_line_that_reads_the_indexer() =>
       _the.Answer.Must().Contain("\n  Shapes.Drawing.Sketch.Draw  Shapes.Drawing\\Sketch.cs:17\n    22: return $\"{nameof(Measuring.TryMeasure)} {Title} {copy.Title} {Caption} {this[0]} ");

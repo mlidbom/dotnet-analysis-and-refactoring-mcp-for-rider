@@ -20,9 +20,9 @@ public class When_finding_the_usages_of_an_indexer(TheSandboxWithTheFixtureSolut
    /// </summary>
    const double SecondsItsWorkMayTake = 2;
 
-   static Lazy<Observed>? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = (_observed ??= new Lazy<Observed>(() => Observe(sandbox))).Value;
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void it_lists_the_use_in_Sketch_Draw() =>
       _the.Answer.Must().Contain("\nShapes.Drawing\\Sketch.cs\n  22: return $\"{nameof(Measuring.TryMeasure)} {Title} {copy.Title} {Caption} {this[0]} ");
