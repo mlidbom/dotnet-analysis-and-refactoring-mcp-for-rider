@@ -101,6 +101,14 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
    ///   <paramref name="record"/> times each step.
    /// </summary>
    /// <param name="work">The work, given the arguments as an <see cref="IMcpExpandableTool"/> expanded them.</param>
+   /// <remarks>
+   ///   refactor: the call's lifetime, its <see cref="McpToolExecution"/> and its <see cref="ToolCallRecord"/> travel
+   ///   together through <see cref="RunAsync"/>, <see cref="AsACallOfItsOwn"/>, this and <see cref="Work"/>, and into
+   ///   <see cref="IMcpEditBatchTool.RunTheBatch"/>: seven parameters here. A type for a call under way should hold
+   ///   them, each edit of a batch being one of its own with the batch's lifetime and execution. To do once the time
+   ///   budget for batch renames has merged, which changes <see cref="IMcpEditBatchTool.RunTheBatch"/>'s callers
+   ///   (royder-call-timings, 2026-12-03).
+   /// </remarks>
    async Task<object> RunInSyncWithDisk(JObject arguments, Lifetime lifetime, McpToolExecution execution, ToolCallRecord record, bool savesTheEdit,
                                         Func<JObject, Task<object>> work, Action<SavedEdit> afterSave = null)
    {
