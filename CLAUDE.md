@@ -504,6 +504,14 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     RenameConflicts.cs                 # The conflicts ReSharper reported, a line each, and whether one is an error
     RenameOutcome.cs                   # What a rename reported and changed: its answer, renamed, previewed or refused
     RenamedFile.cs                     # A file a rename renamed with its type: from, to, and its line in the answer
+    BatchRenameTarget.cs               # A symbol a batch resolved before its first rename, its item, and its tracker
+    TargetTracking/                    # How a batch finds a target again after its earlier renames (ITargetTracker)
+      RenameSite.cs                    # A source range that follows edits, Rider's reparsing and file renames
+      SiteTracker.cs                   # A tracker that follows a RenameSite, and finds its target there
+      DeclarationNameTracker.cs        # By the name in its declaration
+      PositionalPropertyTracker.cs     # A positional record's property, by the name of the parameter that declares it
+      CaretTracker.cs                  # By the caret the caller gave, which a named tuple element's rename needs
+      ElementPointerTracker.cs         # By ReSharper's pointer, for a target with no declaration or caret to track
   Disk/
     GitChanges.cs                      # Files changed since a git ref (for get_file_errors changedSince)
     DiskSync.cs                        # Reconcile + rescan + wait until Rider's copy matches disk, before every call
