@@ -140,6 +140,12 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   whether to make it writable, didn't hang the sandbox Rider. Still to do, from the first two points above: the files
   an edit saved count as changes on disk for the next call's sync, and an edit goes on after a rescan the frontend
   hasn't answered.
+- **Ending an edit stuck in the private Rider costs every worktree there a cold reopen** (timed-out-edits,
+  2026-12-03). The primary ends the whole private Rider (`IPrivateRider.EndAtOnceAsync`): ending only the stuck backend
+  wedged every later close on 2026-12-02, and a close of its project goes through Rider's frontend, which was the stuck
+  party then. Worth trying when it recurs: whether the frontend answers a forced close of the one project
+  (`ProjectManagerEx.forceCloseProject`, as the management plugin's discard does, without its veto check) while the
+  backend's main thread is stuck, and ends that backend without saving.
 - **A rename that changes a read-only file leaves it unsaved, and a copy of it named with a `~` beside it**
   (timed-out-edits, 2026-12-03, `tests/live_stuck_edit.py`). The rename of `Circle` with `Drawing.cs` read-only answered
   in 13 s that Rider hadn't saved `Drawing.cs`, after waiting 10 s for it, and left `Drawing.cs~`, untracked, in the
@@ -231,6 +237,11 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   from when the tools took up the call, not from when the primary did, so a batch dispatched after a 45-second open runs
   past the 55. Both would be closed by the primary passing the tools the time it has left, such as in the call's
   `_meta`, which the budget and the dispatch both go by.
+  **Since 2026-12-03 the primary passes it** (`CallersDeadline`, timed-out-edits): the tools cancel an edit Rider
+  hasn't begun 5 s before it, which answers that nothing was changed; a batch starts edits until 15 s before it, and
+  none with less left; and an edit begun and still running at the deadline is answered as such, with where it may
+  land, and how it ended in the next answer for its worktree. Not done: dispatching an edit only with, say, 30 s left,
+  so that a begun edit is answered by its own result more often.
 - **`close_worktree` says its outcome only in words** (tooling-owner, 2026-11-26, not urgent). ClaudeTooling's
   `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `~/.claude`) calls it by a plain `tools/call` before
   removing a worktree, asks again up to 5 times while the answer is `Still closing`, and tells the answers apart only

@@ -17,6 +17,11 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    ///   How long the tools give a call before answering it, whatever its work is still doing: an edit Rider is still
    ///   applying then is answered as such (<see cref="EditCall.StillBeingApplied"/>). The tools' <c>ToolCall.TimeoutSeconds</c>.
    /// </summary>
+   /// <remarks>
+   ///   refactor: the same 120 seconds as the tools' <c>ToolCall.TimeoutSeconds</c>, written twice. A file both compile in,
+   ///   as <see cref="EditCall"/>, should hold it, or the primary should give the tools the timeout too, in the call's
+   ///   <c>_meta</c>, as it gives them its deadline. Only the time the deadline's answer names goes by it.
+   /// </remarks>
    static readonly TimeSpan HowLongTheToolsGiveACall = TimeSpan.FromSeconds(120);
 
    /// <summary>How long ending the private Rider takes at most, with finding the files an edit may have written.</summary>
