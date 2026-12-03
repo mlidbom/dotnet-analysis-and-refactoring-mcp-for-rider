@@ -4,8 +4,9 @@
    Builds a primary package from the checked-out commit, captures its tool catalog, and with -Install installs it once
    the everyday primary has no managed project open.
 .DESCRIPTION
-   The steps of dev_docs/headless-royder/standalone-primary.md's update, as one command. The package goes to
-   <PackagesFolder>/<commit>. The catalog is captured by a private Rider of its own, on ports other than the running
+   The steps of dev_docs/headless-royder/standalone-primary.md's update, as one command. First the checks that need no
+   Rider, Test-RoyderPrimaryWithoutRider.ps1, in about 30 seconds: when one fails, it packages nothing. The package goes
+   to <PackagesFolder>/<commit>. The catalog is captured by a private Rider of its own, on ports other than the running
    primary's, with a temporary settings file and profile that are deleted afterwards. The settings name no desktop
    port and no tools folder, so the capture checks the package's own tools build.
    A package of the commit with its catalog, built by an earlier run, such as to verify it before installing it, is used
@@ -27,6 +28,7 @@ $commit = git -C $root rev-parse --short HEAD
 $package = Join-Path $PackagesFolder $commit
 
 function New-Package {
+   & "$PSScriptRoot/Test-RoyderPrimaryWithoutRider.ps1" -Settings (Join-Path $PackagesFolder 'settings.json')
    & "$PSScriptRoot/Build-HeadlessRoyder.ps1" -OutputDirectory $package
 
    $installed = Get-Content -Raw -LiteralPath (Join-Path $PackagesFolder 'settings.json') | ConvertFrom-Json
