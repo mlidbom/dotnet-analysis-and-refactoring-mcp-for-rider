@@ -1,8 +1,10 @@
 # Why: in a checkout other than the main one
 
 **The need, 2026-11-22.** Magnus gave this repository three Codex helpers, two of them in git worktrees, for the
-headless Royder spike (`dev_docs/codex-helpers.md`). Two facts of the environment do harm from a worktree, and a helper
-finds them out only by doing it:
+headless Royder spike. Haigents, each in a worktree of its own, took their place, and their guide, then
+`dev_docs/codex-helpers.md`, went on 2026-12-03 (Magnus, topic 792868cd9e1d42218bd778cee5c8b572): how to start, brief
+and steer a haigent is the user-level rules' and tooling-with-magnus's, not Royder's. Two facts of the environment do
+harm from a worktree, and a haigent finds them out only by doing it:
 
 - **`everyday deploy` deploys the build of the checkout it runs in,** into the Royder every session uses: a helper's
   unreviewed build would reach Magnus's Riders.

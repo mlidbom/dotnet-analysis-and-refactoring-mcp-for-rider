@@ -882,7 +882,7 @@ The spike, before any design:
    call reaches it, how it meets the tooling owner's requirements, and what of the tools moves behind a seam between
    the two hosts.
 
-The spike's first round, 2026-11-22, by the Codex helpers (`dev_docs/codex-helpers.md`), each on an independent
+The spike's first round, 2026-11-22, by the Codex helpers, each on an independent
 question, as gpt-collaborators advised; `headless-royder` coordinates, reviews and merges. Each experiment's README says
 how to run it and what it found:
 
