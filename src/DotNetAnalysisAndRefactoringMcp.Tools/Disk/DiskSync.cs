@@ -206,7 +206,7 @@ public sealed class DiskSync
             return state;
          if(DateTime.UtcNow > deadline)
          {
-            Log.Verbose($"Rider hadn't taken in {files.Count - state.Stale.Count - state.Absent.Count - state.Deleted.Count} of {files.Count} files after {ReloadTimeout.TotalSeconds} s: "
+            Log.Verbose($"Rider hadn't taken in {state.Stale.Count + state.Absent.Count + state.Deleted.Count} of {files.Count} files after {ReloadTimeout.TotalSeconds} s: "
                       + $"{state.Stale.Count} stale, {state.Absent.Count} in no project, {state.Deleted.Count} deleted and still in their projects, "
                       + $"such as {string.Join(", ", state.Stale.Concat(state.Absent).Concat(state.Deleted).Take(3))}");
             return state;
