@@ -152,14 +152,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   worktree. An edit could refuse a read-only file it names before it begins, and say which; one it reaches through
   references only Rider knows of.
 
-- **The primary package's catalog capture once found no connection to its private Rider** (royder-agent-rep,
-  2026-12-03). `ManagedRider.ps1` connects to the built-in port and checks with `Get-NetTCPConnection` that the
-  connection is the private JVM's: it found none Established (port 63343), so the capture failed; the next build
-  passed and `a964b95` is installed. Not seen before. If it recurs, the check could retry once, or look the connection
-  up by the client's port in any state, before refusing. Possibly related: `Get-NetTCPConnection` also leaves out a
-  listening port whose binding process has ended, which netstat and .NET's `IPGlobalProperties` list. That refused the
-  primary update of 2026-12-03 until `2d28491`. If it misses live connections too, .NET's table or `GetExtendedTcpTable`
-  would serve the check better.
+- *Done 2026-12-03 (`42440e6`, installed 06:11):* **`Get-NetTCPConnection` answered with no TCP connection at all**
+  (royder-agent-rep). With about 2,000 connections open, 1,500 in TIME_WAIT, its CIM provider listed none while
+  netstat listed them; UDP endpoints still came back. Every private Rider open and status failed `ManagedRider.ps1`'s
+  check that the built-in HTTP connection is the private JVM's, for at least three agents from about 05:50, and its
+  warm-ups hung; a private Rider start would have failed `RemoteDevHost.ps1`'s listener checks. The catalog capture's
+  failure earlier that night ("found none Established", port 63343) was the first sign. It also leaves out a listener
+  whose process has ended, which refused the primary update until `2d28491`. The launcher now reads
+  `GetExtendedTcpTable` (`Hosting/Launcher/TcpTable.cs`), asking again with the size it reports until the table fits.
+  Not found: why the provider lists nothing, and what makes the 1,500 TIME_WAIT connections; no port dominates them.
 - **The peer sandbox Rider once showed no window for 5 minutes** (royder-agent-rep, 2026-12-02 19:53), which failed the
   12 `WithAPeer` specifications of a full run; run alone right after, they passed. Its `idea.log` holds nothing of that
   start, only a later one at 19:58. Not seen before; if it recurs, find out what the JVM was doing.
