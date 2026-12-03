@@ -125,33 +125,19 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
     `ParallelFinder`, which Rider's Find Usages runs, took 2.2 s for the first, but calls the consumer on several
     threads at once. A `performance:` comment in `ReferenceSearch` holds it.
 
-- **About 20 edit specifications ask again, for each fact, when their observation failed** (realistic-fixture,
-  2026-12-03). They cache what they observed as `static Observed? _observed;` and `_observed ??= Observe(sandbox)`, so
-  an observation that throws stays null, and each of the class's facts runs it again: a rename that times out costs each
-  fact the call's 120 s. With 7485887's cref check put back, a class of 7 facts took 12 minutes so. The `AtRealSize`
-  specifications cache a `Lazy<Observed>`, which keeps the exception: every fact fails at once. The others should too.
-
 - **The first dry-run rename in a sandbox Rider takes 8 s in the fixture with Compze** (realistic-fixture, 2026-12-03).
   The setup's dry-run rename of `Circle` to `Disk`, the first rename the process runs, took 8.0 s in two runs, all of
   it work; the same dry run later in a run took 60 ms. Probably what ReSharper sets up on a rename's first use, at the
   solution's size. Not looked into: an agent's first rename in a newly opened solution may wait as long.
 
-- **The batch rename specifications fail at times in a run of the whole suite** (optimize-royder, 2026-12-03). Two of
-  four full runs on d6def26 failed there, the third passed, and one on 26a898c passed; run alone they passed. Seen:
-  - `When_a_batch_of_renames_runs_out_of_time`: its first item, the class `ManyParameters` renamed to
-    `ManyCoordinates`, refused with an error conflict, which the answer doesn't place (see "`rename_symbol`'s conflicts
-    don't say where they are"); the rest of that class failed from it.
-  - `When_applying_a_batch_of_renames`: reading `Interval.cs`, the file the batch's type rename renamed, right after the
-    answer failed with "being used by another process"; in the same run its `Displacement.cs` was missing when the
-    specification began. If Rider still holds a file a rename renamed when Royder answers, an agent's read right after
-    can fail the same way, so it may be Royder's, not the specification's.
-  - `When_a_batch_of_renames_runs_out_of_time` on 4b51651: after the class rename had renamed `ManyParameters.cs` to
-    `ManyCoordinates.cs`, the ninth parameter's rename answered "WARNING: ... on disk doesn't hold this edit's result",
-    the file "differs from line 1: \"\" on disk": Royder read it empty. So the batch stopped with "Not attempted: check
-    the files reported by the earlier rename", while the file ended right. Most likely Royder's check
-    (`FileNotTheEditsResult`, through `DiskText`) read the file while Rider's frontend was writing it: a false warning
-    that an agent acts on. The first two look like the same race, read from the specification's side.
-  The failing runs' logs, while the hub keeps them: `C:\Dev\AgentTMP\optimize-royder-flaky-batch-specs\`.
+- **Rider's backend can reload a file it just edited with the text from before the edit, and lose the edit**
+  (royder-read-while-rider-writes, 2026-12-03). It takes in a change on disk from the save before as late as 24 ms
+  after the next edit, outside any document transaction (`Disk/DocumentsOfAnEdit.cs`). Before the save waited for its files, in one of two runs of
+  `When_renaming_the_parameters_of_a_method_a_call_each` against the old save code, the eighth rename never reached
+  the file: its answer warned that the file held the text before it, and every later rename landed at the wrong place.
+  Since then, with each answer waiting until the file holds its edit, no edit was lost in six full runs of the
+  specifications and eight of `tests/live_save_window.py`, over 1,000 renames. If it recurs, the answer says, after 10 s, that Rider hadn't
+  saved the file yet (`FileSaveState.NotBegun`), which should rather say that the edit didn't reach it.
 
 - **An edit right after a large one hung Rider's backend on its frontend** (session-becomes-aigent, 2026-12-02
   20:49). A namespace rename changed 682 files at 20:48; Rider saved them, and the watcher took each save for a change on

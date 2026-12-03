@@ -18,9 +18,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_type_parameter(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_rename_is_applied() => _the.Answer.Must().StartWith("Renamed type parameter Shapes.Drawing.Renaming.Stacking.TShape to TPiece.\nChanged 1 file:\n  Shapes.Drawing\\Renaming\\Stacking.cs");
    [XF] public void its_uses_in_code_are_renamed() => _the.Text.Must().Satisfy(it => it.Contains("where TPiece : class, IShape") && it.Contains("Put(TPiece shape)"));

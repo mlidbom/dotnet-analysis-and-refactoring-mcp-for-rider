@@ -7,8 +7,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 
 public class When_applying_a_batch_of_renames(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
-   readonly Observed _the = _observed ??= Apply(sandbox);
+   static readonly RunOnce<Observed> Once = new();
+   readonly Observed _the = Once.Result(() => Apply(sandbox));
 
    [XF] public void the_type_and_its_file_are_renamed() =>
       _the.Answer.Must().Contain("Interval.cs, renamed from Displacement.cs");

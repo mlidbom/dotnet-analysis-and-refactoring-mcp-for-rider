@@ -16,9 +16,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_namespace_to_a_qualified_name(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void its_declaration_takes_the_qualified_name() => _the.Gazetteer.Must().StartWith("namespace Shapes.Atlases.Gazetteers;");
    [XF] public void the_using_directive_is_renamed() => _the.Lookup.Must().StartWith("using Shapes.Atlases.Gazetteers;");

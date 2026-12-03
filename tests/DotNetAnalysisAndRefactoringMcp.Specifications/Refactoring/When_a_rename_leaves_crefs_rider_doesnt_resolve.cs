@@ -18,9 +18,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_a_rename_leaves_crefs_rider_doesnt_resolve(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_answer_warns_that_the_rename_left_a_cref() =>
       _the.NestedRename.Must().Contain("\nWARNING: the rename left 1 cref with the old name, which Rider doesn't resolve");

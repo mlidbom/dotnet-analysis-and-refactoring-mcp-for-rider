@@ -16,9 +16,9 @@ public class When_inspecting_the_solution(TheSandboxWithTheFixtureSolution sandb
    /// </summary>
    static readonly TimeSpan HowLongSolutionWideAnalysisMayTake = TimeSpan.FromMinutes(4);
 
-   static string? _answered;
+   static readonly RunOnce<string> Once = new();
 
-   readonly string _answer = _answered ??= OnceSolutionWideAnalysisIsIn(() => sandbox.McpServer.CallTool("inspect_code", new { minSeverity = "hint" }));
+   readonly string _answer = Once.Result(() => OnceSolutionWideAnalysisIsIn(() => sandbox.McpServer.CallTool("inspect_code", new { minSeverity = "hint" })));
 
    [XF] public void it_finds_what_the_file_daemon_finds() => _answer.Must().Contain("NotAccessedVariable.Compiler");
 

@@ -27,8 +27,8 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    const string ATupleElement = "public static (int First, int Second) Pair() => (0, 0);";
    const string APositionalRecord = "public sealed record Corner(int Across);";
 
-   static Observed? _observed;
-   readonly Observed _the = _observed ??= Rename(sandbox);
+   static readonly RunOnce<Observed> Once = new();
+   readonly Observed _the = Once.Result(() => Rename(sandbox));
 
    [XF] public void the_class_is_renamed_with_its_file() =>
       new { FirstSection = _the.Sections[0], OldFileExists = File.Exists(_the.Method.FileOf(OldType)) }.Must()
@@ -67,10 +67,11 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
 
    public class and_the_first_three_renames_not_attempted_are_sent_again_as_given : When_a_batch_of_renames_runs_out_of_time
    {
-      static string? _textAfterwards;
+      static readonly RunOnce<string> TheRenamesSentAgain = new();
+      readonly string _textAfterwards;
 
       public and_the_first_three_renames_not_attempted_are_sent_again_as_given(TheSandboxWithTheFixtureSolution sandbox) : base(sandbox) =>
-         _textAfterwards ??= SendAgain(sandbox, _the);
+         _textAfterwards = TheRenamesSentAgain.Result(() => SendAgain(sandbox, _the));
 
       [XF] public void their_parameters_are_renamed_too() => _textAfterwards.Must().Be(_the.Method.Source(NewType, _the.ParametersRenamed + 3));
 

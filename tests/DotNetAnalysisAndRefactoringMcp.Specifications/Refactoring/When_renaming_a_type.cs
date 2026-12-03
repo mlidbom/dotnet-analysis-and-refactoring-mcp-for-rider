@@ -15,9 +15,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_type(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void its_file_takes_the_new_name() => _the.FileNames.Must().Satisfy(it => it.Contains("Parcel.cs") && !it.Contains("Bundle.cs"));
    [XF] public void and_holds_the_renamed_type() => _the.Renamed.Must().Contain("public sealed class Parcel;");

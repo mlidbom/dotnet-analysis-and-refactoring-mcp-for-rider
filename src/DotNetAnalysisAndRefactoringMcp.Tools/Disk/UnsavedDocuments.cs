@@ -40,78 +40,123 @@ sealed class UnsavedDocuments
 
    /// <summary>
    ///   How long Rider's own save of what a refactoring changed may take, which Rider sends right after its transaction,
-   ///   before the call saves what it left. Rider's own landed within 50 ms, in the logs of 2026-11-15.
+   ///   before the call saves what it left. Rider's own landed within 50 ms, in the logs of 2026-11-15. And how long a
+   ///   file holding another text than the edit gave Rider's copy must keep it before the call says so.
    /// </summary>
    /// <remarks>
-   ///   A second save, sent 2 ms after Rider's own, had the file written twice in a row, and Rider, reloading it from disk
-   ///   meanwhile, was left with an empty copy of it, in 2 of 50 moves (2026-11-15). The empty copy stayed until the next
-   ///   call's disk sync reloaded it, and the call waited <see cref="HowLongSavingMayTake"/> for nothing.
+   ///   <para>
+   ///     A second save, sent 2 ms after Rider's own, had the file written twice in a row, and Rider, reloading it from
+   ///     disk meanwhile, was left with an empty copy of it, in 2 of 50 moves (2026-11-15). The empty copy stayed until
+   ///     the next call's disk sync reloaded it, and the call waited <see cref="HowLongSavingMayTake"/> for nothing.
+   ///   </para>
+   ///   <para>
+   ///     A file can hold another text for a moment while Rider saves it: in <c>tests/live_save_window.py</c> on
+   ///     2026-12-03, the first rename's file held a text that was neither the one before the rename nor the rename's for
+   ///     46 ms, and then the rename's.
+   ///   </para>
    /// </remarks>
    static readonly TimeSpan HowLongRidersOwnSaveMayTake = TimeSpan.FromMilliseconds(500);
    static readonly TimeSpan BetweenChecks = TimeSpan.FromMilliseconds(50);
 
+   readonly ISolution _solution;
    readonly DocumentOperationsImpl _operations;
    readonly IShellLocks _locks;
    readonly Reconciliation _reconciliation;
 
    public UnsavedDocuments(ISolution solution)
    {
+      _solution = solution;
       _operations = (DocumentOperationsImpl)solution.GetComponent<IDocumentStorageHelpers>();
       _locks = solution.Locks;
       _reconciliation = new Reconciliation(solution, solution.Locks);
    }
 
-   /// <summary>Those unsaved now: before an edit, the ones its saving leaves alone.</summary>
-   public async Task<List<IDocument>> Now(Lifetime lifetime) =>
-      [.. (await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false)).Select(it => it.Document)];
+   /// <summary>
+   ///   The documents now, before an edit: those unsaved, which its saving leaves alone, and from now on a record of those
+   ///   the edit changes, which <see cref="SaveThoseUnsavedSince"/> saves.
+   /// </summary>
+   public async Task<DocumentsOfAnEdit> Now(Lifetime lifetime) =>
+      new([.. (await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false)).Select(it => it.Document)], _solution, lifetime);
 
    /// <summary>
-   ///   Saves the documents unsaved now that weren't <paramref name="before"/>, and returns once Rider's frontend has saved
-   ///   them, or once <see cref="HowLongSavingMayTake"/> passes with none of them saved, with those it hadn't, and how
-   ///   their files differed. What Rider saves by itself, until <see cref="HowLongRidersOwnSaveMayTake"/> passes with none
-   ///   of them saved, isn't saved again. A saved file that doesn't
-   ///   hold the text the edit gave Rider's copy is returned too: see <see cref="FileNotTheEditsResult"/>.
+   ///   Saves the documents the edit changed since <paramref name="edit"/>, and those unsaved now that weren't then,
+   ///   and returns once Rider's frontend has saved them, or once <see cref="HowLongSavingMayTake"/> passes with none of
+   ///   them saved, with those it hadn't, and how their files differed. What Rider saves by itself, until
+   ///   <see cref="HowLongRidersOwnSaveMayTake"/> passes with none of them saved, isn't saved again. A saved file that
+   ///   doesn't hold the text the edit gave Rider's copy is returned too: see <see cref="FileNotTheEditsResult"/>.
    /// </summary>
    /// <remarks>
    ///   Not those unsaved before: their unsaved text is someone's work in progress, such as Magnus's typing in Rider,
    ///   which is his to save.
    /// </remarks>
-   public async Task<SavedEdit> SaveThoseUnsavedSince(List<IDocument> before, Lifetime lifetime)
+   public async Task<SavedEdit> SaveThoseUnsavedSince(DocumentsOfAnEdit edit, Lifetime lifetime)
    {
-      var edited = (await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false))
-                  .Where(it => !before.Contains(it.Document) && HasItsFile(it.Document))
-                  .ToDictionary(it => it.Document, it => it.Text);
-      var leftByRider = await UnsavedAfter(edited, [.. edited.Keys], HowLongRidersOwnSaveMayTake, lifetime).ConfigureAwait(false);
-      var unsaved = leftByRider.Count == 0 ? [] : await SavedByTheFrontend(edited, leftByRider, lifetime).ConfigureAwait(false);
+      var saving = Stopwatch.StartNew();
+      var editsTexts = edit.ChangedByIt();
+      var unsavedNow = await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false);
+      var edited = editsTexts.Keys.Union(unsavedNow.Select(it => it.Document))
+                             .Where(it => !edit.UnsavedAsItBegan.Contains(it) && HasItsFile(it))
+                             .ToDictionary(it => it, it => new FileSave(it.Moniker, EditsText(it)));
+      var leftByRider = await UnsavedAfter(edited, [.. edited.Keys], HowLongRidersOwnSaveMayTake, saving, lifetime).ConfigureAwait(false);
+      var unsaved = leftByRider.Count == 0 ? [] : await SavedByTheFrontend(edited, leftByRider, saving, lifetime).ConfigureAwait(false);
 
-      var saved = edited.Where(it => unsaved.All(notSaved => notSaved.Document != it.Key)).ToList();
-      return new SavedEdit([.. unsaved.Select(it => new DocumentNotSaved(it.Document.Moniker, DiskText.DifferenceOf(it.Document.Moniker, it.Text)))],
-                           await FilesStillMissingTheEdit(saved, lifetime).ConfigureAwait(false));
+      var saved = edited.Where(it => unsaved.All(notSaved => notSaved.Document != it.Key)).Select(it => it.Value).ToList();
+      var (notWritten, notTheEditsResult) = await FilesStillMissingTheEdit(saved, saving, lifetime).ConfigureAwait(false);
+      return new SavedEdit([.. unsaved.Select(it => new DocumentNotSaved(it.Document.Moniker, DiskText.DifferenceOf(it.Document.Moniker, it.Text))), .. notWritten],
+                           notTheEditsResult);
+
+      // The text the edit gave the document as it made it, or else the document's text now: one unsaved that ReSharper
+      // reported no change to.
+      string EditsText(IDocument document) =>
+         editsTexts.TryGetValue(document, out var text) ? text : unsavedNow.First(it => it.Document == document).Text;
    }
 
    /// <summary>
-   ///   A document and its file can briefly agree on the old text while the frontend is writing the new one.
-   ///   In the sandbox a sequence of parameter renames reported a wrong file that held the exact edit a moment
-   ///   later. Wait for the text the refactoring produced before reporting a mismatch, without sending another save.
+   ///   Waits until the file of each of <paramref name="saved"/> holds the text the edit gave Rider's copy, and Rider's
+   ///   frontend has let go of it. Returns those whose files don't: as not written yet when
+   ///   <see cref="HowLongSavingMayTake"/> passes while the frontend is writing them or hasn't begun, and as not holding
+   ///   the edit's result once each has held another text for <see cref="HowLongRidersOwnSaveMayTake"/>.
    /// </summary>
-   static async Task<List<FileNotTheEditsResult>> FilesStillMissingTheEdit(List<KeyValuePair<IDocument, string>> saved, Lifetime lifetime)
+   /// <remarks>
+   ///   <para>
+   ///     Rider's copy of a document can agree with its file on the text before the edit, as if saved, while the
+   ///     frontend hasn't written the edit yet (<see cref="FileSave"/>), and the frontend writes a file empty first
+   ///     (<see cref="SafeWrite"/>). Each took longer than <see cref="HowLongRidersOwnSaveMayTake"/> at times, and until
+   ///     2026-12-03 such a file was reported as not holding the edit's result after that long: a false WARNING that an
+   ///     agent acts on, and a batch of renames stopped at it.
+   ///   </para>
+   ///   <para>
+   ///     The answer waits until the frontend has let go of the file, too: a read right after it that shares the file
+   ///     only with readers, such as <see cref="File.ReadAllText(string)"/>, failed while the frontend still wrote it.
+   ///   </para>
+   /// </remarks>
+   /// <param name="saved">The saves of the files Rider saved, as far as their documents tell.</param>
+   /// <param name="saving">How long the call has been saving the edit.</param>
+   /// <param name="lifetime">The tool call waiting for the save.</param>
+   static async Task<(List<DocumentNotSaved> NotWritten, List<FileNotTheEditsResult> NotTheEditsResult)> FilesStillMissingTheEdit(List<FileSave> saved, Stopwatch saving, Lifetime lifetime)
    {
-      var waiting = Stopwatch.StartNew();
       while(true)
       {
-         var different = saved.Select(it => (Edit: it, Difference: DiskText.DifferenceOf(it.Key.Moniker, it.Value)))
-                              .Where(it => it.Difference != null).ToList();
-         if(different.Count == 0 || waiting.Elapsed >= HowLongRidersOwnSaveMayTake)
-            return [.. different.Select(it => new FileNotTheEditsResult(it.Edit.Key.Moniker, it.Difference))];
+         var unfinished = saved.Select(it => (Save: it, State: it.Look())).Where(it => it.State != FileSaveState.Done).ToList();
+         if(unfinished.All(HeldAnotherTextLongEnough) || saving.Elapsed >= HowLongSavingMayTake)
+         {
+            var different = unfinished.Select(it => (it.Save.File, it.State, Difference: it.Save.HowTheFileDiffers)).Where(it => it.Difference != null).ToList();
+            return ([.. different.Where(it => it.State != FileSaveState.AnotherText).Select(it => new DocumentNotSaved(it.File, it.Difference))],
+                    [.. different.Where(it => it.State == FileSaveState.AnotherText).Select(it => new FileNotTheEditsResult(it.File, it.Difference))]);
+         }
 
-         saved = [.. different.Select(it => it.Edit)];
+         saved = [.. unfinished.Select(it => it.Save)];
          await Task.Delay(BetweenChecks, lifetime).ConfigureAwait(false);
       }
+
+      static bool HeldAnotherTextLongEnough((FileSave Save, FileSaveState State) look) =>
+         look.State == FileSaveState.AnotherText && look.Save.HowLongItHasHeldAnotherText >= HowLongRidersOwnSaveMayTake;
    }
 
    /// <summary>Asks the frontend to save what Rider left, and returns those it still hadn't saved after <see cref="HowLongSavingMayTake"/>.</summary>
-   async Task<List<(IDocument Document, string Text)>> SavedByTheFrontend(IReadOnlyDictionary<IDocument, string> edited,
+   async Task<List<(IDocument Document, string Text)>> SavedByTheFrontend(IReadOnlyDictionary<IDocument, FileSave> edited,
                                                                            List<(IDocument Document, string Text)> leftByRider,
+                                                                           Stopwatch saving,
                                                                            Lifetime lifetime)
    {
       await OnTheMainThread(lifetime,
@@ -122,7 +167,7 @@ sealed class UnsavedDocuments
                                return leftByRider;
                             }).ConfigureAwait(false);
 
-      return await UnsavedAfter(edited, [.. leftByRider.Select(it => it.Document)], HowLongSavingMayTake, lifetime).ConfigureAwait(false);
+      return await UnsavedAfter(edited, [.. leftByRider.Select(it => it.Document)], HowLongSavingMayTake, saving, lifetime).ConfigureAwait(false);
    }
 
    /// <summary>
@@ -143,30 +188,34 @@ sealed class UnsavedDocuments
    ///     began, and a rename of a namespace in 682 files answered that Rider hadn't saved many of them, which it had a
    ///     little later. Rider's own save of so many takes longer than the half second it was given, too, and the call
    ///     would save the rest a second time as Rider wrote them: see <see cref="HowLongRidersOwnSaveMayTake"/> for what a
-   ///     second save did.
+   ///     second save did. So it goes on while the frontend is writing one of the files, too, until the call has been
+   ///     saving for <see cref="HowLongSavingMayTake"/>: under load a write took longer than half a second
+   ///     (<see cref="SafeWrite"/>).
    ///   </para>
    /// </remarks>
-   /// <param name="edited">The documents the edit changed, with the text it gave them.</param>
+   /// <param name="edited">The documents the edit changed, with their saves.</param>
    /// <param name="documents">The documents whose save is still pending.</param>
    /// <param name="howLong">How long to wait without seeing another document saved.</param>
+   /// <param name="saving">How long the call has been saving the edit.</param>
    /// <param name="lifetime">The tool call waiting for the save.</param>
-   async Task<List<(IDocument Document, string Text)>> UnsavedAfter(IReadOnlyDictionary<IDocument, string> edited, List<IDocument> documents, TimeSpan howLong, Lifetime lifetime)
+   async Task<List<(IDocument Document, string Text)>> UnsavedAfter(IReadOnlyDictionary<IDocument, FileSave> edited, List<IDocument> documents, TimeSpan howLong, Stopwatch saving, Lifetime lifetime)
    {
-      var deadline = DateTime.UtcNow + howLong;
+      var waiting = Stopwatch.StartNew();
+      var deadline = howLong;
       var fewestUnsaved = int.MaxValue;
       while(true)
       {
          var unsaved = await UnsavedOf(() => documents, lifetime).ConfigureAwait(false);
          if(unsaved.Count == 0) return unsaved;
-         if(unsaved.Count < fewestUnsaved)
+         if(unsaved.Count < fewestUnsaved || OneIsBeingWritten(unsaved))
          {
-            fewestUnsaved = unsaved.Count;
-            deadline = DateTime.UtcNow + howLong;
+            fewestUnsaved = Math.Min(fewestUnsaved, unsaved.Count);
+            deadline = waiting.Elapsed + howLong;
          }
-         else if(DateTime.UtcNow >= deadline)
+         else if(waiting.Elapsed >= deadline)
             return unsaved;
 
-         var wentBack = unsaved.Where(it => DiskText.Holds(it.Document.Moniker, edited[it.Document])).Select(it => it.Document).ToList();
+         var wentBack = unsaved.Where(it => DiskText.Holds(it.Document.Moniker, edited[it.Document].EditsText)).Select(it => it.Document).ToList();
          if(wentBack.Count > 0)
          {
             Log.Warn($"Rider's copy of {string.Join(", ", wentBack.Select(it => it.Moniker))} went back to an older text after the edit, which its file holds: reconciling it with disk.");
@@ -174,6 +223,10 @@ sealed class UnsavedDocuments
          }
          await Task.Delay(BetweenChecks, lifetime).ConfigureAwait(false);
       }
+
+      // Not past HowLongSavingMayTake: a copy beside a file that a failed save left behind isn't a save under way.
+      bool OneIsBeingWritten(List<(IDocument Document, string Text)> unsaved) =>
+         saving.Elapsed < HowLongSavingMayTake && unsaved.Any(it => edited[it.Document].Look() == FileSaveState.Writing);
    }
 
    /// <summary>

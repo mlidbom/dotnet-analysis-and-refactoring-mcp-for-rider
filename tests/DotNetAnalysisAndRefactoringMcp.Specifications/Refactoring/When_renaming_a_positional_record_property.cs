@@ -15,9 +15,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_positional_record_property(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void it_renames_the_parameter_that_declares_it() => _the.Record.Must().Contain("record Measurement(string Unit, double Amount)");
    [XF] public void and_its_use_in_the_record() => _the.Record.Must().Contain("$\"{Amount} {Unit}\"");

@@ -16,9 +16,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 /// </remarks>
 public class When_renaming_a_named_tuple_element(TheSandboxWithTheFixtureSolution sandbox)
 {
-   static Observed? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_answer_says_it_renamed_it() => _the.Answer.Must().StartWith("Renamed tuple element Name of (bool Found, string? Name) to Title.");
    [XF] public void its_name_in_the_tuple_type_is_renamed() => _the.Lookup.Must().Contain("public static (bool Found, string? Title) Find(");
