@@ -53,18 +53,8 @@ static class CallsCommand
    ///   The time <paramref name="text"/> names: a while ago, such as <c>30m</c>, <c>2h</c> or <c>1d</c>, or a local time,
    ///   such as <c>10:00</c> or <c>2026-12-03T10:00</c>. Null when it names none.
    /// </summary>
-   static DateTimeOffset? TimeOf(string text)
-   {
-      if(text.Length > 1 && double.TryParse(text[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out var amount))
-      {
-         switch(text[^1])
-         {
-            case 'm': return DateTimeOffset.Now - TimeSpan.FromMinutes(amount);
-            case 'h': return DateTimeOffset.Now - TimeSpan.FromHours(amount);
-            case 'd': return DateTimeOffset.Now - TimeSpan.FromDays(amount);
-         }
-      }
-
-      return DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var time) ? time : null;
-   }
+   static DateTimeOffset? TimeOf(string text) =>
+      Durations.Of(text) is {} howLongAgo
+         ? DateTimeOffset.Now - howLongAgo
+         : DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var time) ? time : null;
 }

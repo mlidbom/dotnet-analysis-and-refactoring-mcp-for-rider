@@ -5,8 +5,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 
 /// <summary>
 ///   The faults a specification can have a tool call meet, by the call's <c>_meta</c>, in a Rider whose environment
-///   allows them (<see cref="AllowedVariable"/>): Rider's main thread held as the call's work begins there, and a
-///   shorter timeout. No other caller's call meets them.
+///   allows them (<see cref="AllowedVariable"/>): Rider's main thread held as the call's work begins there, ReSharper's
+///   module references taking longer to compute, and a shorter timeout. No other caller's call meets them.
 /// </summary>
 /// <remarks>
 ///   <para>
@@ -28,19 +28,30 @@ sealed class FaultsForSpecifications
    /// <summary>The key, in a call's <c>_meta</c>, of how many seconds Rider's main thread is held as the call's work begins there.</summary>
    public const string HoldKey = "dev.magnus.royder/holdTheMainThreadSeconds";
 
+   /// <summary>
+   ///   The key, in a call's <c>_meta</c>, of how many seconds the computing of ReSharper's module references before a
+   ///   refactoring takes before it begins (<see cref="ReadinessForAnEdit"/>): as long as it took on its first use after a
+   ///   cold open on 2026-12-03, which a specification's warm sandbox can't reproduce.
+   /// </summary>
+   public const string HoldTheModuleReferencesKey = "dev.magnus.royder/holdTheModuleReferencesSeconds";
+
    /// <summary>The key, in a call's <c>_meta</c>, of the call's timeout in seconds, instead of <see cref="ToolCall.TimeoutSeconds"/>.</summary>
    public const string TimeoutKey = "dev.magnus.royder/timeoutSeconds";
 
    static readonly bool Allowed = Environment.GetEnvironmentVariable(AllowedVariable) == "allowed";
 
-   FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan timeout)
+   FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan timeout)
    {
       HoldTheMainThread = holdTheMainThread;
+      HoldTheModuleReferences = holdTheModuleReferences;
       Timeout = timeout;
    }
 
    /// <summary>How long Rider's main thread is held as the call's work begins there: none, but for a specification's call.</summary>
    public TimeSpan HoldTheMainThread { get; }
+
+   /// <summary>How much longer the computing of ReSharper's module references before a refactoring takes: none, but for a specification's call.</summary>
+   public TimeSpan HoldTheModuleReferences { get; }
 
    /// <summary>How long the call may take before it is answered, whatever its work is still doing.</summary>
    public TimeSpan Timeout { get; }
@@ -48,6 +59,7 @@ sealed class FaultsForSpecifications
    /// <summary>The faults the params of a <c>tools/call</c> ask for in their <c>_meta</c>, if this Rider allows them; else none.</summary>
    public static FaultsForSpecifications Of(JObject callParameters) =>
       new(Allowed ? Seconds(callParameters, HoldKey) ?? TimeSpan.Zero : TimeSpan.Zero,
+          Allowed ? Seconds(callParameters, HoldTheModuleReferencesKey) ?? TimeSpan.Zero : TimeSpan.Zero,
           (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds));
 
    static TimeSpan? Seconds(JObject callParameters, string key) =>

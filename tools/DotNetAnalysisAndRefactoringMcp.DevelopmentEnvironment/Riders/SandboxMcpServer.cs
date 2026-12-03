@@ -56,6 +56,36 @@ public sealed class SandboxMcpServer
       int PendingDiskChanges() => Health().GetProperty("pendingDiskChanges").GetInt32();
    }
 
+   /// <summary>
+   ///   Returns once Rider has taken in what changed on disk: <c>/health</c> has said for 3 s that it isn't indexing and
+   ///   that no change is pending. A change is pending until a call takes it in, so <paramref name="aFile"/> of the
+   ///   solution is read once a second while one is.
+   /// </summary>
+   public void WaitUntilRiderHasTakenInTheChangesOnDisk(string aFile, TimeSpan within)
+   {
+      var waiting = Stopwatch.StartNew();
+      var quietSince = (TimeSpan?)null;
+      var nextRead = TimeSpan.Zero;
+      while(waiting.Elapsed < within)
+      {
+         var health = Health();
+         var pending = health.GetProperty("pendingDiskChanges").GetInt32();
+         if(pending > 0 && waiting.Elapsed >= nextRead)
+         {
+            CallTool("list_symbols_in_file", new { filePath = aFile });
+            nextRead = waiting.Elapsed + TimeSpan.FromSeconds(1);
+         }
+
+         if(pending > 0 || health.GetProperty("indexing").GetBoolean())
+            quietSince = null;
+         else if((quietSince ??= waiting.Elapsed) <= waiting.Elapsed - TimeSpan.FromSeconds(3))
+            return;
+         Thread.Sleep(250);
+      }
+
+      throw new TimeoutException($"Rider hadn't taken in the changes on disk after {within.TotalSeconds:0} s: /health says {Health()}");
+   }
+
    /// <summary>What <c>internal/status</c> answers, the request the Riders' servers and the standalone primary send each other.</summary>
    public JsonElement Status() => Send("internal/status", new JsonObject());
 

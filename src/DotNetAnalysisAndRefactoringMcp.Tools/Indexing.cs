@@ -43,4 +43,10 @@ sealed class Indexing
          await Task.Delay(BetweenChecks, lifetime).ConfigureAwait(false);
       }
    }
+
+   /// <summary>Ends once it is done, as <see cref="IsDoneWithin"/> tells it, however long that takes.</summary>
+   public async Task Done(Lifetime lifetime)
+   {
+      while(!await IsDoneWithin(TimeSpan.FromSeconds(1), lifetime).ConfigureAwait(false)) {}
+   }
 }

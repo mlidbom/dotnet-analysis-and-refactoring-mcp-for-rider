@@ -10,7 +10,7 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords
 public sealed class ToolCallTimings
 {
    /// <summary>The steps in the order a call runs them: the tools' <c>ToolCallStep</c>.</summary>
-   static readonly string[] StepsInTheirOrder = ["expand", "diskSync", "indexing", "work", "save", "fileMoves"];
+   static readonly string[] StepsInTheirOrder = ["expand", "diskSync", "indexing", "moduleReferences", "work", "save", "fileMoves"];
 
    /// <summary>Wide enough for the longest heading, <c>fileMoves</c>, and the space before it.</summary>
    const int NumberWidth = 10;

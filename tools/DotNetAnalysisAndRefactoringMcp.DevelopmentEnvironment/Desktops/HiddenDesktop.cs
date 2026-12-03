@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 using Vanara.PInvoke;
 using static Vanara.PInvoke.User32;
@@ -50,22 +49,9 @@ sealed class HiddenDesktop : IDisposable
    public string Name { get; }
 
    /// <summary>
-   ///   Starts <paramref name="program"/> on it, with <paramref name="arguments"/>, this process's environment, and none of
-   ///   this process's handles.
+   ///   Starts <paramref name="program"/> on it, with <paramref name="arguments"/>, as a <see cref="DetachedProcess"/>.
    /// </summary>
-   /// <remarks>
-   ///   None of its handles: started with them, Rider inherited the console's, its output came out in the development
-   ///   tools', and a pipe their output went into stayed open as long as Rider ran.
-   /// </remarks>
-   public Process Start(string program, IEnumerable<string> arguments)
-   {
-      var startup = new Kernel32.STARTUPINFO { cb = (uint)Marshal.SizeOf<Kernel32.STARTUPINFO>(), lpDesktop = $@"WinSta0\{Name}" };
-      var commandLine = new StringBuilder(CommandLine.Of(program, arguments));
-      if(!Kernel32.CreateProcess(null, commandLine, null, null, bInheritHandles: false, 0, null, null, startup, out var started))
-         throw new Win32Exception(Marshal.GetLastPInvokeError(), $"Could not start {commandLine} on the desktop {Name}.");
-      using(started)
-         return Process.GetProcessById((int)started.dwProcessId);
-   }
+   public Process Start(string program, IEnumerable<string> arguments) => DetachedProcess.Start(program, arguments, desktop: $@"WinSta0\{Name}");
 
    /// <summary>
    ///   Runs <paramref name="work"/> on a thread of its own on this desktop, where it can list the desktop's windows,

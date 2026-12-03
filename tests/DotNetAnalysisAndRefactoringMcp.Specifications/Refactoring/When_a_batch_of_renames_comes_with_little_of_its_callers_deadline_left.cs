@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Compze.Must;
 using Compze.xUnitBDD;
@@ -13,24 +14,35 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 ///   before it, and for the answer. Until 2026-12-03 a batch went on starting edits for 40 seconds whatever was left,
 ///   and answered after its caller had given up.
 /// </summary>
+/// <remarks>
+///   On 2026-12-03 such a batch answered "The batch stopped after 3.2 s of its 0 s", after a disk sync of 3 s, which
+///   told the agent neither why it had no time nor what to do. It is now cancelled at once, saying both.
+/// </remarks>
 public class When_a_batch_of_renames_comes_with_little_of_its_callers_deadline_left(TheSandboxWithTheFixtureSolution sandbox)
 {
    const string Kettle = "Shapes.Drawing/UnfinishedEdits/Kettle.cs";
 
-   static readonly RunOnce<(ToolAnswer Answer, string Kettle)> Once = new();
-   readonly (ToolAnswer Answer, string Kettle) _the = Once.Result(() => Rename(sandbox));
+   static readonly RunOnce<(ToolAnswer Answer, TimeSpan AnsweredAfter, string Kettle)> Once = new();
+   readonly (ToolAnswer Answer, TimeSpan AnsweredAfter, string Kettle) _the = Once.Result(() => Rename(sandbox));
 
-   [XF] public void it_attempts_none_of_them() =>
-      _the.Answer.Text.Split('\n').Where(it => it.StartsWith("Renamed ") || it.StartsWith("Not attempted")).ToArray()
-          .Must().Satisfy(it => it.Length == 2 && it.All(answer => answer.StartsWith("Not attempted: the batch stopped to answer in time. Send it again as ")));
+   [XF] public void it_is_answered_as_cancelled_with_none_of_its_edits_attempted() =>
+      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Cancelled: none of this batch's edits was attempted, and nothing was changed."));
 
-   [XF] public void the_answer_ends_saying_the_batch_had_no_time_to_start_an_edit() =>
-      _the.Answer.Text.Split('\n').Last().Must().Satisfy(it => it.StartsWith("The batch stopped after ") && it.Contains(" of its 0 s, to answer before"));
+   [XF] public void the_answers_meta_says_it_was_cancelled_before_it_began() =>
+      _the.Answer.MetaOf("dev.magnus.royder/unfinishedEdit").Must().Be("cancelledBeforeItBegan");
+
+   [XF] public void the_answer_says_how_much_of_the_callers_deadline_was_left() =>
+      _the.Answer.Text.Must().Contain("Rider took up the call with 12 s left of the time its caller waits");
+
+   [XF] public void the_answer_says_to_send_the_batch_again_as_it_was() => _the.Answer.Text.Must().EndWith("Send the batch again as it was.");
+
+   [XF] public void it_answers_within_a_second() => _the.AnsweredAfter.Must().BeLessThan(TimeSpan.FromSeconds(1));
 
    [XF] public void neither_lands() => _the.Kettle.Must().Satisfy(it => it.Contains("public sealed class Kettle") && it.Contains("public int Boil()"));
 
-   static (ToolAnswer, string) Rename(TheSandboxWithTheFixtureSolution sandbox)
+   static (ToolAnswer, TimeSpan, string) Rename(TheSandboxWithTheFixtureSolution sandbox)
    {
+      var timer = Stopwatch.StartNew();
       var answer = sandbox.McpServer.CallWithMeta("rename_symbol",
                                                   new
                                                   {
@@ -41,6 +53,6 @@ public class When_a_batch_of_renames_comes_with_little_of_its_callers_deadline_l
                                                      }
                                                   },
                                                   new JsonObject { ["dev.magnus.royder/answerWithinSeconds"] = 12 });
-      return (answer, File.ReadAllText(sandbox.PathOf(Kettle)));
+      return (answer, timer.Elapsed, File.ReadAllText(sandbox.PathOf(Kettle)));
    }
 }

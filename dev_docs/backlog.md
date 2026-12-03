@@ -102,6 +102,12 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **The symbol linker's specification runs give up after 20 minutes behind a sandbox experiment** (sandbox-turn-held,
+  2026-12-03). Since the merge of `sandbox-turn-held`, `sandbox start` holds the sandbox turn for up to an hour, and its
+  line in the turn file ends with ", until yyyy-MM-dd HH:mm:ss". Our `SandboxTurn.Take` waits until 20 minutes after
+  the latest holder's "until"; the linker's copy reads the line only for its messages, so it gives up after 20 minutes.
+  No symbol-linker session ran at the merge. Tell it when one does: it can port `SandboxTurnHolder` and the patience
+  in `Take`. The file's protocol is unchanged.
 - *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
   (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,
   `find_usages` of the indexer of `Shapes.Drawing.Sketch` took 22 to 35 s, and so did every incoming call tree that met
@@ -157,9 +163,37 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   being applied at 120 seconds ends the private Rider at once (`abandon.request`, not `stop.request`, whose JVM exit
   saves Rider's unsaved documents). In a desktop Rider the agent is told it may land at any time. Reproduced with a
   main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file, which has the frontend ask
-  whether to make it writable, didn't hang the sandbox Rider. Still to do, from the first two points above: the files
-  an edit saved count as changes on disk for the next call's sync, and an edit goes on after a rescan the frontend
-  hasn't answered.
+  whether to make it writable, didn't hang the sandbox Rider. Since 2026-12-03 an edit doesn't begin after a rescan the
+  frontend didn't answer: it asks again each second until the frontend answers, and is cancelled, saying so, if it
+  hasn't by the time the edit must begin, 5 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
+  the sandbox, whose frontend answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above:
+  the files an edit saved count as changes on disk for the next call's sync.
+  **Reproduced in the sandbox** on 2026-12-03 at 08:13 UTC, in a full run of the specifications on
+  edits-after-large-changes (`backend.2026-12-03_0906.119276.log`): after
+  `When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_straight_after`'s rename of 583 files, the sandbox's
+  frontend logged almost nothing for 12 minutes, and answered no rescan. The type rename right after was cancelled at
+  50 s, "Rider was still taking in 549 files changed on disk: it hadn't answered a request to rescan them", and that
+  specification failed. A later `move_type_to_namespace`, whose disk sync had asked the frontend nothing, began and hung
+  560 s on Rider's main thread. Next: before every edit, ask the frontend something it must answer, such as a rescan
+  of the solution file when the disk sync asked it nothing, so that such an edit is cancelled too. The 3 runs of that
+  specification before, and 2 of mine, didn't wedge the frontend.
+- **A change to a file in a project's folder that the project doesn't compile costs the next call a 10 s wait**
+  (edits-after-large-changes, 2026-12-03). The disk sync waits for an absent file in a project's folder as for a new
+  one an SDK-style project will take in, and a file still absent after the wait is settled only until its disk time
+  changes. Right after a git checkout of 2,400 files of the fixture's Compze, 10 of a rename's 12 s went to 6 C# files
+  in the folder of `Scripts.csproj`, which compiles none (`tests/live_edit_after_large_change.py`). In Compze itself,
+  every change to one of those scripts costs a call 10 s. Not waiting again for a file an earlier call found on disk and
+  in no project (`64a8cab`, reverted in `1b86170`) made `When_a_linked_compile_item_is_deleted_on_disk` fail in 3 runs of
+  3: the read right after the linked file's restore answered "0 symbols" in 13 ms, with no cache repair, where it
+  otherwise repairs the file's caches in 1.6 s. Why isn't found.
+- **Every update of the standalone primary opens every worktree as Rider would in a new profile** (edits-after-large-changes,
+  2026-12-03). `Update-InstalledRoyderPrimary.ps1` gives each package's private Rider a profile of its own,
+  `everyday-state-<package>`, so ReSharper's caches start empty: its database of the assemblies it has read, and each
+  solution's caches. The first rename in Royder's own solution after the update of 06:11 UTC took 62 s on Rider's main
+  thread, 30 of them computing module references from that empty database while the machine was busy; that part now
+  runs before the edit (`ModuleReferences`), but the opening and indexing cost the same after each update, two of them
+  by 06:11 UTC that day. What I'd try: copy the previous profile's `system/resharper-host` into the new one before its
+  first start, once the previous private Rider has stopped; ReSharper checks its caches against the files anyway.
 - **Ending an edit stuck in the private Rider costs every worktree there a cold reopen** (timed-out-edits,
   2026-12-03). The primary ends the whole private Rider (`IPrivateRider.EndAtOnceAsync`): ending only the stuck backend
   wedged every later close on 2026-12-02, and a close of its project goes through Rider's frontend, which was the stuck

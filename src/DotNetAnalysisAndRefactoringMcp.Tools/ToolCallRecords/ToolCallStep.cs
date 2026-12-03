@@ -16,8 +16,17 @@ enum ToolCallStep
    /// <summary>Bringing Rider's copy of the files in line with disk: <see cref="Disk.DiskSync"/>.</summary>
    DiskSync,
 
-   /// <summary>Waiting for ReSharper's indexing of a change to end, for at most a second, before the work begins.</summary>
+   /// <summary>
+   ///   Waiting for ReSharper's indexing of a change to end before the work begins: for at most a second, or for an edit
+   ///   as long as <see cref="Tools.ReadinessForAnEdit"/> waits.
+   /// </summary>
    Indexing,
+
+   /// <summary>
+   ///   ReSharper computing the references between the solution's modules, before a refactoring's work begins on Rider's
+   ///   main thread: <see cref="DotNetAnalysisAndRefactoringMcp.ModuleReferences"/>.
+   /// </summary>
+   ModuleReferences,
 
    /// <summary>The tool's own work: for a batch of edits, every edit, each a call of its own with a record of its own.</summary>
    Work,
