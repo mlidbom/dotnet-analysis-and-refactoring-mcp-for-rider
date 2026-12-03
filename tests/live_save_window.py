@@ -15,8 +15,9 @@ check reads it: sharing it with writers. Each read also notes whether IntelliJ's
     dotnet run --project tools/DotNetAnalysisAndRefactoringMcp.DevelopmentTools -- sandbox run <copy.slnx> python tests/live_save_window.py --solution <copy.slnx> --folder <project-folder>
 
 With --deny-writers, each read also opens the file as File.ReadAllText does, sharing it only with readers, and records
-when that fails because a writer holds the file. Such a read can make Rider's own save fail meanwhile, so it is off by
-default.
+when that fails because a writer holds the file. Such a read makes Rider's own save fail when it comes as the save
+opens the file: on 2026-12-03 the first rename's save failed, left the copy beside the file for 42 seconds, and the
+file never got the rename. So it is off by default.
 
 With --load N, N threads write and flush files in the temporary folder meanwhile, as the disk is loaded during a full run
 of the specifications: Rider's frontend writes a file it saves through to the disk, so its writes then take longer.
@@ -133,7 +134,8 @@ def describe_text(text, texts):
     for name, whole in texts.items():
         if whole.startswith(text):
             return f'PART of {name}: {len(text)} of {len(whole)} characters'
-    return f'OTHER TEXT, {len(text)} characters'
+    nearest, same = max(((name, len(os.path.commonprefix([text, whole]))) for name, whole in texts.items()), key=lambda it: it[1])
+    return f'OTHER TEXT, {len(text)} characters, as {nearest} up to character {same}: {text[same:same + 40]!r} there, {texts[nearest][same:same + 40]!r} in it'
 
 
 def describe(look, texts):
