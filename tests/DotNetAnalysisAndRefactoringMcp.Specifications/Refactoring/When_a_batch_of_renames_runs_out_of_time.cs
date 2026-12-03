@@ -46,7 +46,7 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    [XF] public void each_parameter_not_attempted_is_sent_again_at_its_position_in_the_renamed_file_now()
    {
       var expected = _the.Method.OldNames.Zip(_the.Method.NewNames).Skip(_the.ParametersRenamed)
-                         .Select(it => new SentAgain(_the.Method.FileOf(NewType), AMethodOfManyParameters.Line, AMethodOfManyParameters.ColumnOf(_the.ParameterLine, it.First), it.Second));
+                         .Select(it => new SentAgainAtAPosition(_the.Method.FileOf(NewType), AMethodOfManyParameters.Line, AMethodOfManyParameters.ColumnOf(_the.ParameterLine, it.First), it.Second));
       _the.SentAgain.Where(it => _the.Method.NewNames.Contains(it.NewName)).Must().SequenceEqual(expected);
    }
 
@@ -82,7 +82,7 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    }
 
    /// <summary>A rename not attempted, as its section says to send it again at a position.</summary>
-   sealed record SentAgain(string FilePath, int Line, int Column, string NewName);
+   sealed record SentAgainAtAPosition(string FilePath, int Line, int Column, string NewName);
 
    /// <param name="Text">The renamed file's text as the batch left it, before the nested context sends renames again.</param>
    sealed record Observed(string Answer, AMethodOfManyParameters Method, IReadOnlyList<string> Sections, string Text)
@@ -97,18 +97,18 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
       public IReadOnlyList<JsonNode> SentAgainAsGiven =>
          Sections.Where(it => it.StartsWith(NotAttempted)).Select(it => JsonNode.Parse(it[(it.IndexOf("Send it again as ", StringComparison.Ordinal) + "Send it again as ".Length)..])!).ToList();
 
-      public IReadOnlyList<SentAgain> SentAgain =>
-         SentAgainAsGiven.Select(it => it.Deserialize<SentAgain>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!).ToList();
+      public IReadOnlyList<SentAgainAtAPosition> SentAgain =>
+         SentAgainAsGiven.Select(it => it.Deserialize<SentAgainAtAPosition>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!).ToList();
 
       /// <summary>The rename not attempted that renames to <paramref name="newName"/>, as its section says to send it again.</summary>
-      public SentAgain SentAgainAs(string newName) => SentAgain.Single(it => it.NewName == newName);
+      public SentAgainAtAPosition SentAgainAs(string newName) => SentAgain.Single(it => it.NewName == newName);
 
       /// <summary>A rename to <paramref name="newName"/> at the first <paramref name="name"/> in <see cref="Text"/>, in the renamed file.</summary>
-      public SentAgain InTheRenamedFileAt(string name, string newName)
+      public SentAgainAtAPosition InTheRenamedFileAt(string name, string newName)
       {
          var lines = Text.Split('\n');
          var line = Array.FindIndex(lines, it => it.Contains(name));
-         return new SentAgain(Method.FileOf(NewType), line + 1, lines[line].IndexOf(name, StringComparison.Ordinal) + 1, newName);
+         return new SentAgainAtAPosition(Method.FileOf(NewType), line + 1, lines[line].IndexOf(name, StringComparison.Ordinal) + 1, newName);
       }
    }
 
