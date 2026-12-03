@@ -16,7 +16,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 ///   a minute or two. The sandbox is stopped after the run, and after a setup that failed: a sandbox left running holds
 ///   gigabytes of Magnus's memory (2026-11-17). <c>sandbox start</c> opens the copy again, to look at its state.<br/>
 ///   The run holds the <see cref="SandboxTurn"/> throughout, so it waits for any other run of sandbox Riders on the
-///   machine, this repository's or the symbol linker's, to end first.
+///   machine, this repository's or the symbol linker's, and for another checkout's <see cref="SandboxExperiment"/>, to
+///   end first. This checkout's experiment it ends: it would otherwise wait for its own checkout's experiment for up to
+///   an hour, and stop its sandbox anyway.
 /// </remarks>
 public sealed class TheSandboxWithTheFixtureSolution : IDisposable
 {
@@ -48,6 +50,12 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
 
    public TheSandboxWithTheFixtureSolution()
    {
+      if(SandboxExperiment.OfThisCheckout() is {} experiment)
+      {
+         Console.Error.WriteLine($"Ending {experiment}, to run the specifications.");
+         experiment.End();
+      }
+
       _turn = SandboxTurn.Take($"the specifications in {RepositoryRoot.Folder}");
       _times.Took("waiting for the sandbox turn");
       var rider = RiderInstallation.OfThisUser();
