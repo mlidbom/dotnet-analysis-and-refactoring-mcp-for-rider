@@ -567,8 +567,11 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
 tools/                                 # development tools: the sandbox Rider, deploying (see .claude/rules)
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/ToolCallRecords/  # the call records read, and summed per tool (ToolCallTimings)
   DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
-tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider
-tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there, copied as a git repository of one commit
+  DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/FixtureSolution/ # `fixture take-compze`: the fixture's frozen Compze taken from a clone
+tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider; each run's steps timed in the sandbox's specification-runs.log
+  AtRealSize/                          # calls timed on the fixture at a real codebase's size: renames, a large namespace rename and the edit after it, get_file_errors
+tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there; its copy is a git repository of one commit, restored with git each run
+  Compze/                              # Compze at one commit, 2,100 files of C# in 129 sprojs, so that every specification runs at real size (its README.md)
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator/  # its Shapes project's source generator, built with the specifications, put in each copy
 ```
 
