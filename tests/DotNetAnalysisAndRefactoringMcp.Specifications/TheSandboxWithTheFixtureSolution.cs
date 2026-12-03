@@ -115,6 +115,23 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    public string DeployTheToolsAgain() => _sandbox.Tools.Deploy(_build);
 
    /// <summary>
+   ///   The sandbox's tools build and collection results once Rider has finished trying to free all previous builds.
+   ///   Swapping a build triggers a full garbage collection in the backend.
+   /// </summary>
+   public JsonElement ToolsAfterCollection()
+   {
+      var timeout = TimeSpan.FromSeconds(40);
+      var deadline = DateTime.UtcNow + timeout;
+      while(true)
+      {
+         var status = McpServer.ToolsOf(PathOf(SolutionFile));
+         if(status.GetProperty("beingFreed").GetArrayLength() == 0) return status;
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"Builds were still being freed after {timeout}: {status}");
+         Thread.Sleep(500);
+      }
+   }
+
+   /// <summary>
    ///   The records of the tool calls that <paramref name="calls"/> makes, as the sandbox's tools appended them: those of
    ///   calls that began after it began. Specifications run one at a time, so no other call's are among them.
    /// </summary>
