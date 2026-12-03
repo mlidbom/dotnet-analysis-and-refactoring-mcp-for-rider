@@ -40,6 +40,12 @@ static class Program
                                                       one before it at their next call
                           everyday rollback-plugin    Puts back the plugin build that the last deploy installing the plugin
                                                       replaced; it takes effect when the everyday Riders restart
+                          calls [--since <time>] [--tool <tool>] [--sandbox]
+                                                      How long the tool calls Royder recorded took, per tool: how many, how
+                                                      many answered with an error, the median and 90th percentile of their
+                                                      total time, and the median of each step's. The everyday Riders' calls,
+                                                      or the sandbox's; <time> such as 10:00, 2026-12-03T10:00, or a while
+                                                      ago: 30m, 2h, 1d
 
                         The commands that start, stop or install a sandbox wait for the sandbox turn, which a run of the
                         specifications, this repository's or the symbol linker's, holds while it runs.
@@ -113,6 +119,10 @@ static class Program
             everyday.Plugin.PutBackTheBuildItReplaced();
             Console.WriteLine("Put back the replaced plugin build in the everyday Riders. It takes effect when they restart.");
             break;
+         case ["calls", .. var options]:
+            if(CallsCommand.Run(everyday, sandbox, options)) break;
+            Console.Error.WriteLine(Usage);
+            return 1;
          default:
             Console.Error.WriteLine(Usage);
             return 1;

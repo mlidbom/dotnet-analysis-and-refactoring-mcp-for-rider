@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
+using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -35,4 +36,10 @@ public sealed class EverydayRider
    ///   <c>SwappableTools.DevelopmentFolder</c>.
    /// </summary>
    public ToolsBuilds Tools => new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotNetAnalysisAndRefactoringMcp", "tools"));
+
+   /// <summary>
+   ///   The records of the calls the everyday Riders' tools answered, beside their <see cref="Tools"/>, and the standalone
+   ///   primary's private Rider's, which serves the same tools builds.
+   /// </summary>
+   public ToolCallRecordFile ToolCallRecords => new(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotNetAnalysisAndRefactoringMcp", "calls"));
 }
