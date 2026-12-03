@@ -23,4 +23,10 @@ interface IPrivateRider
 
    /// <summary>Stops the private Rider, if it runs.</summary>
    Task StopAsync(CancellationToken cancellation);
+
+   /// <summary>
+   ///   Ends the private Rider at once, if it runs, saving nothing: for an edit Rider is still applying past its time,
+   ///   which would otherwise land whenever Rider got to it. Returns once its processes have ended.
+   /// </summary>
+   Task EndAtOnceAsync(CancellationToken cancellation);
 }

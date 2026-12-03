@@ -9,8 +9,21 @@ namespace Royder.Primary.Transport;
 
 /// <summary>Answers MCP discovery without an IDE and dispatches each accepted tool call once to its owning solution.</summary>
 sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, ManagedWorktrees worktrees,
-                             RiderEndpoint backend, PrimaryToolCatalog catalog, ToolCatalog pinned, ILogger<PrimaryRequests> log)
+                             RiderEndpoint backend, PrimaryToolCatalog catalog, ToolCatalog pinned, LateEditOutcomes outcomes,
+                             ILogger<PrimaryRequests> log)
 {
+   /// <summary>
+   ///   How long the tools give a call before answering it, whatever its work is still doing: an edit Rider is still
+   ///   applying then is answered as such (<see cref="EditCall.StillBeingApplied"/>). The tools' <c>ToolCall.TimeoutSeconds</c>.
+   /// </summary>
+   static readonly TimeSpan HowLongTheToolsGiveACall = TimeSpan.FromSeconds(120);
+
+   /// <summary>How long ending the private Rider takes at most, with finding the files an edit may have written.</summary>
+   static readonly TimeSpan HowLongEndingThePrivateRiderTakes = TimeSpan.FromSeconds(20);
+
+   /// <summary>The most of a late outcome's answer that is told: an edit's answer can list hundreds of files.</summary>
+   const int LateOutcomeLength = 1500;
+
    public async Task<JObject?> Answer(JObject request, CancellationToken cancel)
    {
       var id = request["id"];
@@ -87,7 +100,8 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       if(chosen != null && !chosen.Managed)
       {
          await worktrees.YieldToOrdinaryRider(chosen.WorkTree, cancel);
-         return await AnsweredByTheDeadline(Forward(chosen.Endpoint, chosen.FilePath));
+         var edit = EditCall.Of(await catalog.Definition(tool, cancel), arguments);
+         return await WithLateEditOutcomes(chosen.WorkTree, () => AnsweredByTheDeadline(Forward(chosen.Endpoint, chosen.FilePath), edit, chosen.WorkTree, inThePrivateRider: false));
       }
       if(!await catalog.Provides(tool, cancel))
          return Rpc.ToolResult(id, $"No tools build Royder serves provides '{tool}'.", true);
@@ -98,32 +112,41 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       var registration = anchor == null ? null : worktrees.Registration(anchor);
       if(registration == null) return Rpc.ToolResult(id, anchor == null ? $"{refusal} {PrimaryToolCatalog.OpenOnDemand}" :
          chosen == null ? $"{refusal} {NotTrusted(anchor)}" : "The managed worktree is no longer registered.", true);
-      if(desktop.Any(it => RegisteredWorktree.SamePath(it.WorkTree, registration.Root)))
-      {
-         await worktrees.YieldToOrdinaryRider(registration.Root, cancel);
-         throw new InvalidOperationException($"An ordinary Rider owns this worktree. Select its open solution: {registration.Root}{(refusal == null ? "" : $". {refusal}")}");
-      }
-      if(selector == null && absolutePaths.Any(path => worktrees.Registration(path) != registration))
-         return Rpc.ToolResult(id, "The files belong to different worktrees. Send one worktree per call.", true);
-      var solutionPath = chosen?.FilePath ?? await registration.SolutionFor(absolutePaths, explicitPath, cancel);
-      if(selector == null)
-      {
-         var candidate = new ServingSolution(Path.GetFileNameWithoutExtension(solutionPath), solutionPath, 0, backend, true);
-         if(paths.Any(path => !candidate.Holds(new RequestedPath(candidate.Absolute(path)))))
-            return Rpc.ToolResult(id, "The named files do not all belong to the selected worktree.", true);
-      }
-      var use = await worktrees.Use(registration, solutionPath, deadline, cancel);
-      return await AnsweredByTheDeadline(ForwardToThePrivateRider());
+      return await WithLateEditOutcomes(registration.Root, () => InThePrivateRider(registration));
 
-      async Task<JObject> ForwardToThePrivateRider()
+      async Task<JObject> InThePrivateRider(RegisteredWorktree worktree)
       {
+         if(desktop.Any(it => RegisteredWorktree.SamePath(it.WorkTree, worktree.Root)))
+         {
+            await worktrees.YieldToOrdinaryRider(worktree.Root, cancel);
+            throw new InvalidOperationException($"An ordinary Rider owns this worktree. Select its open solution: {worktree.Root}{(refusal == null ? "" : $". {refusal}")}");
+         }
+         if(selector == null && absolutePaths.Any(path => worktrees.Registration(path) != worktree))
+            return Rpc.ToolResult(id, "The files belong to different worktrees. Send one worktree per call.", true);
+         var solutionPath = chosen?.FilePath ?? await worktree.SolutionFor(absolutePaths, explicitPath, cancel);
+         if(selector == null)
+         {
+            var candidate = new ServingSolution(Path.GetFileNameWithoutExtension(solutionPath), solutionPath, 0, backend, true);
+            if(paths.Any(path => !candidate.Holds(new RequestedPath(candidate.Absolute(path)))))
+               return Rpc.ToolResult(id, "The named files do not all belong to the selected worktree.", true);
+         }
+         var edit = EditCall.Of(await catalog.Definition(tool, cancel), arguments);
+         var use = await worktrees.Use(worktree, solutionPath, deadline, cancel);
+         return await AnsweredByTheDeadline(ForwardToThePrivateRider(worktree, solutionPath, use, edit), edit, worktree.Root, inThePrivateRider: true);
+      }
+
+      async Task<JObject> ForwardToThePrivateRider(RegisteredWorktree worktree, string solutionPath, ManagedWorktree.Lease use, EditCall? edit)
+      {
+         var sent = DateTime.UtcNow;
          // Held until the private Rider answers, also when the deadline answered the agent before then.
          using(use)
          {
-            if(worktrees.Registration(solutionPath) != registration) throw new InvalidOperationException("The worktree was replaced before dispatch.");
+            if(worktrees.Registration(solutionPath) != worktree) throw new InvalidOperationException("The worktree was replaced before dispatch.");
             try
             {
                var reply = await Forward(backend, solutionPath);
+               if(edit != null && reply.SelectToken("result._meta") is JObject meta && (string?)meta[EditCall.UnfinishedKey] == EditCall.StillBeingApplied)
+                  return await CancelledWithThePrivateRider("was still applying");
                if((bool?)reply.SelectToken("result.isError") == true)
                {
                   var health = await backend.Health(CancellationToken.None);
@@ -137,18 +160,83 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
                use.Invalidate(ex.GetBaseException() is not SocketException { SocketErrorCode: SocketError.ConnectionRefused });
                throw;
             }
-            catch(OperationCanceledException ex) when(ex.CancellationToken != cancel) { use.Invalidate(true); throw; }
+            catch(OperationCanceledException ex) when(ex.CancellationToken != cancel)
+            {
+               if(edit != null) return await CancelledWithThePrivateRider("hadn't answered");
+               use.Invalidate(true);
+               throw;
+            }
+         }
+
+         // While the lease is held: until the Rider has ended, the edit may land.
+         async Task<JObject> CancelledWithThePrivateRider(string rider)
+         {
+            var after = DateTime.UtcNow - sent;
+            await worktrees.EndThePrivateRiderAtOnce($"Rider {rider} {tool} in {worktree.Root} {after.TotalSeconds:0} seconds after it was sent");
+            var written = await worktree.FilesWrittenSince(sent, CancellationToken.None);
+            log.LogWarning("Cancelled {Tool} in {Worktree} with the private Rider; files written since it was sent: {Written}", tool, worktree.Root, written.Count);
+            return Rpc.ToolResult(id, $"Cancelled: Rider {rider} this edit {after.TotalSeconds:0} seconds after Royder sent it, so Royder ended its private Rider, "
+                                    + "and the edit with it: none of it can land later. "
+                                    + (written.Count == 0
+                                          ? "No file in the worktree was written since the edit was sent: none of it landed. "
+                                          : $"Files in the worktree written since the edit was sent, by it or otherwise: {string.Join(", ", written.Take(10))}"
+                                          + $"{(written.Count > 10 ? $" and {written.Count - 10} more" : "")}. Check them before going on. ")
+                                    + "Every worktree that Rider had open opens again, cold, at its next call: retry the edit then.", true);
          }
       }
 
-      async Task<JObject> AnsweredByTheDeadline(Task<JObject> forwarded)
+      /// <summary>
+      ///   The answer <paramref name="answering"/> gives, an error's included, with the outcomes not yet told of edits in
+      ///   the worktree at <paramref name="workTree"/> (<see cref="LateEditOutcomes"/>).
+      /// </summary>
+      async Task<JObject> WithLateEditOutcomes(string workTree, Func<Task<JObject>> answering)
+      {
+         JObject answer;
+         try { answer = await answering(); }
+         catch(Exception ex) when(!cancel.IsCancellationRequested) { answer = Rpc.ToolResult(id, ex.GetBaseException().Message, true); }
+         return outcomes.AddedTo(answer, workTree);
+      }
+
+      /// <summary>
+      ///   Rider's answer, or by the deadline, what Rider is still doing. An <paramref name="edit"/> it hasn't answered by
+      ///   then it has begun, since the tools cancel one that hasn't begun by the deadline they are given
+      ///   (<see cref="CallersDeadline"/>): it may still land. How it ended is told in the next answer for its worktree.
+      /// </summary>
+      /// <remarks>
+      ///   Until 2026-12-03 an edit unanswered by the deadline was told to land still, whether Rider had begun it or not,
+      ///   and in the private Rider nothing stopped one that hung: on 2026-12-02 a rename hung four minutes on Rider's main
+      ///   thread, waiting for Rider's frontend, and could have landed over what the agent did after.
+      /// </remarks>
+      async Task<JObject> AnsweredByTheDeadline(Task<JObject> forwarded, EditCall? edit, string workTree, bool inThePrivateRider)
       {
          try { return await deadline.Awaited(forwarded, cancel); }
          catch(TimeoutException) when(!forwarded.IsCompleted)
          {
-            return Rpc.ToolResult(id, $"Rider has not answered within {deadline.Within.TotalSeconds:0} seconds, and MCP clients give up soon after. "
-                                      + "The call goes on in Rider: retry a lookup in a minute; an edit still lands, so check its files before repeating it.", true);
+            if(edit == null)
+               return Rpc.ToolResult(id, $"Rider has not answered within {deadline.Within.TotalSeconds:0} seconds, and MCP clients give up soon after. "
+                                       + "The call goes on in Rider: retry it in a minute.", true);
+
+            var answered = DateTime.Now;
+            var where = edit.WhereItMayLand(path => Path.GetRelativePath(workTree, Path.GetFullPath(path, workTree)));
+            _ = forwarded.ContinueWith(ended => outcomes.Record(workTree, LateOutcome(ended, answered, where)), CancellationToken.None,
+                                       TaskContinuationOptions.None, TaskScheduler.Default);
+            var applying = $"Rider began this edit and is still applying it {deadline.Elapsed.TotalSeconds:0} seconds after Royder took up the call. It may still land, {where}";
+            return Rpc.ToolResult(id, inThePrivateRider
+                                         ? $"{applying}, until about {answered + HowLongTheToolsGiveACall - deadline.Elapsed + HowLongEndingThePrivateRiderTakes:HH:mm:ss}: "
+                                         + "if Rider is still applying it then, Royder ends its private Rider, and the edit with it, so that none of it can land later. "
+                                         + "Change none of those files until then. Royder's next answer for this worktree after then says how it ended."
+                                         : $"{applying}, at any time: Royder never ends an ordinary Rider. Change none of those files until it has landed. "
+                                         + "Royder's next answer for this worktree after Rider has answered says how it ended.", true);
          }
+      }
+
+      string LateOutcome(Task<JObject> ended, DateTime answered, string where)
+      {
+         var call = $"What became of the {tool} call that Royder answered at {answered:HH:mm:ss}, while Rider was still applying its edit";
+         if(ended.Status != TaskStatus.RanToCompletion)
+            return $"{call}: Rider didn't answer it ({ended.Exception?.GetBaseException().Message ?? "cancelled"}), and its edit may still land, {where}.";
+         var text = (string?)ended.Result.SelectToken("result.content[0].text") ?? (string?)ended.Result.SelectToken("error.message") ?? ended.Result.ToString();
+         return $"{call}: {(text.Length > LateOutcomeLength ? text[..LateOutcomeLength] + " …" : text)}";
       }
 
       async Task<JObject> Forward(RiderEndpoint endpoint, string solution)
@@ -156,7 +244,10 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          cancel.ThrowIfCancellationRequested();
          var routed = (JObject)arguments.DeepClone();
          routed["solutionName"] = solution;
-         var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed });
+         // The client's, with the time left, by which the tools answer an edit: one Rider hasn't begun by then is cancelled.
+         var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
+         meta.Merge(CallersDeadline.Meta(deadline.Remaining));
+         var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed, ["_meta"] = meta });
          call["id"] = id;
          // After dispatch the lease stays held even if the MCP client disconnects. An edit is never replayed.
          return await endpoint.SendOnceThePortListens(call, cancel);

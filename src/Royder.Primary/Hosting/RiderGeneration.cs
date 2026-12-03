@@ -107,6 +107,17 @@ internal sealed class RiderGeneration
          throw new InvalidOperationException($"Private Rider stopped during the operation ({state.Phase}). {state.Error}");
    }
 
+   /// <summary>Waits until this generation's supervisor says it has stopped, or failed: its job's processes have ended.</summary>
+   public async Task WaitUntilEnded(TimeSpan within, CancellationToken cancellation)
+   {
+      var timer = Stopwatch.StartNew();
+      while(State.Phase is not ("Stopped" or "Failed"))
+      {
+         if(timer.Elapsed >= within) throw new TimeoutException($"Private Rider run {Launch.Run} hadn't ended {within.TotalSeconds:0} seconds after it was asked to.");
+         await Task.Delay(200, cancellation).ConfigureAwait(false);
+      }
+   }
+
    /// <summary>The live Rider backend processes of this generation's job, whether or not they serve a solution yet.</summary>
    public IReadOnlyList<RiderProcessIdentity> LiveBackendProcesses() =>
       [.. State.Members.Where(it => it.Name.Equals("Rider.BackendHost", StringComparison.OrdinalIgnoreCase) && it.IsAlive())];

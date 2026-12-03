@@ -35,6 +35,7 @@ static class PrimaryServices
       services.AddSingleton<ManagedWorktrees>();
       services.AddHostedService(it => it.GetRequiredService<ManagedWorktrees>());
       services.AddSingleton<PrimaryToolCatalog>();
+      services.AddSingleton<LateEditOutcomes>();
       services.AddSingleton<PrimaryRequests>();
       services.AddSingleton<ToolCatalogEvents>();
       services.AddHostedService(it => it.GetRequiredService<ToolCatalogEvents>());

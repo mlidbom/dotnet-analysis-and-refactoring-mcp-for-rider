@@ -49,6 +49,10 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    public async Task<bool> Provides(string tool, CancellationToken cancel) =>
       pinned.Provides(tool) || (await Listed(cancel)).OfType<JObject>().Any(it => (string?)it["name"] == tool);
 
+   /// <summary>The definition of <paramref name="tool"/>: the pinned catalog's, or else the one a Rider lists now.</summary>
+   public async Task<JObject?> Definition(string tool, CancellationToken cancel) =>
+      pinned.Definition(tool) ?? (await Listed(cancel)).OfType<JObject>().FirstOrDefault(it => (string?)it["name"] == tool);
+
    /// <summary>The private Rider's tools, while it has a managed worktree open.</summary>
    async Task<JArray?> ManagedTools(CancellationToken cancel)
    {

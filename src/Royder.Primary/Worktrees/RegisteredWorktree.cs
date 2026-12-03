@@ -74,6 +74,25 @@ sealed record RegisteredWorktree(string Root, string GitDirectory, string Genera
                                         + $"or name one in a {RepositorySolution.FileName} at the work tree's root. Worktree '{Root}' contains: {string.Join(", ", candidates)}");
    }
 
+   /// <summary>
+   ///   The files of the worktree written since <paramref name="sinceUtc"/>, by their write times, of those Git lists as
+   ///   changed or new and not ignored: relative to <see cref="Root"/>. A file deleted since isn't among them.
+   /// </summary>
+   public async Task<IReadOnlyList<string>> FilesWrittenSince(DateTime sinceUtc, CancellationToken cancellation)
+   {
+      var start = new ProcessStartInfo("git") { WorkingDirectory = Root, UseShellExecute = false, CreateNoWindow = true,
+                                               RedirectStandardOutput = true, RedirectStandardError = true };
+      foreach(var arg in new[] { "--no-optional-locks", "ls-files", "-z", "--modified", "--others", "--exclude-standard" })
+         start.ArgumentList.Add(arg);
+      using var git = Process.Start(start) ?? throw new IOException("Could not start Git.");
+      var output = git.StandardOutput.ReadToEndAsync(cancellation);
+      var error = git.StandardError.ReadToEndAsync(cancellation);
+      await git.WaitForExitAsync(cancellation);
+      if(git.ExitCode != 0) throw new IOException($"Could not list the changed files of {Root}: {await error}");
+      return [.. (await output).Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase)
+                               .Where(it => File.Exists(Path.Combine(Root, it)) && File.GetLastWriteTimeUtc(Path.Combine(Root, it)) >= sinceUtc)];
+   }
+
    public async Task Remove(TrustedRepositories trusted)
    {
       RequireLinkedForRemoval();

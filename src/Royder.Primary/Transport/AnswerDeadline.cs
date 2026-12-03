@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using DotNetAnalysisAndRefactoringMcp.Tools;
 
 namespace Royder.Primary.Transport;
 
@@ -21,5 +22,9 @@ sealed class AnswerDeadline(TimeSpan within)
    /// <summary><paramref name="work"/> finished, or a <see cref="TimeoutException"/> once the deadline has passed.</summary>
    public Task Awaited(Task work, CancellationToken cancel) => work.WaitAsync(Remaining, cancel);
 
-   TimeSpan Remaining => TimeSpan.FromTicks(Math.Max(0, (within - Stopwatch.GetElapsedTime(_started)).Ticks));
+   /// <summary>How long the primary has had the call.</summary>
+   public TimeSpan Elapsed => Stopwatch.GetElapsedTime(_started);
+
+   /// <summary>How long is left until the deadline: what the primary gives the tools it forwards the call to (<see cref="CallersDeadline"/>).</summary>
+   public TimeSpan Remaining => TimeSpan.FromTicks(Math.Max(0, (within - Elapsed).Ticks));
 }

@@ -206,6 +206,25 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
       finally { _changes.Release(); }
    }
 
+   /// <summary>
+   ///   Ends the private Rider at once, saving nothing (<see cref="SharedRiderHost.EndAtOnceAsync"/>), and takes every
+   ///   worktree open in it out of use: each opens again, cold, at its next call. For an edit Rider is still applying past
+   ///   its time, <paramref name="why"/>, which would otherwise land whenever Rider got to it.
+   /// </summary>
+   /// <remarks>
+   ///   Not under the lock of the other changes (<c>_changes</c>), which a close stuck on the Rider being ended can hold
+   ///   for minutes. The maintenance closes the worktrees once no call holds them, as it closes one whose open failed.
+   /// </remarks>
+   public async Task EndThePrivateRiderAtOnce(string why)
+   {
+      log.LogWarning("Ending the private Rider at once: {Why}", why);
+      await host.EndAtOnceAsync(CancellationToken.None);
+      foreach(var worktree in _open.Values) worktree.EndedWithItsRider();
+      // Each would wait out its warm-up's 15 minutes for the ended Rider's backend; the next call starts one anew.
+      foreach(var starting in _starting.Values) starting.Cancel();
+      log.LogWarning("Ended the private Rider: its {Count} worktrees open again at their next calls.", _open.Count);
+   }
+
    public async Task YieldToOrdinaryRider(string root, CancellationToken cancel)
    {
       if(!_open.ContainsKey(root) && !_starting.Keys.Any(it => RegisteredWorktree.SamePath(it.Root, root))) return;

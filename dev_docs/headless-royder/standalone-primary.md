@@ -162,10 +162,27 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 - Every tool call is answered within `answerWithinSeconds`, 55 by default, since Claude Code gives up on an MCP call
   after 60 seconds and then tells the agent only "The operation timed out.". A cold open still running by then answers
   that the solution is still opening, how long the warm-up has run and what it waits for, such as Rider indexing it,
-  and only the warm-up continues. A call Rider is still working on answers that
-  it goes on in Rider: an edit in it still lands. The 60 seconds is Claude Code's default per-request limit for an
-  HTTP server; `MCP_TOOL_TIMEOUT`, or a `timeout` on the server's entry in `.mcp.json`, raises it. The tooling owner
-  kept the default (2026-11-24): "still opening, retry" tells an agent more than a long wait.
+  and only the warm-up continues. A lookup Rider is still working on answers that it goes on in Rider. The 60 seconds
+  is Claude Code's default per-request limit for an HTTP server; `MCP_TOOL_TIMEOUT`, or a `timeout` on the server's
+  entry in `.mcp.json`, raises it. The tooling owner kept the default (2026-11-24): "still opening, retry" tells an
+  agent more than a long wait.
+- An edit is never answered as failed, or unanswered, while it can still land (since 2026-12-03; CLAUDE.md's "An edit
+  that runs out of time"). The primary gives the tools what is left of its deadline in the call's `_meta`, and they
+  cancel an edit Rider hasn't begun by then, which never begins, and say so. An edit they haven't answered by the
+  deadline Rider has begun: the answer says it may still land, and where: the files the call names, and any other it
+  changes, such as those that use the symbol it renames. An edit tool's definition says it is one, in its `_meta`.
+  - **In an ordinary Rider,** which the primary never ends, the edit may land at any time.
+  - **In the private Rider,** the tools answer at 120 seconds that Rider is still applying it, and the primary then
+    ends the private Rider at once, `abandon.request`, its supervisor ending every process of its job: none of the
+    edit can land later. Not the JVM's exit, `stop.request`, which saves the documents Rider holds unsaved, part of
+    the edit among them; nor ending the one backend, which on 2026-12-02 left every later close in the private Rider
+    timing out for 16 minutes. Every worktree it had open opens again, cold, at its next call. The primary also ends
+    it for an edit the private Rider doesn't answer at all, by its HTTP client's 150 seconds.
+  - **How it ended** is told once, in a text block of its own after the next answer for the worktree, whatever tool
+    that is of (`LateEditOutcomes`): Rider's answer, or that the primary ended the private Rider, with the files in
+    the worktree written since the edit was sent, by `git ls-files --modified --others` and their write times.
+  - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
+    and every close goes through it.
 - A call a Rider's port refuses is sent again each second, for up to 40 seconds: a refused connection delivered nothing.
   The port is served by the first of a Rider's backends, and when its solution closes, another backend's watchdog takes
   it over up to 30 seconds later. Until 2026-12-02 the agent got "No connection could be made because the target
@@ -241,7 +258,10 @@ creates a disposable repository and exercises the public HTTP endpoint.
 It checks two racing first calls, generated source references in each worktree, independent removal and replacement,
 and release of the final idle host. Include `--main-checkout` to exercise a real rename in the main checkout, check
 its existing project settings byte-for-byte and timestamp-for-timestamp, and verify that a removal request leaves
-it open. Run with `--check-timeout` to verify a timed-out cold edit never executes. `--check-solution-edit` verifies that a project added to an open solution's file
+it open. Run with `--check-timeout` to verify a timed-out cold edit never executes, and that an edit the private Rider
+is still applying past its timeout ends with the private Rider, lands nowhere, and is told of in the next answer: its
+primary runs with `DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS=allowed`, which the private Rider
+inherits, so that the call can hold Rider's main thread and shorten its timeout by its `_meta`. `--check-solution-edit` verifies that a project added to an open solution's file
 joins the others. `--check-global-settings` verifies, with an everyday APPDATA of its own, that the private Rider
 applies the everyday global settings over the file they inject.
 
