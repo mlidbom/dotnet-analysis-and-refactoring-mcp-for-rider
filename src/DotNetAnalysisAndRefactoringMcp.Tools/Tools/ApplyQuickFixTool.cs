@@ -59,7 +59,7 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
       {
          var result = Prepare(arguments);
 
-         return result is Func<object> apply ? scope.MainReadAction(apply) : scope.Value(result);
+         return result is Func<object> apply ? execution.ThenOnMainThread(scope, apply) : scope.Value(result);
       });
 
    object Prepare(JObject arguments)

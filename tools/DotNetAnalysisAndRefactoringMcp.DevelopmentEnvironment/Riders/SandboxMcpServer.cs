@@ -102,6 +102,18 @@ public sealed class SandboxMcpServer
       return text;
    }
 
+   /// <summary>
+   ///   Calls <paramref name="tool"/> with <paramref name="meta"/> as the call's <c>_meta</c>, such as the caller's
+   ///   deadline, and returns its whole answer: its text, whether it is an error, and its own <c>_meta</c>.
+   /// </summary>
+   public ToolAnswer CallWithMeta(string tool, object arguments, JsonObject meta)
+   {
+      var result = Send("tools/call", new JsonObject { ["name"] = tool, ["arguments"] = JsonSerializer.SerializeToNode(arguments), ["_meta"] = meta });
+      return new ToolAnswer(string.Join("\n", result.GetProperty("content").EnumerateArray().Select(it => it.GetProperty("text").GetString())),
+                            result.TryGetProperty("isError", out var isError) && isError.GetBoolean(),
+                            result.TryGetProperty("_meta", out var answersMeta) ? answersMeta : null);
+   }
+
    /// <summary>A tool's answer in its JSON form, which the call's arguments ask for with format: "json", parsed.</summary>
    public JsonNode Json(string tool, object arguments) => JsonNode.Parse(CallTool(tool, arguments))!;
 

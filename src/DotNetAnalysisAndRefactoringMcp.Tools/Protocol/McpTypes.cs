@@ -63,15 +63,21 @@ public class ToolDefinition
    public object Annotations { get; set; }
 
    /// <summary>
-   ///   MCP's <c>_meta</c>: what particular clients read about the tool. So far only Claude Code's
-   ///   <c>anthropic/alwaysLoad</c>, for an <see cref="IMcpAlwaysLoadedTool"/>.
+   ///   MCP's <c>_meta</c>: what particular clients read about the tool. Claude Code's <c>anthropic/alwaysLoad</c>, for
+   ///   an <see cref="IMcpAlwaysLoadedTool"/>, and <see cref="EditCall.EditsFilesKey"/>, for an <see cref="IMcpEditTool"/>,
+   ///   which the standalone primary reads.
    /// </summary>
    [JsonProperty("_meta", NullValueHandling = NullValueHandling.Ignore)]
    public object Meta { get; set; }
 
-   /// <summary>The <c>_meta</c> of <paramref name="tool"/>: none, unless Claude Code is to load it up front.</summary>
-   public static JObject MetaOf(IMcpTool tool) =>
-      tool is IMcpAlwaysLoadedTool ? new JObject { ["anthropic/alwaysLoad"] = true } : null;
+   /// <summary>The <c>_meta</c> of <paramref name="tool"/>: none, unless Claude Code is to load it up front, or it edits files.</summary>
+   public static JObject MetaOf(IMcpTool tool)
+   {
+      var meta = new JObject();
+      if(tool is IMcpAlwaysLoadedTool) meta["anthropic/alwaysLoad"] = true;
+      if(tool is IMcpEditTool) meta[EditCall.EditsFilesKey] = true;
+      return meta.Count == 0 ? null : meta;
+   }
 }
 
 public class CallToolResult
@@ -81,6 +87,10 @@ public class CallToolResult
 
    [JsonProperty("isError")]
    public bool IsError { get; set; }
+
+   /// <summary>MCP's <c>_meta</c> of the result, such as <see cref="EditCall.UnfinishedKey"/>, which the standalone primary reads.</summary>
+   [JsonProperty("_meta", NullValueHandling = NullValueHandling.Ignore)]
+   public JObject Meta { get; set; }
 }
 
 public class ContentBlock

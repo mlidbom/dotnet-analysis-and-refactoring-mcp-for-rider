@@ -308,6 +308,23 @@ Other `IMcpWriteTool` implementations retain main-thread write dispatch. Each
 request has a solution-bound lifetime and a 120-second timeout; termination
 cancels queued work and requests interruption of active background reads.
 
+### An edit that runs out of time (`EditCall`, since 2026-12-03)
+
+Royder never tells an agent that an edit failed, or went unanswered, while it can still land. Ending a call's
+lifetime stops what the call still waits for, not a refactoring Rider is running: on 2026-12-02 a rename hung four
+minutes on Rider's main thread, in `MakeWritable`, waiting for Rider's frontend, after its call had timed out.
+
+- `McpToolExecution` knows whether a call's work has begun on Rider's main thread (`OnMainThread`,
+  `UnderTheWriteLock`, `ThenOnMainThread` for `ReadThenMain`'s continuation). `CancelUnlessBegunOnTheMainThread`
+  decides it atomically against the work's beginning: cancelled work never begins.
+- An edit (`EditCall`: an `IMcpEditTool`'s call that isn't a dry run) not begun by the caller's deadline less 5
+  seconds is cancelled and answered so (`UnfinishedEdit`, `CancelledBeforeItBegan`). The standalone primary gives
+  its deadline in the call's `_meta` (`CallersDeadline`); other callers are taken to wait 55 seconds. One begun goes
+  on, and is answered at 120 seconds as still being applied, saying where it may land (`StillBeingApplied`).
+- Both answers carry `_meta` `dev.magnus.royder/unfinishedEdit`, and edit tools' definitions carry
+  `dev.magnus.royder/editsFiles`: the primary reads them. It compiles `EditCall.cs` and `CallersDeadline.cs` in.
+- The primary: see "Call and removal behavior" in `dev_docs/headless-royder/standalone-primary.md`.
+
 ### Getting PSI files
 `IPsiSourceFile.GetPrimaryPsiFile()` does not exist. For language-agnostic access:
 ```csharp
@@ -455,7 +472,7 @@ src/DotNetAnalysisAndRefactoringMcp/   # THE HOST: what Rider loads; a change he
     IMcpSolution.cs                    # An open solution as one request sees it: what of it outlives a tools build
     ToolFailure.cs                     # One-line crash text
 src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between calls; same namespaces as before the split
-  McpToolExecution.cs                  # Interruptible PSI reads and read-then-main-thread continuations
+  McpToolExecution.cs                  # Interruptible PSI reads, main-thread work, and whether it has begun (an edit before it is cancellable)
   Indexing.cs                          # ReSharper's indexing of a solution: whether it runs, a wait until it's done
   CorruptedCaches.cs                   # Whether Rider's caches of a solution are corrupted, which /health, every answer and inspect_code say
   JsonOf.cs                            # JSON of the tools' objects without Newtonsoft's type caches, [JsonProperty] names
@@ -539,6 +556,9 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     McpTools.cs                        # The tools a solution is served with, created anew for every request
     FileArguments.cs                   # filePath / filePaths / symbols[].filePath / renames[].filePath of a call
     ToolCall.cs                        # One call's flow: disk sync, stale-file refusal, dispatch by kind, timeout, notes
+    EditCall.cs                        # A call that edits files, not a dry run: where its edit may land; the _meta keys. Compiled into the primary
+    CallersDeadline.cs                 # How long the caller waits, from the call's _meta: an edit not begun by then is cancelled. Compiled into the primary
+    UnfinishedEdit.cs                  # An edit's call ending before its edit: cancelled before it began, or still being applied
     IMcpTool.cs                        # Tool interface: Name, Description, InputSchema, Execute
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)
     IMcpMainThreadTool.cs              # Marker: main thread, read lock, as Rider runs a refactoring

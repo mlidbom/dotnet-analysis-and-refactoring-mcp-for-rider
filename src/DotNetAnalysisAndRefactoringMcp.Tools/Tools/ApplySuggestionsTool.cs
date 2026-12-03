@@ -220,7 +220,7 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
 
                var text = FixText(instance);
                pass.Unreadable = unreadableFixes.Line;
-               return scope.MainReadAction(() =>
+               return execution.ThenOnMainThread(scope, () =>
                {
                   // Scoped actions manage their own writes and may run analysis between transactions.
                   pass.TypeName = typeName;

@@ -37,7 +37,11 @@ sealed class LocalSolution(IMcpServer server, IMcpSolution solution) : OpenSolut
 
       try
       {
-         return request.ToolAnswer(new ToolCall(_solution, called).Answer(arguments));
+         return request.ToolAnswer(new ToolCall(_solution, called, CallersDeadline.Of(request.Params), FaultsForSpecifications.Of(request.Params)).Answer(arguments));
+      }
+      catch(UnfinishedEdit unfinished)
+      {
+         return request.ToolError(unfinished.Message, unfinished.Meta);
       }
       catch(Exception exception)
       {

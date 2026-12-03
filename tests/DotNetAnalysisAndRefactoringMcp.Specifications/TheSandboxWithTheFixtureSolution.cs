@@ -57,6 +57,8 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
          _solutionFolder = Path.Combine(sandbox.SolutionsFolder, SolutionName);
          FixtureSolutionCopy.MakeIn(_solutionFolder);
          Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString());
+         // A specification's call may hold Rider's main thread, and have a shorter timeout, by its _meta.
+         Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS", "allowed");
          sandbox.Start(PathOf(SolutionFile));
          WaitUntilTheSolutionResolves();
          WaitUntilTheSourceGeneratorsRan();

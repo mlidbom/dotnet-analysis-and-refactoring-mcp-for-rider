@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,7 +11,6 @@ using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
-using JetBrains.ReSharper.Psi.Transactions;
 using JetBrains.Util;
 using JetBrains.Util.Logging;
 using Newtonsoft.Json.Linq;
@@ -27,7 +27,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///   <c>McpServerComponent</c>. What it needs to outlive the build, such as the disk sync's memory, the host holds in
 ///   <paramref name="solution"/>.
 /// </remarks>
-sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
+sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline deadline, FaultsForSpecifications faults)
 {
    /// <summary>How long a call may take before it is answered with a timeout, and its work is asked to stop.</summary>
    public const int TimeoutSeconds = 120;
@@ -42,40 +42,91 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
    readonly UnsavedDocuments _unsaved = new(solution.Solution);
    readonly IMcpSolution _solution = solution;
    readonly IMcpTool _tool = tool;
+   readonly CallersDeadline _deadline = deadline;
+   readonly FaultsForSpecifications _faults = faults;
 
    /// <summary>The tool's answer to <paramref name="arguments"/>, as text. The call's <see cref="ToolCallRecord"/> is appended before it returns.</summary>
+   /// <exception cref="UnfinishedEdit">An edit's call that ended before its edit did.</exception>
    public string Answer(JObject arguments)
    {
       var record = ToolCallRecord.OfACall(_solution, _tool);
       return record.Records(() => AnswerAsync(arguments, record)).GetAwaiter().GetResult();
    }
 
+   /// <summary>
+   ///   The answer, once the work is done, or once it has run out of time. An edit that Rider hasn't begun on its main
+   ///   thread by <see cref="CallersDeadline.EditMustBeginWithin"/> is cancelled, and never begins. One it has begun goes
+   ///   on, and is answered as still being applied if it hasn't ended by <see cref="TimeoutSeconds"/>: it may still land.
+   /// </summary>
+   /// <remarks>
+   ///   Until 2026-12-03 an edit that ran out of time was answered as having timed out, like a read, while Rider could
+   ///   still begin it, or was still applying it. On 2026-12-02 a rename's call so answered after 120 seconds while the
+   ///   rename hung on Rider's main thread for four minutes, waiting for Rider's frontend: it could have landed over
+   ///   what the agent did after.
+   /// </remarks>
    async Task<string> AnswerAsync(JObject arguments, ToolCallRecord record)
    {
       using var request = Lifetime.Define(_solution.Lifetime, $"DotNetAnalysisAndRefactoringMcp.{_tool.Name}");
-      using var timer = new CancellationTokenSource();
-      var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution);
+      var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution, _faults.HoldTheMainThread);
       var task = RunAsync(arguments, execution, record);
       // A call that times out goes on until it notices its lifetime ended, on the build it started on.
       var running = _solution.KeepTheBuildLoaded();
       _ = task.ContinueWith(_ => running.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-      var timeout = Task.Delay(TimeSpan.FromSeconds(TimeoutSeconds), timer.Token);
 
-      if(await Task.WhenAny(task, timeout).ConfigureAwait(false) != task)
+      var edit = EditCallOf(arguments);
+      var editMustBeginWithin = _deadline.EditMustBeginWithin < _faults.Timeout ? _deadline.EditMustBeginWithin : _faults.Timeout;
+      if(edit != null && !await EndsWithin(task, editMustBeginWithin, record).ConfigureAwait(false) && execution.CancelUnlessBegunOnTheMainThread())
       {
          request.Terminate();
-         // As text: an exception kept keeps loaded every build its stack trace runs through.
-         _ = task.ContinueWith(completed => Log.Warn($"DotNetAnalysisAndRefactoringMcp: '{_tool.Name}' failed after timing out: {completed.Exception}"),
-                               CancellationToken.None,
-                               TaskContinuationOptions.OnlyOnFaulted,
-                               TaskScheduler.Default);
-         throw new TimeoutException($"Timed out after {TimeoutSeconds}s processing '{_tool.Name}'. "
+         // It ended as it was cancelled, without Rider's main thread: such as refused, for a file Rider hadn't reloaded.
+         if(task is { IsCompleted: true, IsFaulted: false, IsCanceled: false })
+            return JsonOf.Text(task.Result);
+
+         LogWhenItFails(task, "being cancelled before it began");
+         throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan,
+                                  $"Cancelled: Rider hadn't begun this edit {Seconds(record.SinceItBegan)} after Royder took up the call, and now never will: "
+                                + "nothing was changed. Rider is busy: try again in a minute.");
+      }
+
+      if(!await EndsWithin(task, _faults.Timeout, record).ConfigureAwait(false))
+      {
+         request.Terminate();
+         LogWhenItFails(task, "timing out");
+         if(edit != null)
+            throw new UnfinishedEdit(EditCall.StillBeingApplied,
+                                     $"Rider began this edit and is still applying it, {Seconds(record.SinceItBegan)} after Royder took up the call. It may still land, "
+                                   + $"{edit.WhereItMayLand(_solution.Root.Relative)}: nothing in Royder can stop it in this Rider. Change none of those files "
+                                   + "until it has landed, and before repeating it, check whether it did (git status).");
+
+         throw new TimeoutException($"Timed out after {Seconds(_faults.Timeout)} processing '{_tool.Name}'. "
                                   + "The IDE may be busy indexing or performing another operation.");
       }
 
-      timer.Cancel();
       return JsonOf.Text(await task.ConfigureAwait(false));
    }
+
+   /// <summary>Whether <paramref name="task"/> ends within <paramref name="within"/> of the call's beginning, by its <paramref name="record"/>'s clock.</summary>
+   static async Task<bool> EndsWithin(Task task, TimeSpan within, ToolCallRecord record)
+   {
+      var left = within - record.SinceItBegan;
+      if(task.IsCompleted || left <= TimeSpan.Zero)
+         return task.IsCompleted;
+
+      using var timer = new CancellationTokenSource();
+      var ended = await Task.WhenAny(task, Task.Delay(left, timer.Token)).ConfigureAwait(false) == task;
+      timer.Cancel();
+      return ended;
+   }
+
+   /// <summary>Logs the failure of the call's work, which goes on after the call was answered <paramref name="after"/>.</summary>
+   void LogWhenItFails(Task task, string after) =>
+      // As text: an exception kept keeps loaded every build its stack trace runs through.
+      _ = task.ContinueWith(completed => Log.Warn($"DotNetAnalysisAndRefactoringMcp: '{_tool.Name}' failed after {after}: {completed.Exception}"),
+                            CancellationToken.None,
+                            TaskContinuationOptions.OnlyOnFaulted,
+                            TaskScheduler.Default);
+
+   static string Seconds(TimeSpan time) => $"{time.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s";
 
    Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record) =>
       _tool is IMcpEditBatchTool batching && batching.IsABatch(arguments)
@@ -146,37 +197,9 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
       {
          IMcpAsyncTool asyncTool => asyncTool.ExecuteAsync(arguments, execution),
          IMcpMainThreadTool      => execution.OnMainThread(_tool.Name, () => _tool.Execute(arguments)),
-         IMcpWriteTool           => WriteAsync(arguments, execution.Lifetime),
+         IMcpWriteTool           => execution.UnderTheWriteLock(_tool.Name, _tool is IMcpSelfTransactingWriteTool, () => _tool.Execute(arguments)),
          _                       => execution.Read(() => _tool.Execute(arguments)),
       };
-
-   Task<object> WriteAsync(JObject arguments, Lifetime lifetime) =>
-      _locks.ExecuteOrQueueReadLockAsync(lifetime,
-                                         $"DotNetAnalysisAndRefactoringMcp.{_tool.Name}",
-                                         () =>
-                                         {
-                                            object result = null;
-                                            _locks.ExecuteWithWriteLock(() =>
-                                            {
-                                               if(!lifetime.IsAlive)
-                                                  throw new OperationCanceledException();
-
-                                               var psiServices = _solution.Solution.GetPsiServices();
-                                               psiServices.Files.CommitAllDocuments();
-                                               if(_tool is IMcpSelfTransactingWriteTool)
-                                               {
-                                                  result = _tool.Execute(arguments);
-                                               } else
-                                               {
-                                                  using var transaction = PsiTransactionCookie.CreateAutoCommitCookieWithCachesUpdate(
-                                                     psiServices,
-                                                     $"DotNetAnalysisAndRefactoringMcp.{_tool.Name}");
-                                                  result = _tool.Execute(arguments);
-                                               }
-                                            });
-
-                                            return result;
-                                         });
 
    /// <summary>
    ///   Whether ReSharper is indexing as the tool's work begins, for longer than
@@ -197,7 +220,10 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool)
    ///   before it answers: Rider saves them a while later, and a build started right after the answer built the text
    ///   before the edit.
    /// </summary>
-   bool EditsFiles(JObject arguments) => _tool is IMcpEditTool && arguments["dryRun"]?.Value<bool>() != true;
+   bool EditsFiles(JObject arguments) => EditCallOf(arguments) != null;
+
+   /// <summary>The call, if it edits files: an edit tool's, and not a dry run.</summary>
+   EditCall EditCallOf(JObject arguments) => _tool is IMcpEditTool ? EditCall.OfAnEditTool(arguments) : null;
 
    /// <summary>Why an edit tool may not run: an edit applied to Rider's old copy of a file would be saved over the newer text on disk.</summary>
    string Refusal(DiskReport disk, JObject arguments)
