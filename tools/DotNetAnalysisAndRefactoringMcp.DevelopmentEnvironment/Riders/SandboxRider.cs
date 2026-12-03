@@ -141,6 +141,18 @@ public sealed class SandboxRider
 
    public bool IsRunning => RunningProcess() is not null;
 
+   /// <summary>
+   ///   Deletes ReSharper's caches in the sandbox, its solutions' and its shell's, such as its database of the assemblies
+   ///   it has read: it starts as a Rider with a new profile does, as the standalone primary's private Rider does after
+   ///   each update of the primary. The next start builds them again.
+   /// </summary>
+   public void DeleteReSharpersCaches()
+   {
+      if(IsRunning) throw new InvalidOperationException($"{Name} runs: stop it before deleting its caches.");
+      var caches = Path.Combine(_root, "system", "resharper-host");
+      if(Directory.Exists(caches)) Directory.Delete(caches, recursive: true);
+   }
+
    /// <summary>The sandbox's frontend process, unless it isn't running: everyday Riders run the same executable.</summary>
    public int? ProcessId => RunningProcess()?.Id;
 

@@ -19,9 +19,11 @@ static class Program
                           sandbox start [<solution>]  Starts the sandbox Rider, opens the solution, waits until its MCP server
                                                       answers on port 23841 with the solution indexed
                           sandbox stop                Closes the sandbox Rider
-                          sandbox run <solution> <program> [arguments...]
+                          sandbox run [--without-caches] <solution> <program> [arguments...]
                                                       Installs the working tree's build, opens the solution, runs the
-                                                      program and closes Rider, holding the sandbox turn throughout
+                                                      program and closes Rider, holding the sandbox turn throughout;
+                                                      --without-caches deletes ReSharper's caches before the start, as a
+                                                      new profile, such as each update of the standalone primary's, has none
                           sandbox status              Whether it runs, its windows on the desktop nobody sees, what its MCP
                                                       server answers
                           sandbox install             Builds the working tree and puts it in the sandbox: only the tools,
@@ -74,18 +76,11 @@ static class Program
          case ["sandbox", "stop"]:
             InTheSandboxTurn("sandbox stop", sandbox.Stop);
             break;
+         case ["sandbox", "run", "--without-caches", var solution, var program, .. var commandArguments]:
+            RunInTheSandbox(sandbox, rider, solution, program, commandArguments, withoutCaches: true);
+            break;
          case ["sandbox", "run", var solution, var program, .. var commandArguments]:
-            InTheSandboxTurn("sandbox run", () =>
-            {
-               try
-               {
-                  sandbox.Stop();
-                  sandbox.Install(PluginBuild.FromTheWorkingTree(rider));
-                  sandbox.Start(Path.GetFullPath(solution));
-                  ExternalCommand.Run(program, commandArguments, Environment.CurrentDirectory);
-               }
-               finally { sandbox.Stop(); }
-            });
+            RunInTheSandbox(sandbox, rider, solution, program, commandArguments, withoutCaches: false);
             break;
          case ["sandbox", "status"]:
             foreach(var line in sandbox.Status()) Console.WriteLine(line);
@@ -151,6 +146,25 @@ static class Program
       using var turn = SandboxTurn.Take($"the development tools' {command} in {RepositoryRoot.Folder}");
       change();
    }
+
+   /// <summary>
+   ///   Installs the working tree's build in the sandbox, opens <paramref name="solution"/> there, runs
+   ///   <paramref name="program"/> and stops the sandbox, holding the sandbox turn throughout. With
+   ///   <paramref name="withoutCaches"/>, ReSharper's caches are deleted before the start, as a new profile has none.
+   /// </summary>
+   static void RunInTheSandbox(SandboxRider sandbox, RiderInstallation rider, string solution, string program, string[] commandArguments, bool withoutCaches) =>
+      InTheSandboxTurn("sandbox run", () =>
+      {
+         try
+         {
+            sandbox.Stop();
+            sandbox.Install(PluginBuild.FromTheWorkingTree(rider));
+            if(withoutCaches) sandbox.DeleteReSharpersCaches();
+            sandbox.Start(Path.GetFullPath(solution));
+            ExternalCommand.Run(program, commandArguments, Environment.CurrentDirectory);
+         }
+         finally { sandbox.Stop(); }
+      });
 
    /// <summary>
    ///   Calls <paramref name="tool"/> on the sandbox's MCP server, as an agent's client does, and prints its answer, and
