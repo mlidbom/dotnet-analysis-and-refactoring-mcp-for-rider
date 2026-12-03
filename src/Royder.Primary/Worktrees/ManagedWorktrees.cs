@@ -207,7 +207,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
    }
 
    /// <summary>
-   ///   Ends the private Rider at once, saving nothing (<see cref="SharedRiderHost.EndAtOnceAsync"/>), and takes every
+   ///   Ends the private Rider at once, saving nothing (<see cref="IPrivateRider.EndAtOnceAsync"/>), and takes every
    ///   worktree open in it out of use: each opens again, cold, at its next call. For an edit Rider is still applying past
    ///   its time, <paramref name="why"/>, which would otherwise land whenever Rider got to it.
    /// </summary>

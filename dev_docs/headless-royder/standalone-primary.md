@@ -171,7 +171,7 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   cancel an edit Rider hasn't begun by then, which never begins, and say so. An edit they haven't answered by the
   deadline Rider has begun: the answer says it may still land, and where: the files the call names, and any other it
   changes, such as those that use the symbol it renames. An edit tool's definition says it is one, in its `_meta`.
-  An edit is not sent with less than a second of the deadline left, as after a warm-up that took nearly all of it:
+  An edit is not sent with less than half a second of the deadline left, as after a warm-up that took nearly all of it:
   the answer says so, and that nothing was changed.
   - **In an ordinary Rider,** which the primary never ends, the edit may land at any time.
   - **In the private Rider,** the tools answer at 120 seconds that Rider is still applying it, and the primary then

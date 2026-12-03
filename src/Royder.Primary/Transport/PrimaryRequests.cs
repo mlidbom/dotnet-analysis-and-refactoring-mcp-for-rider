@@ -1,4 +1,5 @@
 using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
+using System.Globalization;
 using System.Net.Sockets;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using Newtonsoft.Json;
@@ -28,7 +29,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    ///   The least time left of the deadline an edit is sent to Rider with: the tools answer one Rider hasn't begun within
    ///   half of a short time left, and the answer needs time to arrive.
    /// </summary>
-   static readonly TimeSpan TheLeastTimeLeftToSendAnEdit = TimeSpan.FromSeconds(1);
+   static readonly TimeSpan TheLeastTimeLeftToSendAnEdit = TimeSpan.FromMilliseconds(500);
 
    public async Task<JObject?> Answer(JObject request, CancellationToken cancel)
    {
@@ -258,7 +259,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          JObject Call()
          {
             if(edit != null && deadline.Remaining < TheLeastTimeLeftToSendAnEdit)
-               throw new InvalidOperationException($"Royder didn't send this edit to Rider, with {deadline.Remaining.TotalSeconds:0.0} of the {deadline.Within.TotalSeconds:0} seconds "
+               throw new InvalidOperationException($"Royder didn't send this edit to Rider, with {deadline.Remaining.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} of the {deadline.Within.TotalSeconds:0} seconds "
                                                  + "it has to answer left, too little for Rider to say whether it began it. Nothing was changed: send it again.");
             var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
             meta.Merge(CallersDeadline.Meta(deadline.Remaining));
