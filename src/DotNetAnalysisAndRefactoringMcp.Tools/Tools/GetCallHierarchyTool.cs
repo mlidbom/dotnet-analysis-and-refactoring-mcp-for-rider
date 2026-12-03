@@ -82,7 +82,7 @@ public class GetCallHierarchyTool : IMcpTool
       // One tree, with one node budget, for every overload: the call stays bounded however many overloads a name has.
       ICallTree tree = direction == "outgoing"
                           ? new OutgoingCallTree(scope, maxDepth, new NodeBudget())
-                          : new IncomingCallTree(_solution, scope, maxDepth, new NodeBudget());
+                          : new IncomingCallTree(scope, maxDepth, new NodeBudget());
       foreach(var start in starts)
          tree.Add(start);
 

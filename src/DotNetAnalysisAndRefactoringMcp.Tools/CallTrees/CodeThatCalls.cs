@@ -2,8 +2,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using JetBrains.Application.Progress;
-using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Search;
 
@@ -23,10 +21,9 @@ namespace DotNetAnalysisAndRefactoringMcp.CallTrees;
 public static class CodeThatCalls
 {
    /// <summary>Each caller of <paramref name="callee"/> with its calls in the order written, the callers in the order of their first call's file and line.</summary>
-   public static IEnumerable<(Caller Caller, IReadOnlyList<CallSite> CallSites)> Of(Callee callee, ISolution solution)
+   public static IEnumerable<(Caller Caller, IReadOnlyList<CallSite> CallSites)> Of(Callee callee)
    {
       var callsFound = new List<(Caller Caller, CallSite CallSite)>();
-      var searchDomain = SearchDomainFactory.Instance.CreateSearchDomain(solution, false);
       FindCallsTo(callee.Member, through: null);
       foreach(var superMember in SuperMembers.Of(callee.Member).InSource)
          FindCallsTo(superMember, through: superMember);
@@ -37,20 +34,16 @@ public static class CodeThatCalls
                        .ThenBy(it => it.CallSites[0].Line);
 
       void FindCallsTo(IDeclaredElement member, IDeclaredElement? through) =>
-         solution.GetPsiServices().Finder.FindReferences(
-            member,
-            searchDomain,
-            new FindResultConsumer(result =>
-            {
-               if(result is FindResultReference { Reference: var reference }
-               && CallsInCode.MadeThrough(reference) is { } call
-               && RunsTheCallee(call, through)
-               && Caller.Around(reference.GetTreeNode()) is { } caller
-               && CallSite.Of(reference, call, through) is { } callSite)
-                  callsFound.Add((caller, callSite));
-               return FindExecution.Continue;
-            }),
-            NullProgressIndicator.Create());
+         ReferenceSearch.Find(member, result =>
+         {
+            if(result is FindResultReference { Reference: var reference }
+            && CallsInCode.MadeThrough(reference) is { } call
+            && RunsTheCallee(call, through)
+            && Caller.Around(reference.GetTreeNode()) is { } caller
+            && CallSite.Of(reference, call, through) is { } callSite)
+               callsFound.Add((caller, callSite));
+            return FindExecution.Continue;
+         });
 
       bool RunsTheCallee(Call call, IDeclaredElement? through) => callee.RunsWhen(call.Callee) && !(through != null && call.IsThroughBase);
    }

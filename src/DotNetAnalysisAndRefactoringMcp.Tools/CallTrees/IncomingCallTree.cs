@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using DotNetAnalysisAndRefactoringMcp.Tools.Json;
-using JetBrains.ProjectModel;
 
 namespace DotNetAnalysisAndRefactoringMcp.CallTrees;
 
@@ -23,9 +22,8 @@ namespace DotNetAnalysisAndRefactoringMcp.CallTrees;
 ///   <br/>Until 2026-11-25 the tree was JSON, each file's full path at every node, with no line of code, and took
 ///   a doc comment's <c>cref</c> for a call.
 /// </remarks>
-public sealed class IncomingCallTree(ISolution solution, CallScope scope, int maxDepth, NodeBudget budget) : ICallTree
+public sealed class IncomingCallTree(CallScope scope, int maxDepth, NodeBudget budget) : ICallTree
 {
-   readonly ISolution _solution = solution;
    readonly CallScope _scope = scope;
    readonly int _maxDepth = maxDepth;
    readonly NodeBudget _budget = budget;
@@ -106,7 +104,7 @@ public sealed class IncomingCallTree(ISolution solution, CallScope scope, int ma
    /// <summary>Every caller of the node at this level before the callers of any of them: the nearest callers matter most.</summary>
    void ListCallers(IncomingCallTreeNode node, Callee callee, int depth, IReadOnlyList<Caller> callersAbove)
    {
-      foreach(var (caller, callSites) in CodeThatCalls.Of(callee, _solution))
+      foreach(var (caller, callSites) in CodeThatCalls.Of(callee))
       {
          if(!_scope.Contains(caller))
          {
