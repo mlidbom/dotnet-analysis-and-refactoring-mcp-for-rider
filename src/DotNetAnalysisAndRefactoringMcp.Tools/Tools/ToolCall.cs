@@ -176,11 +176,11 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          return record.Answered(new { error = "The solution is still loading or being indexed, so the answer could miss symbols. Ask again when GET /health says indexing is false." });
 
       var saves = savesTheEdit && EditsFiles(arguments);
-      var unsavedBefore = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
+      var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
       var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
-      var saved = unsavedBefore == null
+      var saved = edit == null
                      ? SavedEdit.Nothing
-                     : await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(unsavedBefore, lifetime)).ConfigureAwait(false);
+                     : await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);
       afterSave?.Invoke(saved);
       var moved = _tool is IMcpFileMovingTool mover && saves
                      ? await record.TimedAsync(ToolCallStep.FileMoves,

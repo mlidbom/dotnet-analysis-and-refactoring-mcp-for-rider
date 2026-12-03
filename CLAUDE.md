@@ -144,7 +144,7 @@ opens it, which empties it, writes the text through to the disk, closes it and d
 empty for more than half a second, and the frontend began writing an edit 0.8 s after the call. Meanwhile Rider's copy can
 go back to the text before the edit, so that it looks saved: the backend takes in a change on disk from the save before,
 at times within 30 ms of the edit. So the call records the documents the edit changes and the text it gives each, from
-ReSharper's notice of every change made in a document transaction, which a reload isn't (`Disk/BeforeAnEdit.cs`), and the
+ReSharper's notice of every change made in a document transaction, which a reload isn't (`Disk/DocumentsOfAnEdit.cs`), and the
 save is judged by that text (`Disk/FileSave.cs`): a
 file that holds the text it held before, reads empty or has the copy beside it isn't written yet, and the waits go on,
 up to 10 s from the save's start, rather than say it doesn't hold the edit. The answer comes once each file holds the
@@ -556,7 +556,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     CacheRepairs.cs                    # ReSharper's caches of files rebuilt from their documents, as its PsiCachesRepairService does
     DiskText.cs                        # Whether a file on disk holds a document's text (line endings, BOM aside)
     UnsavedDocuments.cs                # An edit's documents saved before the answer: through Rider's frontend, waited for
-    BeforeAnEdit.cs                    # The documents unsaved as an edit begins, and a record of those it changes, with their texts
+    DocumentsOfAnEdit.cs               # The documents unsaved as an edit begins, and a record of those it changes, with their texts
     FileSave.cs                        # Rider's save of an edit's text to a file, looked at on disk (FileSaveState): done, writing, not begun, another text
     SafeWrite.cs                       # IntelliJ's safe write, by which the frontend saves a file: name~ beside it, the file empty until written
     DocumentNotSaved.cs                # One that Rider hadn't saved in time, and how its file differed, for the note

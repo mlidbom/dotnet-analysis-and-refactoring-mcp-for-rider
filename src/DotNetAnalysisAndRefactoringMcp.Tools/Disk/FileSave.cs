@@ -23,7 +23,6 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 /// </remarks>
 sealed class FileSave
 {
-   readonly string _editsText;
    readonly DiskText _textBefore;
    readonly Stopwatch _sinceItHeldTheOtherText = new();
    DiskText _otherText;
@@ -33,21 +32,21 @@ sealed class FileSave
    public FileSave(string file, string editsText)
    {
       File = file;
-      _editsText = editsText;
+      EditsText = editsText;
       _textBefore = DiskText.Now(file);
    }
 
    public string File { get; }
 
    /// <summary>The text the edit gave Rider's copy of the document.</summary>
-   public string EditsText => _editsText;
+   public string EditsText { get; }
 
    /// <summary>Looks at the file on disk: whether the save is done, and if it isn't, why.</summary>
    public FileSaveState Look()
    {
       var underWay = SafeWrite.IsUnderWay(File);
       var onDisk = DiskText.Now(File);
-      if(onDisk.Holds(_editsText)) return underWay ? FileSaveState.Writing : FileSaveState.Done;
+      if(onDisk.Holds(EditsText)) return underWay ? FileSaveState.Writing : FileSaveState.Done;
       if(underWay || onDisk.IsEmpty) return FileSaveState.Writing;
       if(onDisk.IsSameAs(_textBefore)) return FileSaveState.NotBegun;
 
@@ -66,5 +65,5 @@ sealed class FileSave
    public TimeSpan HowLongItHasHeldAnotherText => _sinceItHeldTheOtherText.Elapsed;
 
    /// <summary>How the file differs from the edit's text now, or null when it holds it: see <see cref="DiskText.DifferenceFrom"/>.</summary>
-   public string HowTheFileDiffers => DiskText.DifferenceOf(File, _editsText);
+   public string HowTheFileDiffers => DiskText.DifferenceOf(File, EditsText);
 }

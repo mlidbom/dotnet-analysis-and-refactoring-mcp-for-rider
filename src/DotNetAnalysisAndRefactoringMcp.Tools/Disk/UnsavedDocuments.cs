@@ -75,11 +75,11 @@ sealed class UnsavedDocuments
    ///   The documents now, before an edit: those unsaved, which its saving leaves alone, and from now on a record of those
    ///   the edit changes, which <see cref="SaveThoseUnsavedSince"/> saves.
    /// </summary>
-   public async Task<BeforeAnEdit> Now(Lifetime lifetime) =>
+   public async Task<DocumentsOfAnEdit> Now(Lifetime lifetime) =>
       new([.. (await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false)).Select(it => it.Document)], _solution, lifetime);
 
    /// <summary>
-   ///   Saves the documents the edit changed since <paramref name="before"/>, and those unsaved now that weren't then,
+   ///   Saves the documents the edit changed since <paramref name="edit"/>, and those unsaved now that weren't then,
    ///   and returns once Rider's frontend has saved them, or once <see cref="HowLongSavingMayTake"/> passes with none of
    ///   them saved, with those it hadn't, and how their files differed. What Rider saves by itself, until
    ///   <see cref="HowLongRidersOwnSaveMayTake"/> passes with none of them saved, isn't saved again. A saved file that
@@ -89,13 +89,13 @@ sealed class UnsavedDocuments
    ///   Not those unsaved before: their unsaved text is someone's work in progress, such as Magnus's typing in Rider,
    ///   which is his to save.
    /// </remarks>
-   public async Task<SavedEdit> SaveThoseUnsavedSince(BeforeAnEdit before, Lifetime lifetime)
+   public async Task<SavedEdit> SaveThoseUnsavedSince(DocumentsOfAnEdit edit, Lifetime lifetime)
    {
       var saving = Stopwatch.StartNew();
-      var editsTexts = before.EndOfTheEdit();
+      var editsTexts = edit.ChangedByIt();
       var unsavedNow = await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false);
       var edited = editsTexts.Keys.Union(unsavedNow.Select(it => it.Document))
-                             .Where(it => !before.Unsaved.Contains(it) && HasItsFile(it))
+                             .Where(it => !edit.UnsavedAsItBegan.Contains(it) && HasItsFile(it))
                              .ToDictionary(it => it, it => new FileSave(it.Moniker, EditsText(it)));
       var leftByRider = await UnsavedAfter(edited, [.. edited.Keys], HowLongRidersOwnSaveMayTake, saving, lifetime).ConfigureAwait(false);
       var unsaved = leftByRider.Count == 0 ? [] : await SavedByTheFrontend(edited, leftByRider, saving, lifetime).ConfigureAwait(false);

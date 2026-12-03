@@ -9,9 +9,10 @@ using JetBrains.ProjectModel;
 namespace DotNetAnalysisAndRefactoringMcp.Disk;
 
 /// <summary>
-///   The documents of a solution as an edit begins: those unsaved then, whose unsaved text is someone's work in
-///   progress, which the edit's save leaves alone. And from then until the save begins, a record of the documents the
-///   edit changes, each with the text it gives them, through ReSharper's notice of every change to a document.
+///   The documents of one edit's solution that its save must know of: those unsaved as the edit begins, whose unsaved
+///   text is someone's work in progress, which the save leaves alone; and, from then until the save begins, a record of
+///   the documents the edit changes, each with the text it gives them, through ReSharper's notice of every change to a
+///   document.
 /// </summary>
 /// <remarks>
 ///   <para>
@@ -30,7 +31,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///     before, which its file holds.
 ///   </para>
 /// </remarks>
-sealed class BeforeAnEdit
+sealed class DocumentsOfAnEdit
 {
    readonly LifetimeDefinition _recording;
    readonly SolutionDocumentTransactionManager _transactions;
@@ -39,19 +40,19 @@ sealed class BeforeAnEdit
    /// <param name="unsaved">The documents unsaved as the edit begins.</param>
    /// <param name="solution">The solution the edit changes.</param>
    /// <param name="lifetime">The tool call making the edit: the record ends with it at the latest.</param>
-   public BeforeAnEdit(List<IDocument> unsaved, ISolution solution, Lifetime lifetime)
+   public DocumentsOfAnEdit(List<IDocument> unsaved, ISolution solution, Lifetime lifetime)
    {
-      Unsaved = unsaved;
+      UnsavedAsItBegan = unsaved;
       _transactions = solution.GetComponent<SolutionDocumentTransactionManager>();
       _recording = lifetime.CreateNested();
       solution.GetComponent<SolutionDocumentChangeEventsAggregator>().BeforeAnyDocumentChanged.Advise(_recording.Lifetime, Record);
    }
 
    /// <summary>The documents unsaved as the edit began.</summary>
-   public List<IDocument> Unsaved { get; }
+   public List<IDocument> UnsavedAsItBegan { get; }
 
    /// <summary>Ends the record, and returns the documents the edit changed, each with the text it gave it.</summary>
-   public Dictionary<IDocument, string> EndOfTheEdit()
+   public Dictionary<IDocument, string> ChangedByIt()
    {
       _recording.Terminate();
       return _editsTexts.Locked(it => new Dictionary<IDocument, string>(it));

@@ -120,7 +120,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 - **Rider's backend can reload a file it just edited with the text from before the edit, and lose the edit**
   (royder-read-while-rider-writes, 2026-12-03). It takes in a change on disk from the save before as late as 24 ms
-  after the next edit, outside any document transaction (`Disk/BeforeAnEdit.cs`). Before the save waited for its files, in one of two runs of
+  after the next edit, outside any document transaction (`Disk/DocumentsOfAnEdit.cs`). Before the save waited for its files, in one of two runs of
   `When_renaming_the_parameters_of_a_method_a_call_each` against the old save code, the eighth rename never reached
   the file: its answer warned that the file held the text before it, and every later rename landed at the wrong place.
   Since then, with each answer waiting until the file holds its edit, no edit was lost in six full runs of the

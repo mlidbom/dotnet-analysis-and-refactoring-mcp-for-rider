@@ -65,11 +65,10 @@ sealed class DiskText
    {
       if(_text == null) return $"the file can't be read: {_whyUnreadable}";
 
-      var onDisk = _text;
       var inRider = Normalized(text);
-      if(onDisk == inRider) return null;
+      if(_text == inRider) return null;
 
-      var diskLines = onDisk.Split('\n');
+      var diskLines = _text.Split('\n');
       var riderLines = inRider.Split('\n');
       var line = Enumerable.Range(0, Math.Max(diskLines.Length, riderLines.Length)).First(it => LineOf(diskLines, it) != LineOf(riderLines, it));
       return $"from line {line + 1}: {Quoted(LineOf(diskLines, line))} on disk, {Quoted(LineOf(riderLines, line))} in Rider";
