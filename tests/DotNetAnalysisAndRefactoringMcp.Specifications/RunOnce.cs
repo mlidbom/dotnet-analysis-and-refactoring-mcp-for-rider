@@ -7,7 +7,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 /// <remarks>
 ///   A setup that failed fails every specification of the class with its exception, rather than running again on what it
 ///   left behind. Run again, a batch of renames whose first run had renamed a class with its file met that file, and its
-///   conflict hid the first run's failure (2026-12-03).
+///   conflict hid the first run's failure (2026-12-03).<br/>
+///   todo:compze: Compze.xUnitBDD could offer this to every repository's specifications (topic
+///   6aea60b246a1479ba1817086f8ef08f2); once it does, use its and delete this type.
 /// </remarks>
 sealed class RunOnce<T>
 {
