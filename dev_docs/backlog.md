@@ -132,6 +132,19 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   was the wrong way: from then on every close in that private Rider timed out at 180 s, the worktree's reopen waited
   behind them for 16 minutes, and only `stop.request` (21:10:37) cleared it, the new Rider opening it at once. A stuck
   backend is to be ended by stopping its private Rider, or by a close the primary makes able to end a stuck one.
+  **Since 2026-12-03 no agent is told such an edit failed, or went unanswered, while it can still land** (CLAUDE.md's
+  "An edit that runs out of time"): an edit Rider hasn't begun by the caller's deadline is cancelled, and one still
+  being applied at 120 seconds ends the private Rider at once (`abandon.request`, not `stop.request`, whose JVM exit
+  saves Rider's unsaved documents). In a desktop Rider the agent is told it may land at any time. Reproduced with a
+  main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file, which has the frontend ask
+  whether to make it writable, didn't hang the sandbox Rider. Still to do, from the first two points above: the files
+  an edit saved count as changes on disk for the next call's sync, and an edit goes on after a rescan the frontend
+  hasn't answered.
+- **A rename that changes a read-only file leaves it unsaved, and a copy of it named with a `~` beside it**
+  (timed-out-edits, 2026-12-03, `tests/live_stuck_edit.py`). The rename of `Circle` with `Drawing.cs` read-only answered
+  in 13 s that Rider hadn't saved `Drawing.cs`, after waiting 10 s for it, and left `Drawing.cs~`, untracked, in the
+  worktree. An edit could refuse a read-only file it names before it begins, and say which; one it reaches through
+  references only Rider knows of.
 
 - **The primary package's catalog capture once found no connection to its private Rider** (royder-agent-rep,
   2026-12-03). `ManagedRider.ps1` connects to the built-in port and checks with `Get-NetTCPConnection` that the
