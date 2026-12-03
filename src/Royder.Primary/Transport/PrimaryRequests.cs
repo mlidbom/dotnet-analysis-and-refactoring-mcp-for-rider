@@ -187,14 +187,15 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
 
       /// <summary>
       ///   The answer <paramref name="answering"/> gives, an error's included, with the outcomes not yet told of edits in
-      ///   the worktree at <paramref name="workTree"/> (<see cref="LateEditOutcomes"/>).
+      ///   the worktree at <paramref name="workTree"/> (<see cref="LateEditOutcomes"/>): unless the call asks for the
+      ///   JSON form, which a program reads, such as the symbol linker, whose contract has no such block.
       /// </summary>
       async Task<JObject> WithLateEditOutcomes(string workTree, Func<Task<JObject>> answering)
       {
          JObject answer;
          try { answer = await answering(); }
          catch(Exception ex) when(!cancel.IsCancellationRequested) { answer = Rpc.ToolResult(id, ex.GetBaseException().Message, true); }
-         return outcomes.AddedTo(answer, workTree);
+         return string.Equals((string?)arguments["format"], "json", StringComparison.OrdinalIgnoreCase) ? answer : outcomes.AddedTo(answer, workTree);
       }
 
       /// <summary>

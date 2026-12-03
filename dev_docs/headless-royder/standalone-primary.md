@@ -179,8 +179,9 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
     timing out for 16 minutes. Every worktree it had open opens again, cold, at its next call. The primary also ends
     it for an edit the private Rider doesn't answer at all, by its HTTP client's 150 seconds.
   - **How it ended** is told once, in a text block of its own after the next answer for the worktree, whatever tool
-    that is of (`LateEditOutcomes`): Rider's answer, or that the primary ended the private Rider, with the files in
-    the worktree written since the edit was sent, by `git ls-files --modified --others` and their write times.
+    that is of, but for one in the JSON form, which programs such as the symbol linker read (`LateEditOutcomes`):
+    Rider's answer, or that the primary ended the private Rider, with the files in the worktree written since the edit
+    was sent, by `git ls-files --modified --others` and their write times.
   - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
     and every close goes through it.
 - A call a Rider's port refuses is sent again each second, for up to 40 seconds: a refused connection delivered nothing.
