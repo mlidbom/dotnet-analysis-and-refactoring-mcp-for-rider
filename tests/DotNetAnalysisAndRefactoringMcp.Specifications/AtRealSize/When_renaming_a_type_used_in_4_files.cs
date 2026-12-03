@@ -24,9 +24,9 @@ public class When_renaming_a_type_used_in_4_files(TheSandboxWithTheFixtureSoluti
    /// </summary>
    const double SecondsItsWorkMayTake = 2;
 
-   static Lazy<Observed>? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = (_observed ??= new Lazy<Observed>(() => Observe(sandbox))).Value;
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_answer_says_it_renamed_it() =>
       _the.Answer.Must().StartWith("Renamed class Compze.Internals.SystemCE.ThreadingCE.Async.AsyncLockTimeoutException to AsyncLockWaitTimedOutException.");

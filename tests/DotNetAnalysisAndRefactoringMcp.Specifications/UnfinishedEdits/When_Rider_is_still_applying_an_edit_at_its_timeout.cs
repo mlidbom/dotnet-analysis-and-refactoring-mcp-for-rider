@@ -21,8 +21,8 @@ public class When_Rider_is_still_applying_an_edit_at_its_timeout(TheSandboxWithT
 {
    const string Stove = "Shapes.Drawing/UnfinishedEdits/Stove.cs";
 
-   static Observed? _observed;
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   static readonly RunOnce<Observed> Once = new();
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_edit_is_answered_as_still_being_applied() =>
       _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Rider began this edit and is still applying it"));

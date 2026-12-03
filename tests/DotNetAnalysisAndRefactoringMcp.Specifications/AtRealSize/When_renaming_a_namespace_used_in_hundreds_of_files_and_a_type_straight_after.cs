@@ -35,9 +35,9 @@ public class When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_stra
    /// </summary>
    const double SecondsTheTypeRenameMayTake = 10;
 
-   static Lazy<Observed>? _observed;
+   static readonly RunOnce<Observed> Once = new();
 
-   readonly Observed _the = (_observed ??= new Lazy<Observed>(() => Observe(sandbox))).Value;
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_namespace_rename_answers_that_it_renamed_it() => _the.NamespaceRename.Answer.Must().StartWith("Renamed namespace Compze.Must to Expect.");
 

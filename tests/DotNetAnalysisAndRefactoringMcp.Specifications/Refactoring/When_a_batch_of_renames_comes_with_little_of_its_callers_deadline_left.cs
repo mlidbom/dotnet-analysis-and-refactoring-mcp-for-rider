@@ -17,8 +17,8 @@ public class When_a_batch_of_renames_comes_with_little_of_its_callers_deadline_l
 {
    const string Kettle = "Shapes.Drawing/UnfinishedEdits/Kettle.cs";
 
-   static (ToolAnswer Answer, string Kettle)? _observed;
-   readonly (ToolAnswer Answer, string Kettle) _the = _observed ??= Rename(sandbox);
+   static readonly RunOnce<(ToolAnswer Answer, string Kettle)> Once = new();
+   readonly (ToolAnswer Answer, string Kettle) _the = Once.Result(() => Rename(sandbox));
 
    [XF] public void it_attempts_none_of_them() =>
       _the.Answer.Text.Split('\n').Where(it => it.StartsWith("Renamed ") || it.StartsWith("Not attempted")).ToArray()

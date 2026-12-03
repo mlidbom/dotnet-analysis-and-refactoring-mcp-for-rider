@@ -23,8 +23,8 @@ public class When_Rider_cannot_begin_an_edit_before_the_callers_deadline(TheSand
    const string Kettle = "Shapes.Drawing/UnfinishedEdits/Kettle.cs";
    const int CallersDeadlineSeconds = 4;
 
-   static Observed? _observed;
-   readonly Observed _the = _observed ??= Observe(sandbox);
+   static readonly RunOnce<Observed> Once = new();
+   readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_edit_is_answered_as_cancelled_before_it_began() =>
       _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Cancelled: Rider hadn't begun this edit"));
