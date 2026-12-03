@@ -10,7 +10,7 @@
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <Compile Include="../DotNetAnalysisAndRefactoringMcp.Tools/Serving/Routing/*.cs;../DotNetAnalysisAndRefactoringMcp.Tools/Tools/FileArguments.cs;../DotNetAnalysisAndRefactoringMcp.Tools/Tools/EditCall.cs;../DotNetAnalysisAndRefactoringMcp.Tools/Tools/CallersDeadline.cs;../DotNetAnalysisAndRefactoringMcp.Tools/McpInstructions.cs" Link="Routing/%(Filename)%(Extension)" />
     <!-- The private Rider's launcher compiles these with Add-Type. Of its code, the primary uses FileReplacement.cs. -->
-    <Compile Remove="Hosting/Launcher/WindowsJob.cs;Hosting/Launcher/ConnectedRiderRequest.cs" />
+    <Compile Remove="Hosting/Launcher/WindowsJob.cs;Hosting/Launcher/ConnectedRiderRequest.cs;Hosting/Launcher/TcpTable.cs" />
   </ItemGroup>
   <ItemGroup>
     <!-- Its specifications wire it as it serves, with stand-ins for the Riders, and resolve its components, all internal. -->

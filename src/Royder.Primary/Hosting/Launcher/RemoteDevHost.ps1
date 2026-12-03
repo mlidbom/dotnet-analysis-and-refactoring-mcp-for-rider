@@ -126,15 +126,14 @@ try {
                # The first real solution must go through the management plugin just like every later open.
                $builtIn = Get-AdvertisedPort $run -IfStarted
                if ($builtIn) {
-                  $listeners = @(Get-NetTCPConnection -State Listen -LocalPort @($builtIn, $RemoteDevPort) -ErrorAction SilentlyContinue |
-                     Where-Object OwningProcess -eq $state.hostProcess.pid | Select-Object -ExpandProperty LocalPort -Unique)
-                  if ($listeners.Count -eq 2) { return Show-Host $run $state }
+                  $tcp = Get-TcpTable
+                  $listening = @(@($builtIn, $RemoteDevPort) | Where-Object { $tcp::ListenersOn($_) -contains $state.hostProcess.pid })
+                  if ($listening.Count -eq 2) { return Show-Host $run $state }
                }
             } else {
                $health = Get-IndexedHealth $plan
                if ($health) {
-                  $rd = @(Get-NetTCPConnection -State Listen -LocalPort $RemoteDevPort -ErrorAction SilentlyContinue)
-                  if (@($rd | ForEach-Object OwningProcess) -contains $state.hostProcess.pid) {
+                  if ((Get-TcpTable)::ListenersOn($RemoteDevPort) -contains $state.hostProcess.pid) {
                      Write-HostJson (Join-Path $run indexed-health.json) $health
                      return Show-Host $run (Get-RunState $run)
                   }

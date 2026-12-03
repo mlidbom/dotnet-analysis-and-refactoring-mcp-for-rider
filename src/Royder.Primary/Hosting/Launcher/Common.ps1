@@ -2,6 +2,12 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Windows' TCP table, each row with its process, for the checks that a port or a connection is the private Rider's.
+function Get-TcpTable {
+   if (!('Royder.Primary.Hosting.Launcher.TcpTable' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot TcpTable.cs) }
+   [Royder.Primary.Hosting.Launcher.TcpTable]
+}
+
 function Write-HostJson($Path, $Value) {
    $pending = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
    [IO.File]::WriteAllText($pending, (ConvertTo-Json -InputObject $Value -Depth 12))
