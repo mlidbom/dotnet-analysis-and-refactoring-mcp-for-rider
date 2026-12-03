@@ -102,6 +102,12 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **The symbol linker's specification runs give up after 20 minutes behind a sandbox experiment** (sandbox-turn-held,
+  2026-12-03). Since the merge of `sandbox-turn-held`, `sandbox start` holds the sandbox turn for up to an hour, and its
+  line in the turn file ends with ", until yyyy-MM-dd HH:mm:ss". Our `SandboxTurn.Take` waits until 20 minutes after
+  the latest holder's "until"; the linker's copy reads the line only for its messages, so it gives up after 20 minutes.
+  No symbol-linker session ran at the merge. Tell it when one does: it can port `SandboxTurnHolder` and the patience
+  in `Take`. The file's protocol is unchanged.
 - *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
   (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,
   `find_usages` of the indexer of `Shapes.Drawing.Sketch` took 22 to 35 s, and so did every incoming call tree that met
