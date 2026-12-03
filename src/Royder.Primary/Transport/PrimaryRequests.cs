@@ -244,13 +244,18 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          cancel.ThrowIfCancellationRequested();
          var routed = (JObject)arguments.DeepClone();
          routed["solutionName"] = solution;
-         // The client's, with the time left, by which the tools answer an edit: one Rider hasn't begun by then is cancelled.
-         var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
-         meta.Merge(CallersDeadline.Meta(deadline.Remaining));
-         var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed, ["_meta"] = meta });
-         call["id"] = id;
          // After dispatch the lease stays held even if the MCP client disconnects. An edit is never replayed.
-         return await endpoint.SendOnceThePortListens(call, cancel);
+         return await endpoint.SendOnceThePortListens(Call, cancel);
+
+         // With the client's _meta, and the time left as it is sent: the tools cancel an edit Rider hasn't begun by then.
+         JObject Call()
+         {
+            var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
+            meta.Merge(CallersDeadline.Meta(deadline.Remaining));
+            var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed, ["_meta"] = meta });
+            call["id"] = id;
+            return call;
+         }
       }
 
       string NotTrusted(string path) =>
