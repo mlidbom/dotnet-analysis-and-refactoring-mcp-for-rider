@@ -43,7 +43,7 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
 
    readonly SpecificationRunTimes _times = new();
    readonly SandboxTurn _turn;
-   bool _setUp;
+   readonly bool _setUp;
    readonly string _solutionFolder;
    readonly SandboxRider _sandbox;
    readonly PluginBuild _build;
