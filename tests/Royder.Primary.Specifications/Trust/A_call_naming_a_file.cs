@@ -96,6 +96,7 @@ public class A_call_naming_a_file : APrimaryWithStandInRiders
    /// <summary>A copy's <c>.git</c> file points at the folder Git keeps for the original, which points back at the original.</summary>
    public class in_a_copy_of_a_linked_worktree : A_call_naming_a_file
    {
+      protected override bool ChangesTheRepositories => true;
       string _copy = null!;
 
       public override async ValueTask InitializeAsync()

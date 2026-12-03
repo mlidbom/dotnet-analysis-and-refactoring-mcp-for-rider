@@ -243,7 +243,9 @@ which `New-RoyderPrimaryPackage.ps1` runs first, and which runs alone too. Until
   rows, how `tools/list` merges the Riders' tools and the pinned catalog's, what a call is told while the private Rider
   warms up its worktree, which checkouts it opens and which it refuses, the worktrees' lifecycle (opening once,
   `warm_worktree`, `close_worktree`, yielding to a desktop Rider, closing when idle, reopening a worktree Git replaced),
-  and the settings and pinned catalogs the primary refuses.
+  and the settings and pinned catalogs the primary refuses. The assembly creates the Git repositories once. A
+  specification that changes them sets `ChangesTheRepositories` to take a private copy. Git's
+  `worktree add --relative-paths` keeps the linked worktree registered with the main checkout in that copy.
 - `tests/headless/verify_cold_discovery.py`: with no Rider, discovery is answered at once, a desktop Rider's port
   opening and closing is noticed at the next request, a call is sent again while that port changes hands, and a stop
   waits for the call in flight.

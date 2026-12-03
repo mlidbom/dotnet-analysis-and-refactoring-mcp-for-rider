@@ -11,13 +11,12 @@ namespace Royder.Primary.Specifications.UnfinishedEdits;
 ///   An edit that a desktop Rider doesn't answer by the deadline, a second here: where the deadline's answer says it may
 ///   still land, by what the call names.
 /// </summary>
-public abstract class Where_the_answer_says_an_edit_still_being_applied_may_land : APrimaryWithStandInRiders
+public abstract class Where_the_answer_says_an_edit_still_being_applied_may_land : A_call_held_past_the_answer_deadline
 {
    ToolAnswer _answer = null!;
 
    protected Where_the_answer_says_an_edit_still_being_applied_may_land()
    {
-      Settings["answerWithinSeconds"] = 1;
       ((JArray)Catalog["tools"]!).Add(ATool.ThatEditsFiles(TheTool));
    }
 
@@ -32,8 +31,7 @@ public abstract class Where_the_answer_says_an_edit_still_being_applied_may_land
    {
       await base.InitializeAsync();
       await DesktopRiders.Opens(TheSolution);
-      DesktopRiders.HoldsItsAnswerTo(TheTool);
-      _answer = await Call(TheTool, TheEdit);
+      _answer = await CallHeldBy(DesktopRiders, TheTool, TheEdit);
    }
 
    public class for_a_batch_of_renames_by_name : Where_the_answer_says_an_edit_still_being_applied_may_land

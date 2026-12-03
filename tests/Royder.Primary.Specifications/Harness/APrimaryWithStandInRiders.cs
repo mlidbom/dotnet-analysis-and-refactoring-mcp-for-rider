@@ -29,21 +29,16 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
 
    protected APrimaryWithStandInRiders()
    {
-      Repositories = new GitRepositories(InTheFolder("repositories"));
-      var ports = StandInPorts.Choose();
-      DesktopRiders = new StandInDesktopRider(ports.DesktopRiders);
-      PrivateRider = new StandInPrivateRider(ports.PrivateRidersBackend, TheToolsBuild, TheStagedHost);
+      DesktopRiders = new StandInDesktopRider();
+      PrivateRider = new StandInPrivateRider(TheToolsBuild, TheStagedHost);
       Directory.CreateDirectory(InTheFolder("profile"));
       Settings = new JsonObject
       {
-         ["desktopPort"] = ports.DesktopRiders,
-         ["repositories"] = new JsonArray(Repositories.Named),
-         ["repositoryFolders"] = new JsonArray(Repositories.FolderOfRepositories),
          ["catalogFile"] = InTheFolder("catalog.json"),
          ["rider"] = new JsonObject
          {
             ["profileDirectory"] = InTheFolder("profile"), ["riderHome"] = InTheFolder("rider"), ["assetsDirectory"] = InTheFolder("assets"),
-            ["toolsBuild"] = TheToolsBuild, ["remoteDevPort"] = StandInPorts.TheRemoteDevelopmentPort, ["backendMcpPort"] = ports.PrivateRidersBackend
+            ["toolsBuild"] = TheToolsBuild, ["remoteDevPort"] = 24931
          }
       };
       Catalog = new JObject
@@ -63,7 +58,9 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
       ["inputSchema"] = new JObject { ["type"] = "object", ["properties"] = new JObject { ["topic"] = new JObject { ["type"] = "string" } } }
    };
 
-   private protected GitRepositories Repositories { get; }
+   /// <summary>A specification that changes Git or its files gets a copy of the assembly's repositories.</summary>
+   protected virtual bool ChangesTheRepositories => false;
+   private protected GitRepositories Repositories { get; private set; } = null!;
    private protected StandInDesktopRider DesktopRiders { get; }
    private protected StandInPrivateRider PrivateRider { get; }
 
@@ -79,6 +76,12 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
 
    public virtual async ValueTask InitializeAsync()
    {
+      var template = (await TestContext.Current.GetFixture<GitRepositories>())!;
+      Repositories = ChangesTheRepositories ? template.CopyTo(InTheFolder("repositories")) : template;
+      Settings["repositories"] = new JsonArray(Repositories.Named);
+      Settings["repositoryFolders"] = new JsonArray(Repositories.FolderOfRepositories);
+      Settings["desktopPort"] = DesktopRiders.Port;
+      Settings["rider"]!["backendMcpPort"] = PrivateRider.Port;
       await PrivateRider.Listen();
       File.WriteAllText((string)Settings["catalogFile"]!, Catalog.ToString());
       WriteTheSettings();
@@ -153,18 +156,20 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
 
    public async ValueTask DisposeAsync()
    {
-      DesktopRiders.AnswersItsHeldCalls();
-      PrivateRider.AnswersItsHeldCalls();
-      if(_primary != null)
+      try
       {
-         await _primary.StopAsync();
-         _primary.Dispose();
+         using var http = _http;
+         await using var privateRider = PrivateRider;
+         await using var desktopRiders = DesktopRiders;
+         using var primary = _primary;
+         desktopRiders.AnswersItsHeldCalls();
+         privateRider.AnswersItsHeldCalls();
+         if(primary != null) await primary.StopAsync();
       }
-      await DesktopRiders.DisposeAsync();
-      await PrivateRider.DisposeAsync();
-      _http.Dispose();
-      // Git writes its objects read-only, which a recursive delete refuses.
-      foreach(var file in _folder.EnumerateFiles("*", SearchOption.AllDirectories)) file.Attributes = FileAttributes.Normal;
-      _folder.Delete(recursive: true);
+      finally
+      {
+         if(ChangesTheRepositories) Repositories?.Dispose();
+         _folder.Delete(recursive: true);
+      }
    }
 }

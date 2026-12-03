@@ -11,13 +11,12 @@ namespace Royder.Primary.Specifications.UnfinishedEdits;
 ///   A rename by name, in the solution of a worktree Magnus's desktop Rider has open, which that Rider doesn't answer by
 ///   the deadline, a second here. The primary never ends a desktop Rider.
 /// </summary>
-public class When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadline : APrimaryWithStandInRiders
+public class When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadline : A_call_held_past_the_answer_deadline
 {
    ToolAnswer _answer = null!;
 
    public When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadline()
    {
-      Settings["answerWithinSeconds"] = 1;
       ((JArray)Catalog["tools"]!).Add(ATool.ThatEditsFiles("rename_symbol"));
    }
 
@@ -27,8 +26,7 @@ public class When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadl
    {
       await base.InitializeAsync();
       await DesktopRiders.Opens(TheSolution);
-      DesktopRiders.HoldsItsAnswerTo("rename_symbol");
-      _answer = await Call("rename_symbol", new JObject { ["symbolName"] = "Shapes.Circle", ["newName"] = "Disk", ["solutionName"] = TheSolution });
+      _answer = await CallHeldBy(DesktopRiders, "rename_symbol", new JObject { ["symbolName"] = "Shapes.Circle", ["newName"] = "Disk", ["solutionName"] = TheSolution });
    }
 
    /// <summary>The texts of the answer to a call naming the worktree's file, which the desktop Rider answers.</summary>

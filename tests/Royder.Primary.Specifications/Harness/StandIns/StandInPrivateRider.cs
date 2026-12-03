@@ -10,11 +10,12 @@ namespace Royder.Primary.Specifications.Harness.StandIns;
 ///   answers at the port the primary's settings name for it (<c>backendMcpPort</c>), with each open solution indexed and
 ///   served by the staged tools, until a specification has it say otherwise.
 /// </summary>
-sealed class StandInPrivateRider(int port, string toolsBuild, string stagedHost) : AStandInRider(port), IPrivateRider
+sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandInRider(StandInPort.ForThePrivateRider), IPrivateRider
 {
    readonly ConcurrentDictionary<string, string> _open = new(StringComparer.OrdinalIgnoreCase);
    readonly ConcurrentQueue<string> _opened = new();
    readonly ConcurrentQueue<Closing> _closed = new();
+   int _healthPolls;
    TaskCompletionSource _opensProceed = CompletedGate();
 
    /// <summary>A close the primary asked for: the solution, and whether its project's private settings were discarded.</summary>
@@ -25,6 +26,8 @@ sealed class StandInPrivateRider(int port, string toolsBuild, string stagedHost)
 
    /// <summary>The closes the primary asked for, in order.</summary>
    public Closing[] Closed => [.._closed];
+
+   public int HealthPolls => Volatile.Read(ref _healthPolls);
 
    /// <summary>Whether it runs: from the first open until the primary stops it, or ends it at once.</summary>
    public bool Running { get; private set; }
@@ -74,13 +77,16 @@ sealed class StandInPrivateRider(int port, string toolsBuild, string stagedHost)
       return Task.CompletedTask;
    }
 
-   protected override IEnumerable<JObject> HealthRows() =>
-      _open.Keys.Select(it => AsItReportsTheRow(new JObject
+   protected override IEnumerable<JObject> HealthRows()
+   {
+      Interlocked.Increment(ref _healthPolls);
+      return _open.Keys.Select(it => AsItReportsTheRow(new JObject
       {
          ["path"] = it, ["indexing"] = false,
          ["tools"] = new JObject { ["build"] = toolsBuild, ["host"] = stagedHost },
          ["sourceGeneratorsReady"] = true
       })).OfType<JObject>();
+   }
 
    protected override string Answer(string tool, JObject arguments) => $"The private Rider answered {tool} for {arguments["solutionName"]}";
 

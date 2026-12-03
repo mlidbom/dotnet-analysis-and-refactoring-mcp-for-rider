@@ -13,13 +13,12 @@ namespace Royder.Primary.Specifications.UnfinishedEdits;
 ///   deadline, a second here, as Rider still applying an edit doesn't: on 2026-12-02 one hung four minutes on Rider's
 ///   main thread. The tools cancel an edit Rider hasn't begun by the time left, so the primary knows Rider began it.
 /// </summary>
-public class When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_deadline : APrimaryWithStandInRiders
+public class When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_deadline : A_call_held_past_the_answer_deadline
 {
    ToolAnswer _answer = null!;
 
    public When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_deadline()
    {
-      Settings["answerWithinSeconds"] = 1;
       ((JArray)Catalog["tools"]!).Add(ATool.ThatEditsFiles("rename_symbol"));
    }
 
@@ -31,9 +30,8 @@ public class When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_dea
    public override async ValueTask InitializeAsync()
    {
       await base.InitializeAsync();
-      await CallNamingAFileIn(Repositories.Named);
-      PrivateRider.HoldsItsAnswerTo("rename_symbol");
-      _answer = await Call("rename_symbol", TheEdit);
+      await WarmTheNamedWorktree();
+      _answer = await CallHeldBy(PrivateRider, "rename_symbol", TheEdit);
    }
 
    [XF] public void the_answer_says_Rider_began_it_and_it_may_still_land_in_the_file_it_names_and_in_any_other_it_changes_such_as_those_that_use_the_symbol() =>
@@ -73,6 +71,7 @@ public class When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_dea
                                          new JObject { [EditCall.UnfinishedKey] = EditCall.StillBeingApplied });
          await Until(() => PrivateRider.EndedAtOnce > 0, "the primary to end the private Rider at once");
          _nextAnswer = await TheFirstAnswerWithABlockAdded(() => TextsOfTheAnswerTo("find_usages", new JObject { ["filePath"] = GitRepositories.FileIn(Repositories.Named), ["line"] = 1, ["column"] = 1 }));
+         await WarmTheNamedWorktree();
       }
 
       [XF] public void the_primary_ends_the_private_Rider_at_once() => PrivateRider.EndedAtOnce.Must().Be(1);
