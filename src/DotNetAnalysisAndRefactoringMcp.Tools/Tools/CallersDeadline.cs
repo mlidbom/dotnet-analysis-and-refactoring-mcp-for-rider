@@ -39,7 +39,7 @@ public sealed class CallersDeadline
 
    /// <summary>The deadline that the params of a <c>tools/call</c> give in their <c>_meta</c>, or the usual one.</summary>
    public static CallersDeadline Of(JObject? callParameters) =>
-      callParameters?["_meta"]?[MetaKey] is { Type: JTokenType.Float or JTokenType.Integer } seconds && seconds.Value<double>() > 0
+      callParameters?["_meta"]?[MetaKey] is { Type: JTokenType.Float or JTokenType.Integer } seconds && seconds.Value<double>() >= 0
          ? new CallersDeadline(TimeSpan.FromSeconds(seconds.Value<double>()))
          : new CallersDeadline(Usual);
 

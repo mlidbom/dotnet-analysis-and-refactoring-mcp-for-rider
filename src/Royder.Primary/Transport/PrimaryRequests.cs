@@ -24,6 +24,12 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    /// <summary>The most of a late outcome's answer that is told: an edit's answer can list hundreds of files.</summary>
    const int LateOutcomeLength = 1500;
 
+   /// <summary>
+   ///   The least time left of the deadline an edit is sent to Rider with: the tools answer one Rider hasn't begun within
+   ///   half of a short time left, and the answer needs time to arrive.
+   /// </summary>
+   static readonly TimeSpan TheLeastTimeLeftToSendAnEdit = TimeSpan.FromSeconds(1);
+
    public async Task<JObject?> Answer(JObject request, CancellationToken cancel)
    {
       var id = request["id"];
@@ -101,7 +107,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       {
          await worktrees.YieldToOrdinaryRider(chosen.WorkTree, cancel);
          var edit = EditCall.Of(await catalog.Definition(tool, cancel), arguments);
-         return await WithLateEditOutcomes(chosen.WorkTree, () => AnsweredByTheDeadline(Forward(chosen.Endpoint, chosen.FilePath), edit, chosen.WorkTree, inThePrivateRider: false));
+         return await WithLateEditOutcomes(chosen.WorkTree, () => AnsweredByTheDeadline(Forward(chosen.Endpoint, chosen.FilePath, edit), edit, chosen.WorkTree, inThePrivateRider: false));
       }
       if(!await catalog.Provides(tool, cancel))
          return Rpc.ToolResult(id, $"No tools build Royder serves provides '{tool}'.", true);
@@ -144,7 +150,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
             if(worktrees.Registration(solutionPath) != worktree) throw new InvalidOperationException("The worktree was replaced before dispatch.");
             try
             {
-               var reply = await Forward(backend, solutionPath);
+               var reply = await Forward(backend, solutionPath, edit);
                if(edit != null && reply.SelectToken("result._meta") is JObject meta && (string?)meta[EditCall.UnfinishedKey] == EditCall.StillBeingApplied)
                   return await CancelledWithThePrivateRider("was still applying");
                if((bool?)reply.SelectToken("result.isError") == true)
@@ -240,7 +246,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          return $"{call}: {(text.Length > LateOutcomeLength ? text[..LateOutcomeLength] + " …" : text)}";
       }
 
-      async Task<JObject> Forward(RiderEndpoint endpoint, string solution)
+      async Task<JObject> Forward(RiderEndpoint endpoint, string solution, EditCall? edit)
       {
          cancel.ThrowIfCancellationRequested();
          var routed = (JObject)arguments.DeepClone();
@@ -251,6 +257,9 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          // With the client's _meta, and the time left as it is sent: the tools cancel an edit Rider hasn't begun by then.
          JObject Call()
          {
+            if(edit != null && deadline.Remaining < TheLeastTimeLeftToSendAnEdit)
+               throw new InvalidOperationException($"Royder didn't send this edit to Rider, with {deadline.Remaining.TotalSeconds:0.0} of the {deadline.Within.TotalSeconds:0} seconds "
+                                                 + "it has to answer left, too little for Rider to say whether it began it. Nothing was changed: send it again.");
             var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
             meta.Merge(CallersDeadline.Meta(deadline.Remaining));
             var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed, ["_meta"] = meta });
