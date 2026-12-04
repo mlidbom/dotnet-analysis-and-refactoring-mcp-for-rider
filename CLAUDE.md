@@ -256,7 +256,9 @@ before any of the following changes, so it can add a specification first (2026-1
   `<number>.waiter` (starting at 1). Its handle deletes the file on close or process death. Only the first waiter
   tries `turn.lock`. A change of holder or queue position renews the 20 minutes of patience, measured from the
   current holder's `Until` when that is later. The linker's copy still races directly for `turn.lock` and gives
-  up after 20 minutes in total. Its port is in the backlog's Known bugs.
+  up after 20 minutes in total. Its port is in the backlog's Known bugs. On Windows,
+  `dotnet run --file tests/verify_sandbox_turn.cs` checks the queue, a killed waiter, the keeper handoff and
+  the 20-minute patience. It takes the real turn without starting Rider.
 
 > `complete_at` is logically read-only but implements `IMcpSelfTransactingWriteTool` solely to obtain main-thread dispatch (the completion engine asserts the R# main thread); it performs no writes.
 

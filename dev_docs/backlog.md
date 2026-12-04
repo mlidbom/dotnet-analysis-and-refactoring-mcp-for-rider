@@ -105,8 +105,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 - **The symbol linker's waiters can jump Royder's queue and can time out while the queue is moving or an experiment
   holds the sandbox turn** (sandbox-turn-held and sandbox-turn-in-order, 2026-12-04). The linker's copy still
   races for `turn.lock` every 500 ms and gives up after 20 minutes in total. When its aigent next runs, ask it to
-  port `SandboxTurnWaiter`, `SandboxTurnHolder` and the wait in `SandboxTurn.Take` together. Both suites must use
-  the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
+  port `SandboxTurnWaiter`, `SandboxTurnWait`, `SandboxTurnHolder` and their use in `SandboxTurn.Take` together.
+  Both suites must use the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
   measured from the current holder's `Until` when that is later. Both suites can still read and hold `turn.lock`.
 - *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
   (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,

@@ -67,35 +67,21 @@ public sealed class SandboxTurn : IDisposable
    ///   long it holds the turn at the most, from when it takes it: its <see cref="Until"/>.
    /// </summary>
    /// <remarks>
-   ///   Only the first <see cref="SandboxTurnWaiter"/> tries the turn file. Each waiter reports its position and
+   ///   Only the first <see cref="SandboxTurnWaiter"/> tries to take the turn. Each waiter reports its position and
    ///   the holder on the error stream when either changes, and waits for progress again.
    /// </remarks>
    public static SandboxTurn Take(string whatItIsFor, TimeSpan? forHowLongAtMost = null)
    {
       using var waiter = SandboxTurnWaiter.Join(Patience);
-      (int Position, string? Holder)? lastSeen = null;
-      var givingUp = DateTime.MinValue;
+      var wait = new SandboxTurnWait(Patience, TimeProvider.System);
       while(true)
       {
          var position = waiter.Position;
          if(position == 1 && TryToTake(whatItIsFor, forHowLongAtMost) is {} turn) return turn;
 
-         var holder = WhoHoldsIt();
-         var now = DateTime.Now;
-         if(lastSeen != (position, holder))
-         {
-            lastSeen = (position, holder);
-            var until = holder is null ? null : SandboxTurnHolder.FromLine(holder)?.Until;
-            givingUp = (until > now ? until.Value : now) + Patience;
-            Console.Error.WriteLine($"Waiting for the sandbox turn at position {position}. {DescribeHolder(holder)}");
-         }
-
-         if(now >= givingUp)
-            throw new TimeoutException($"Gave up at {givingUp:HH:mm} waiting for the sandbox turn ({TheFile}) at position {position}. {DescribeHolder(holder)}");
+         wait.StillWaiting(position, WhoHoldsIt());
          Thread.Sleep(HowOftenToTry);
       }
-
-      static string DescribeHolder(string? holder) => holder is null ? "Nobody holds it." : $"Held by {holder}.";
    }
 
    /// <summary>Who holds the turn now, as its holder wrote it in <see cref="TheFile"/>, or null while nobody holds it.</summary>
