@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using Compze.Threading;
 using Vanara.PInvoke;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -38,7 +37,7 @@ public sealed class SandboxTurn : IDisposable
    /// <summary>
    ///   How long a waiter tolerates the same holder and queue position, beyond any end time the holder announced.
    /// </summary>
-   static readonly LockTimeout Patience = LockTimeout.Minutes(20);
+   static readonly TimeSpan Patience = TimeSpan.FromMinutes(20);
 
    static readonly TimeSpan HowOftenToTry = TimeSpan.FromMilliseconds(500);
 
@@ -72,7 +71,7 @@ public sealed class SandboxTurn : IDisposable
    /// </remarks>
    public static SandboxTurn Take(string whatItIsFor, TimeSpan? forHowLongAtMost = null)
    {
-      using var waiter = SandboxTurnWaiter.Join(Patience);
+      using var waiter = SandboxTurnWaiter.Join();
       var wait = new SandboxTurnWait(Patience, TimeProvider.System);
       while(true)
       {

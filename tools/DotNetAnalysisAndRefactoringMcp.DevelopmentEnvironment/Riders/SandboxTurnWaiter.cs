@@ -1,5 +1,4 @@
 using System.Globalization;
-using Compze.Threading;
 using Compze.Threading.Interprocess;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -30,16 +29,18 @@ sealed class SandboxTurnWaiter : IDisposable
 
    /// <summary>
    ///   Joins behind every current waiter. Only assigning the next number needs the mutex. From then on
-   ///   a waiter's predecessors can only leave, so it can count them without holding the mutex.
+   ///   a waiter's predecessors can only leave, so it can count them without holding the mutex. The mutex is held
+   ///   only while a number is assigned, so Compze's default lock timeout applies to it.
    /// </summary>
-   public static SandboxTurnWaiter Join(LockTimeout patience)
+   public static SandboxTurnWaiter Join()
    {
       var folder = Directory.CreateDirectory(SandboxTurn.TheFile + ".queue").FullName;
-      using var assigningNumbers = IMutex.Global("SandboxRiders.SandboxTurnWaiter.Join", patience);
+      using var assigningNumbers = IMutex.Global("SandboxRiders.SandboxTurnWaiter.Join");
       using var held = assigningNumbers.TakeLock();
       return new SandboxTurnWaiter(folder, NumbersIn(folder).DefaultIfEmpty().Max() + 1);
    }
 
+   /// <summary>This waiter's place in line: 1 when no waiter that joined before it still waits.</summary>
    public int Position => NumbersIn(_folder).Count(it => it < _number) + 1;
 
    public void Dispose() => _place.Dispose();
