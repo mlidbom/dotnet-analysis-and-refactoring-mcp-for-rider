@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
+using Compze.Threading;
 using Vanara.PInvoke;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -27,21 +28,17 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 ///     system mutex, such as Compze's <c>IMutex</c>, can only be released by the thread that took it.
 ///   </para>
 ///   <para>
-///     urgent: (Magnus, 2026-11-18) Revisit whether this should be rewritten around a new Compze abstraction.
-///     compze-agent-rep proposed <c>IProcessLock</c> for Compze.Threading.Interprocess: a lock held by its holder rather
-///     than a thread, released by the operating system when its process dies, over a file held open for writing, as
-///     this turn is. If Compze gets it, take it here, and have the symbol linker's session move to it at the same time: both
-///     suites take this one turn. It would need to be passed to another process, as <see cref="PassTo"/> does.
+///     urgent: (Magnus, 2026-11-18) Move both suites to Compze.Threading.Interprocess's <c>IProcessLock</c> once it
+///     serves waiters in order. Preserve the experiment's uninterrupted hold through <see cref="PassTo"/> or by
+///     having its keeper take the turn itself.
 ///   </para>
 /// </remarks>
 public sealed class SandboxTurn : IDisposable
 {
    /// <summary>
-   ///   How long a process waits for the turn before it gives up, beyond the time by which a holder said it lets go. A
-   ///   run of the specifications takes about 4 to 11 minutes, but several may be waiting, or one may hang until its own
-   ///   timeouts give up.
+   ///   How long a waiter tolerates the same holder and queue position, beyond any end time the holder announced.
    /// </summary>
-   static readonly TimeSpan HowLongToWait = TimeSpan.FromMinutes(20);
+   static readonly LockTimeout Patience = LockTimeout.Minutes(20);
 
    static readonly TimeSpan HowOftenToTry = TimeSpan.FromMilliseconds(500);
 
@@ -70,33 +67,35 @@ public sealed class SandboxTurn : IDisposable
    ///   long it holds the turn at the most, from when it takes it: its <see cref="Until"/>.
    /// </summary>
    /// <remarks>
-   ///   It says on the error stream whenever another holder keeps it waiting. It gives up <see cref="HowLongToWait"/>
-   ///   after it began to wait, or after the time by which a holder it waited for said it lets go, whichever is later.
+   ///   Only the first <see cref="SandboxTurnWaiter"/> tries the turn file. Each waiter reports its position and
+   ///   the holder on the error stream when either changes, and waits for progress again.
    /// </remarks>
    public static SandboxTurn Take(string whatItIsFor, TimeSpan? forHowLongAtMost = null)
    {
-      Directory.CreateDirectory(Path.GetDirectoryName(TheFile)!);
-      var givingUp = DateTime.Now + HowLongToWait;
-      var holderWaitedFor = "";
-      SandboxTurn? turn;
-      while((turn = TryToTake(whatItIsFor, forHowLongAtMost)) is null)
+      using var waiter = SandboxTurnWaiter.Join(Patience);
+      (int Position, string? Holder)? lastSeen = null;
+      var givingUp = DateTime.MinValue;
+      while(true)
       {
-         var holder = HoldersLine();
-         if(holder != holderWaitedFor)
+         var position = waiter.Position;
+         if(position == 1 && TryToTake(whatItIsFor, forHowLongAtMost) is {} turn) return turn;
+
+         var holder = WhoHoldsIt();
+         var now = DateTime.Now;
+         if(lastSeen != (position, holder))
          {
-            holderWaitedFor = holder;
-            Console.Error.WriteLine($"Waiting for the sandbox turn, which {Described(holder)} holds.");
+            lastSeen = (position, holder);
+            var until = holder is null ? null : SandboxTurnHolder.FromLine(holder)?.Until;
+            givingUp = (until > now ? until.Value : now) + Patience;
+            Console.Error.WriteLine($"Waiting for the sandbox turn at position {position}. {DescribeHolder(holder)}");
          }
 
-         if(SandboxTurnHolder.FromLine(holder)?.Until is {} holdersEnd) givingUp = Later(givingUp, holdersEnd + HowLongToWait);
-         if(DateTime.Now > givingUp)
-            throw new TimeoutException($"Gave up at {givingUp:HH:mm} waiting for the sandbox turn ({TheFile}), which {Described(holder)} holds.");
+         if(now >= givingUp)
+            throw new TimeoutException($"Gave up at {givingUp:HH:mm} waiting for the sandbox turn ({TheFile}) at position {position}. {DescribeHolder(holder)}");
          Thread.Sleep(HowOftenToTry);
       }
 
-      return turn;
-
-      static DateTime Later(DateTime one, DateTime other) => one > other ? one : other;
+      static string DescribeHolder(string? holder) => holder is null ? "Nobody holds it." : $"Held by {holder}.";
    }
 
    /// <summary>Who holds the turn now, as its holder wrote it in <see cref="TheFile"/>, or null while nobody holds it.</summary>

@@ -251,9 +251,12 @@ before any of the following changes, so it can add a specification first (2026-1
   time: `%LOCALAPPDATA%\SandboxRiders\turn.lock`, held open for reading and writing and shared only for reading, with
   a line saying who holds it, `{what for}, process {id}, since {time}`. Since 2026-12-03 our `sandbox start` passes
   the turn to a keeper process that holds it for an experiment, for an hour unless told otherwise, and the line then ends
-  with `, until {time}` (`SandboxTurnHolder`). Our waiters don't count the time until then against their 20 minutes
-  of patience; the linker's copy of the turn reads the line only for its messages, so its waiters give up after 20
-  minutes behind an experiment.
+  with `, until {time}` (`SandboxTurnHolder`). Our waiters join `turn.lock.queue`. Under the global mutex
+  `SandboxRiders.SandboxTurnWaiter.Join`, each creates a file numbered one above the highest remaining
+  `<number>.waiter` (starting at 1). Its handle deletes the file on close or process death. Only the first waiter
+  tries `turn.lock`. A change of holder or queue position renews the 20 minutes of patience, measured from the
+  current holder's `Until` when that is later. The linker's copy still races directly for `turn.lock` and gives
+  up after 20 minutes in total. Its port is in the backlog's Known bugs.
 
 > `complete_at` is logically read-only but implements `IMcpSelfTransactingWriteTool` solely to obtain main-thread dispatch (the completion engine asserts the R# main thread); it performs no writes.
 
