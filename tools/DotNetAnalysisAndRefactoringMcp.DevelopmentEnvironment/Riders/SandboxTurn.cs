@@ -127,10 +127,18 @@ public sealed class SandboxTurn : IDisposable
          return null;
       }
 
-      var now = DateTime.Now;
-      var holder = new SandboxTurnHolder(whatItIsFor, Environment.ProcessId, now, now + forHowLongAtMost);
-      Write(file, holder);
-      return new SandboxTurn(file, holder);
+      try
+      {
+         var now = DateTime.Now;
+         var holder = new SandboxTurnHolder(whatItIsFor, Environment.ProcessId, now, now + forHowLongAtMost);
+         Write(file, holder);
+         return new SandboxTurn(file, holder);
+      }
+      catch
+      {
+         file.Dispose();
+         throw;
+      }
    }
 
    static void Write(FileStream file, SandboxTurnHolder holder)
