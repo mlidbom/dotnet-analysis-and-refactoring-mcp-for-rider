@@ -297,17 +297,14 @@ public static class PsiHelpers
             if(!name.IsShort(member.ShortName) || kind != null && !MatchesKind(member, kind))
                continue;
 
-            var declared = DeclaredMemberOf(member);
+            // The static method a C# 14 extension block's member compiles to is that member to whoever writes C#: one
+            // candidate, not two of one name.
+            var declared = ExtensionBlockMember.AsDeclared(member);
             var fqn = GetQualifiedName(declared);
             if(!qualified || name.Matches(fqn))
                Add(declared, fqn);
          }
       }
-
-      // The static method a C# 14 extension block's member compiles to is that member to whoever writes C#: one
-      // candidate, not two of one name.
-      static IDeclaredElement DeclaredMemberOf(ITypeMember member) =>
-         member is ICSharpExtensionSecondaryMember lowered ? lowered.DeclaringMember : member;
 
       void AddLocalFunctions()
       {

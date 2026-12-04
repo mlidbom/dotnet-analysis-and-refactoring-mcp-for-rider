@@ -24,18 +24,27 @@ public static class ReferenceSearch
 {
    /// <summary>
    ///   Hands <paramref name="consume"/> each reference to <paramref name="element"/> that ReSharper finds in the
-   ///   solution's code, until it answers <see cref="FindExecution.Stop"/>.
+   ///   solution's code, until it answers <see cref="FindExecution.Stop"/>: for a C# 14 extension block's member,
+   ///   the references to each of its <see cref="ExtensionBlockMember.FormsOf">forms</see>.
    /// </summary>
    public static void Find(IDeclaredElement element, Func<FindResult, FindExecution> consume)
    {
-      //performance: an indexer or operator of a type that many sprojs can see still leaves many files to read. The
-      //   indexer of Compze's IReadOnlyEntityCollection, with 1,866 such files, took 11.8 s, and EntityId's ==, with 2,845,
-      //   6.4 s, in the fixture solution (2026-12-03). ReSharper's ParallelFinder, which Rider's Find Usages runs, took
-      //   2.2 s for the first; it calls the consumer on several threads at once, which would have to be serialized.
-      element.GetPsiServices().SingleThreadedFinder.FindReferences(element,
-                                                                   FilesThatCanReferTo(element),
-                                                                   new FindResultConsumer(consume),
-                                                                   NullProgressIndicator.Create());
+      var stopped = false;
+      var consumer = new FindResultConsumer(result =>
+      {
+         var execution = consume(result);
+         stopped = execution == FindExecution.Stop;
+         return execution;
+      });
+      foreach(var form in ExtensionBlockMember.FormsOf(element))
+      {
+         if(stopped) return;
+         //performance: an indexer or operator of a type that many sprojs can see still leaves many files to read. The
+         //   indexer of Compze's IReadOnlyEntityCollection, with 1,866 such files, took 11.8 s, and EntityId's ==, with 2,845,
+         //   6.4 s, in the fixture solution (2026-12-03). ReSharper's ParallelFinder, which Rider's Find Usages runs, took
+         //   2.2 s for the first; it calls the consumer on several threads at once, which would have to be serialized.
+         form.GetPsiServices().SingleThreadedFinder.FindReferences(form, FilesThatCanReferTo(form), consumer, NullProgressIndicator.Create());
+      }
    }
 
    /// <summary>

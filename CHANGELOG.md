@@ -70,6 +70,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- `find_usages` and the incoming call tree of `get_call_hierarchy` find the calls of a method declared in a C# 14
+  extension block when asked by its name or at its declaration. They found none: a call refers to the static method
+  the method compiles to, and only a question asked at a call found the calls.
 - The first call after restoring a deleted linked source file waits for Rider to register the restore.
   `list_symbols_in_file` could report zero symbols even when the file on disk and Rider's document both declared the type.
 
