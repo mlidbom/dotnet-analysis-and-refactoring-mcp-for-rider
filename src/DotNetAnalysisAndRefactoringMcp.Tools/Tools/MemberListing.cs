@@ -40,12 +40,8 @@ class MemberListing
    {
       foreach(var member in Members)
       {
-         if(member is ITypeExtension block)
-         {
-            text.Append(indent).Append(Signature.Of(block)).Append('\n');
-            new MemberListing(block).AppendTo(text, indent + "  ");
-         } else
-            text.Append(indent).Append(AccessOf(member) is { } access ? access + " " : "").Append(Signature.Of(member)).Append('\n');
+         text.Append(indent).Append(Signature.WithAccessOf(member)).Append('\n');
+         if(member is ITypeExtension block) new MemberListing(block).AppendTo(text, indent + "  ");
       }
    }
 
@@ -60,21 +56,6 @@ class MemberListing
       return (name.StartsWith("get_") || name.StartsWith("set_")) && _propertyNames.Contains(name.Substring(4))
           || (name.StartsWith("add_") || name.StartsWith("remove_")) && _eventNames.Contains(name.Substring(name.IndexOf('_') + 1));
    }
-
-   /// <summary>
-   ///   "private" and the like, as C# writes it, for a member in the listing: a compiled type's listing holds its
-   ///   private members too, and nothing else tells them from the public ones. Nothing when C# writes none.
-   /// </summary>
-   public static string? AccessOf(ITypeMember member) => member.GetAccessRights() switch
-   {
-      AccessRights.PUBLIC                 => "public",
-      AccessRights.PRIVATE                => "private",
-      AccessRights.INTERNAL               => "internal",
-      AccessRights.PROTECTED              => "protected",
-      AccessRights.PROTECTED_OR_INTERNAL  => "protected internal",
-      AccessRights.PROTECTED_AND_INTERNAL => "private protected",
-      _                                   => null
-   };
 
    /// <summary>
    ///   Members the compiler generates: a delegate's, and those typical of records: Equals, GetHashCode, ToString,

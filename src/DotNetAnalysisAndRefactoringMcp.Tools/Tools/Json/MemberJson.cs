@@ -41,7 +41,7 @@ public sealed class MemberJson
       var block = member as ITypeExtension;
       return new MemberJson
              {
-                Access = block == null && implemented == null ? MemberListing.AccessOf(member) : null,
+                Access = DotNetAnalysisAndRefactoringMcp.Signature.AccessOf(member),
                 Kind = JsonNaming.KindOf(member),
                 Name = block == null ? implemented?.MemberName ?? JsonNaming.NameOf(member) : null,
                 Signature = DotNetAnalysisAndRefactoringMcp.Signature.Of(member),

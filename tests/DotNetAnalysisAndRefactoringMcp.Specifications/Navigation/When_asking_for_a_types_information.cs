@@ -17,11 +17,11 @@ public class When_asking_for_a_types_information(TheSandboxWithTheFixtureSolutio
    [XF] public void it_gives_the_line_of_its_name_as_where_it_is_declared() => _sealedClass.Must().Contain("Circle.cs:4:");
 
    /// <summary>Every type's header said "static" until 2026-11-14: ReSharper's IsStatic is true for every type.</summary>
-   [XF] public void it_calls_a_sealed_class_sealed() => _sealedClass.Must().StartWith("sealed class Circle");
+   [XF] public void it_calls_a_sealed_class_sealed() => _sealedClass.Must().StartWith("public sealed class Circle");
 
-   [XF] public void it_calls_a_static_class_static() => _staticClass.Must().StartWith("static class ShapeExtensions");
+   [XF] public void it_calls_a_static_class_static() => _staticClass.Must().StartWith("public static class ShapeExtensions");
 
-   [XF] public void it_calls_an_interface_an_interface_and_nothing_more() => _interface.Must().StartWith("interface IShape");
+   [XF] public void it_calls_an_interface_an_interface_and_nothing_more() => _interface.Must().StartWith("public interface IShape");
 
    [XF] public void it_gives_an_interface_no_base_type() => _interface.Must().NotContain("baseTypes");
 }

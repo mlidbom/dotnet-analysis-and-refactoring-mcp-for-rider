@@ -11,8 +11,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Navigation;
 /// </summary>
 public class When_asking_for_an_overloaded_methods_information(TheSandboxWithTheFixtureSolution sandbox)
 {
-   const string TheTwoColorOverload = "method Mix(first:string, second:string) : string";
-   const string TheThreeColorOverload = "method Mix(first:string, second:string, third:string) : string";
+   const string TheTwoColorOverload = "public method Mix(first:string, second:string) : string";
+   const string TheThreeColorOverload = "public method Mix(first:string, second:string, third:string) : string";
 
    readonly string _byName = sandbox.McpServer.CallTool("get_symbol_info", new { symbolName = "Shapes.Palette.Mix" });
    readonly string _atTheThreeColorOverload = sandbox.McpServer.CallTool("get_symbol_info", new { filePath = sandbox.PathOf("Shapes/Palette.Mixing.cs"), line = 7, column = 17 });

@@ -19,7 +19,7 @@ public class GetSymbolInfoTool : IMcpTool
 
    public string Description =>
       "Get detailed information about a code symbol: " +
-      "kind, full qualified name, type, documentation, containing type/namespace, and parameter info for methods. " +
+      "access, kind, full qualified name, type, documentation, containing type/namespace, and parameter info for methods. " +
       "Provide either a symbolName or a file path with position: a member's name gives every overload of it; a " +
       "position, the one there. " +
       "Pass multiple symbols via the 'symbols' array to query several in one call.";
@@ -88,8 +88,7 @@ public class GetSymbolInfoTool : IMcpTool
       var lang = declaredElement.PresentationLanguage ?? CSharpLanguage.Instance;
       var sb = new StringBuilder();
 
-      // Header: compact signature
-      sb.Append(Signature.Of(declaredElement)).Append('\n');
+      sb.Append(Signature.WithAccessOf(declaredElement)).Append('\n');
 
       // Containing type / namespace
       if(declaredElement is IClrDeclaredElement clrElement)

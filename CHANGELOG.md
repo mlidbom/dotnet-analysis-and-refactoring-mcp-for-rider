@@ -37,6 +37,11 @@ plugin is a fork of.
 
 ### Changed
 
+- `get_symbol_info` and `go_to_definition` write each symbol's access before its signature, such as
+  `public static method WaitForMultipleObjects(...)` or `private field _shapes : List<IShape>`, as `get_symbol_info`'s
+  member list already did. A compiled method's overloads include its non-public ones, and nothing told them apart.
+  The JSON form's `signature` is unchanged.
+
 - An edit is never answered as failed, or unanswered, while it can still land. One Rider hasn't begun by the caller's
   deadline, which the standalone primary gives the tools in the call's `_meta`, is cancelled, never begins, and is
   answered so. One Rider has begun and is still applying is answered as such, with where it may still land: the files

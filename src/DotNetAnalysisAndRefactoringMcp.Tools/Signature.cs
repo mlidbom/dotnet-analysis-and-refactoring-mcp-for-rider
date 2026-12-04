@@ -28,6 +28,42 @@ public static class Signature
                 : $"{KindOf(element)} {element.ShortName}{ParameterListOf(element, language)}{TypeOf(element, language)}";
    }
 
+   /// <summary>
+   ///   <paramref name="element"/>'s signature after its access as C# writes it, such as
+   ///   <c>public static method Mix(first:string) : string</c> or <c>private field _shapes : List&lt;IShape&gt;</c>.
+   ///   The text answers head what they say of an element with it. With no access, as for a local function, it is the
+   ///   signature alone.
+   /// </summary>
+   /// <remarks>
+   ///   One of a method's overloads may be out of the caller's reach. Until 2026-12-04, get_symbol_info listed Vanara's
+   ///   public and non-public <c>Kernel32.WaitForMultipleObjects</c> alike, and an agent wrote a call to the non-public
+   ///   one, which didn't compile.
+   /// </remarks>
+   public static string WithAccessOf(IDeclaredElement element) => AccessOf(element) is {} access ? $"{access} {Of(element)}" : Of(element);
+
+   /// <summary>
+   ///   "public", "private" and the like, as C# writes it before <paramref name="element"/>. Null where C# writes none:
+   ///   an element with no access, such as a local function or a namespace; an extension block; an explicit interface
+   ///   implementation.
+   /// </summary>
+   /// <remarks>A compiled type's members include its private ones, and nothing else tells them from the public ones.</remarks>
+   public static string? AccessOf(IDeclaredElement element) => element switch
+   {
+      ITypeExtension                                                   => null,
+      IOverridableMember member when member.ExplicitImplementations.Any() => null,
+      IAccessRightsOwner owner                                         => owner.GetAccessRights() switch
+      {
+         AccessRights.PUBLIC                 => "public",
+         AccessRights.PRIVATE                => "private",
+         AccessRights.INTERNAL               => "internal",
+         AccessRights.PROTECTED              => "protected",
+         AccessRights.PROTECTED_OR_INTERNAL  => "protected internal",
+         AccessRights.PROTECTED_AND_INTERNAL => "private protected",
+         _                                   => null
+      },
+      _                                                                => null
+   };
+
    /// <summary>What a signature writes before the name: <c>sealed class</c>, <c>static method</c>, <c>interface</c>.</summary>
    public static string KindOf(IDeclaredElement element) => $"{ModifiersOf(element)}{element.GetElementType().PresentableName}";
 

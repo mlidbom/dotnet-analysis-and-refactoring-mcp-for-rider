@@ -129,10 +129,10 @@ public class GoToDefinitionTool : IMcpAlwaysLoadedTool
    {
       var summary = DocComment.Of(member).SummaryLine;
       if(MainDeclaration.Of(member) is not {} declaration)
-         return Text($"{Signature.Of(member)} — {PsiHelpers.AssemblyLabel(member) ?? "no source declarations (may be source-generated)"}", summary);
+         return Text($"{Signature.WithAccessOf(member)} — {PsiHelpers.AssemblyLabel(member) ?? "no source declarations (may be source-generated)"}", summary);
 
       var where = DeclarationSite.Of(declaration)?.LocationWithColumn(SolutionRoot.Of(_solution)) ?? "[no source]";
-      return Text($"{Signature.Of(member)} — {where}", summary, DeclarationSource.AfterTheDocCommentOf(member, declaration)?.Lines(maxTextLength));
+      return Text($"{Signature.WithAccessOf(member)} — {where}", summary, DeclarationSource.AfterTheDocCommentOf(member, declaration)?.Lines(maxTextLength));
 
       static string Text(params string[] linesThatMayBeMissing) => string.Join("\n", linesThatMayBeMissing.Where(it => it != null));
    }
