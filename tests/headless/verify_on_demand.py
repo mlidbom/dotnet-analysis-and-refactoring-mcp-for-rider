@@ -205,7 +205,7 @@ def verify(args):
         return text
 
     environment = None
-    if args.check_timeout:
+    if args.check_timeout or args.check_close_during_call:
         # The private Rider inherits it: a call may then hold Rider's main thread, and have a shorter timeout, by its _meta.
         environment = dict(os.environ, DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS="allowed")
     if args.check_global_settings:
@@ -436,6 +436,39 @@ def verify(args):
             shutil.rmtree(first)
             print(f"PASS: close_worktree let go of a worktree Git no longer lists: {text}", flush=True)
             return lab
+        if args.check_close_during_call:
+            # On 2026-12-07 the backend that served the private Rider's base port relayed every call to the other
+            # worktrees' backends. Closing its worktree cut the calls it relayed: an apply_suggestions that landed was
+            # answered "An existing connection was forcibly closed by the remote host". Since then the primary holds the
+            # base port, and sends each call to its worktree's own backend. The second worktree opens first here, so
+            # that before then its backend served the base port.
+            generated(second)
+            generated(first)
+            run = generation()[0]
+            source = first / SOURCE
+            line = source.read_text().splitlines()[3]
+            # A rename whose backend holds its main thread as the rename begins, a fault the private Rider allows here,
+            # while the other worktree's project closes.
+            calling = concurrent.futures.ThreadPoolExecutor(1)
+            renaming = calling.submit(request, "tools/call", dict(name="rename_symbol", arguments=dict(
+                filePath=str(source), line=4, column=line.index("RoundThreeAnalyzerTarget")+1, newName="RenamedWhileAnotherClosed"),
+                _meta={"dev.magnus.royder/holdTheMainThreadSeconds": 45}))
+            time.sleep(5)
+            started = time.monotonic()
+            print("Closing the second worktree:", closed(second / SOLUTION), f"({time.monotonic() - started:.0f} s)", flush=True)
+            assert not renaming.done() or renaming.result().get("isError"), f"The rename was answered before the second worktree had closed: {renaming.result()}"
+            answer = renaming.result(timeout=120)
+            calling.shutdown()
+            text = answer["content"][0]["text"]
+            # Before 2026-12-07: "An existing connection was forcibly closed by the remote host."
+            assert not answer.get("isError"), f"The rename got no real answer as the other worktree closed: {answer}"
+            assert "RenamedWhileAnotherClosed" in source.read_text(), answer
+            print("The rename's answer:", text[:300], flush=True)
+            # Its worktree stays in use: the same backend answers its next call, opened neither again nor anew.
+            generated(first)
+            assert generation()[0] == run and listing() == {first/SOLUTION}
+            print("PASS: a call in flight in one worktree got its real answer while another worktree's project closed", flush=True)
+            return lab
         if args.check_global_settings:
             # Until 2026-11-25 the private Rider had none of the everyday Rider's global settings, nor the personal file
             # they inject: agents got warnings in its worktrees that Magnus's Rider lowers or hides.
@@ -543,6 +576,7 @@ if __name__ == "__main__":
     parser.add_argument("--check-solution-choice", action="store_true", help="Verify which of several solutions in one folder is opened for a file: by its project, or as the repository names")
     parser.add_argument("--check-solution-edit", action="store_true", help="Verify a project added to an open solution's file joins the others")
     parser.add_argument("--check-unregistered-close", action="store_true", help="Verify close_worktree lets go of a worktree Git no longer lists")
+    parser.add_argument("--check-close-during-call", action="store_true", help="Verify a call in flight in one worktree gets its real answer while another worktree's project closes")
     parser.add_argument("--check-global-settings", action="store_true", help="Verify the private Rider applies the everyday Rider's global settings and the files they inject")
     parser.add_argument("--main-checkout", action="store_true", help="Start with the trusted main checkout; verify it can serve tools but cannot be removed")
     verify(parser.parse_args())
