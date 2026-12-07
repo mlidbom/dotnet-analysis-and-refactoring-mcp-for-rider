@@ -86,11 +86,22 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       }
    }
 
-   /// <summary>Answers a backend's request, or aborts its connection when that fails, which the log says why.</summary>
+   /// <summary>
+   ///   Answers a backend's request, or aborts its connection when that fails, which the log says why. Refuses any but a
+   ///   POST, such as the <c>GET /health</c> by which the launcher's status of a Rider reads whether it is indexed: on
+   ///   the base port of a packaged Rider no backend answers it.
+   /// </summary>
    async Task Answer(HttpListenerContext context)
    {
       try
       {
+         if(context.Request.HttpMethod != "POST")
+         {
+            context.Response.StatusCode = 405;
+            context.Response.AddHeader("Allow", "POST");
+            context.Response.Close();
+            return;
+         }
          using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
          var body = Encoding.UTF8.GetBytes(AnswerTo(JObject.Parse(await reader.ReadToEndAsync())).ToString(Formatting.None));
          context.Response.ContentType = "application/json";

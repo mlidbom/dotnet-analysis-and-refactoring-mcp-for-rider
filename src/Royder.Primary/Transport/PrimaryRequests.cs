@@ -179,19 +179,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
             }
             catch(HttpRequestException lost)
             {
-               var stillServes = await use.StillServedByItsBackend();
-               var until = use.LostTheAnswerToTheCall(tool, stillServes);
-               var answer = $"Royder lost its connection to Rider's backend for {worktree.Root} while it ran this call: {lost.GetBaseException().Message}. ";
-               return Rpc.ToolResult(id, stillServes
-                                            ? answer + (edit == null
-                                                           ? "The backend still serves the worktree: send the call again."
-                                                           : $"The backend still serves the worktree, and may still be applying the edit: it may have landed, or may still land, {WhereItMayLand(edit, worktree.Root)}. "
-                                                           + "Check them before sending it again.")
-                                            : answer + $"The backend no longer answers, and the call may still be running there: Royder opens the worktree again from {until.ToLocalTime():HH:mm:ss}, "
-                                            + "when it can't be any more. "
-                                            + (edit == null
-                                                  ? "Send the call again then."
-                                                  : $"The edit may have landed, or may still land until then, {WhereItMayLand(edit, worktree.Root)}: check them before sending it again."), true);
+               return await NoResultFromTheBackend(lost);
             }
             catch(OperationCanceledException ex) when(ex.CancellationToken != cancel)
             {
@@ -199,6 +187,26 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
                use.LostTheAnswerToTheCall(tool, backendStillServes: false);
                throw;
             }
+         }
+
+         // The call may still be running in the backend, and an edit may still land.
+         async Task<JObject> NoResultFromTheBackend(HttpRequestException lost)
+         {
+            var stillServes = await use.StillServedByItsBackend();
+            var until = use.LostTheAnswerToTheCall(tool, stillServes);
+            var what = lost.StatusCode is { } status
+                          ? $"Rider's backend for {worktree.Root} answered this call with HTTP {(int)status}, not with its result. "
+                          : $"Royder lost its connection to Rider's backend for {worktree.Root} while it ran this call: {lost.GetBaseException().Message}. ";
+            var where = edit == null ? null : WhereItMayLand(edit, worktree.Root);
+            var then = stillServes
+                          ? where == null
+                               ? "The backend still serves the worktree: send the call again."
+                               : $"The backend still serves the worktree, and may still be applying the edit: it may have landed, or may still land, {where}. "
+                               + "Check them before sending it again."
+                          : $"The backend no longer answers, and the call may still be running there: Royder opens the worktree again from {until.ToLocalTime():HH:mm:ss}, "
+                          + "when it can't be any more. "
+                          + (where == null ? "Send the call again then." : $"The edit may have landed, or may still land until then, {where}: check them before sending it again.");
+            return Rpc.ToolResult(id, what + then, true);
          }
 
          // While the lease is held: until the Rider has ended, the edit may land.
