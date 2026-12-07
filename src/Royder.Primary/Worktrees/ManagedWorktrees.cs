@@ -316,9 +316,14 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
 
    /// <summary>
    ///   A row of each worktree's solution for the primary's <c>/health</c>, from the worktree's own backend, once Rider
-   ///   has opened it: or its name and path, unreachable, from a backend that doesn't answer in a few seconds, as a
-   ///   cluster's primary reports a peer that doesn't.
+   ///   has opened it: or its name and path, unreachable, from a backend that doesn't answer it in a few seconds, or
+   ///   answers it with an HTTP error, as a cluster's primary reports a peer that doesn't answer.
    /// </summary>
+   /// <remarks>
+   ///   One backend's failure is its own row's, not the whole health's: on 2026-11-24, with the machine's CPU at 100%,
+   ///   a <c>/health</c> answered with a 500 (<see cref="RiderEndpoint.Health"/>), and the primary's health now asks
+   ///   every worktree's backend.
+   /// </remarks>
    public async Task<JObject[]> Health(CancellationToken cancel) =>
       await Task.WhenAll(_open.Values.Where(it => it.Backend != null).Select(async worktree =>
       {
@@ -329,6 +334,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             if(await worktree.Health(within.Token) is { } row) return row;
          }
          catch(OperationCanceledException) when(!cancel.IsCancellationRequested) { } // Not in time: its row says so.
+         catch(HttpRequestException) { } // An HTTP error: its row says it doesn't answer.
          return new JObject { ["name"] = Path.GetFileNameWithoutExtension(worktree.SolutionPath), ["path"] = worktree.SolutionPath, ["reachable"] = false };
       }));
 
