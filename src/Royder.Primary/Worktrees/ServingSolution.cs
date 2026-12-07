@@ -11,9 +11,6 @@ sealed class ServingSolution(string name, string path, int toolCount, RiderEndpo
 {
    /// <summary>The desktop Riders' endpoint, which answers for it: null for a solution of the private Rider.</summary>
    public RiderEndpoint? DesktopRiders { get; } = desktopRiders;
-
-   /// <summary>Whether the private Rider has it open, or is to open it.</summary>
-   public bool Managed => DesktopRiders == null;
    public override int ToolCount { get; } = toolCount;
    public override string WorkTree { get; } = RequestedPath.WorkTreeOf(Path.GetDirectoryName(path)) ?? Path.GetDirectoryName(path)!;
 
