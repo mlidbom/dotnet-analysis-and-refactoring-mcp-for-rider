@@ -117,11 +117,20 @@ function Read-RiderRecord([string]$Path) {
    try { [IO.StreamReader]::new($stream).ReadToEnd() | ConvertFrom-Json } finally { $stream.Dispose() }
 }
 $runFile = Join-Path $current.rider.profileDirectory 'current.json'
+# A run's state says it runs until its supervisor records it stopped. A restart of the machine ends the supervisor
+# first: on 2026-12-07 an update that followed one found the run 'Running', its processes long gone, and failed.
+# So a run runs only while a process it records is alive: the same process ID, started at the same time.
 function Test-PrivateRiderRuns {
    if (!(Test-Path -LiteralPath $runFile)) { return $false }
    $run = Read-RiderRecord $runFile
    $state = Read-RiderRecord (Join-Path $run 'state.json')
-   $state.phase -notin 'Stopped','Failed' -or $state.jobRemaining.Count -or $state.survivors.Count
+   $recorded = @($state.supervisor, $state.hostProcess) + @($state.jobRemaining) + @($state.survivors) | Where-Object { $_ }
+   $alive = @($recorded | Where-Object { Test-ProcessAlive $_ })
+   ($state.phase -notin 'Stopped','Failed' -or $state.jobRemaining.Count -or $state.survivors.Count) -and $alive.Count
+}
+function Test-ProcessAlive($Identity) {
+   $process = Get-Process -Id $Identity.pid -ErrorAction SilentlyContinue
+   $process -and $process.StartTime -and $process.StartTime.ToUniversalTime().Ticks -eq $Identity.started
 }
 
 function Wait-ForPrivateRiderToDrain {
