@@ -114,6 +114,7 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
          return new { error = invalid };
 
       var shortName = type.ShortName;
+      var clrNameInItsNamespace = ClrNameInItsNamespace(type);
       var module = type.Module;
       var extensionCallers = ExtensionMethodCallers(type);
       var affected = FilesReferencing(type).Concat(extensionCallers).Concat(SourceFilesOf(type))
@@ -128,7 +129,7 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
       {
          var executed = workflow.CreateRefactoring(driver).Execute(NullProgressIndicator.Create());
          psiServices.Caches.Update();
-         var moved = psiServices.Symbols.GetSymbolScope(module, true, true).GetTypeElementByCLRName(newNamespace + "." + shortName);
+         var moved = psiServices.Symbols.GetSymbolScope(module, true, true).GetTypeElementByCLRName(newNamespace + "." + clrNameInItsNamespace);
          if(!executed || moved == null)
          {
             transaction.Rollback();
@@ -170,6 +171,17 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
             answer.Append(line).Append('\n');
       return answer.ToString().TrimEnd();
    }
+
+   /// <summary>
+   ///   The CLR name of <paramref name="type"/>, a top-level type, without its namespace: its name, and a generic type's
+   ///   arity after a backtick, such as <c>Shelf`1</c>.
+   /// </summary>
+   /// <remarks>
+   ///   Until 2026-12-08 the check that the declaration moved looked a generic type up by its name alone, found nothing,
+   ///   and refused every generic type's move as left behind.
+   /// </remarks>
+   static string ClrNameInItsNamespace(ITypeElement type) =>
+      type.TypeParameters.Count == 0 ? type.ShortName : $"{type.ShortName}`{type.TypeParameters.Count}";
 
    /// <summary>
    ///   Where <paramref name="file"/> goes, now that it holds only types of <paramref name="ns"/>: to the namespace's
