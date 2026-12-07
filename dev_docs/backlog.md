@@ -108,6 +108,39 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   port `SandboxTurnWaiter`, `SandboxTurnWait`, `SandboxTurnHolder` and their use in `SandboxTurn.Take` together.
   Both suites must use the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
   measured from the current holder's `Until` when that is later. Both suites can still read and hold `turn.lock`.
+- **Closing one worktree's project in the private Rider cuts the calls in flight to every other worktree**
+  (cloyd-testings-namespaces, 2026-12-07). The standalone primary sends every call to the private Rider's base port,
+  24720. That port belongs to whichever backend took it first, and that backend relays each call to the backend of
+  the call's worktree, on its own port. When that backend's worktree is closed, it stops relaying. The calls it was
+  relaying lose their connections, and a peer takes the port up to 30 s later. The incident:
+  - **19:10:32:** `apply_suggestions` over 64 files began in the backend of `cloyd-testings-namespaces`, a peer on
+    24724.
+  - **19:10:38:** the backend on 24720 (`work-in-progress-chips`, promoted at 18:54) stopped its server as its
+    worktree closed. The agent got "An existing connection was forcibly closed by the remote host".
+  - **19:12:00:** the peer finished the call without error, all 64 files edited, and answered no one.
+  - **Meanwhile:** the primary took the reset for a lost backend (`PrimaryRequests.ForwardToThePrivateRider`,
+    `Invalidate(true)`). It kept the worktree out of use for 130 s and then closed it. Every call meanwhile got
+    "'…' has active calls or is closing.". The next call opened it again, cold.
+
+  So an edit that landed was answered as failed, which "An edit that runs out of time" in CLAUDE.md promises never
+  happens. The same cause gave the 2026-11-25 "Solution … not found" window (under "Finding what agents lack") and the
+  2026-12-02 refused window ("Coordinated Rider restarts"). The base port changed hands 12 times on 2026-12-07 alone.
+  - **The fix, decided:** the standalone primary becomes the private Rider's cluster primary. It holds the base
+    port and answers `internal/status`, `internal/register` and `internal/deregister`, so every backend stays a peer
+    and none takes the port over. It sends each call straight to its worktree's backend. A close then ends only its
+    own backend, which by then has no call in flight. `RiderBackendCluster`'s repair of registrations goes away, and
+    so do `SendOnceThePortListens`' retries for the private Rider.
+  - **Also:** when a reset leaves the worktree's own backend alive, don't take the worktree out of use. Give the
+    true reason while a worktree waits out its 130 s, not "has active calls or is closing".
+- **`move_type_to_namespace` can throw inside ReSharper's Move after it has edited files** (cloyd-testings-namespaces,
+  2026-12-07 19:04:10, `JobOfAnIde`, one of about 55 moves sent four to eight at a time). The call answered
+  `ArgumentOutOfRangeException: length ('-342') must be a non-negative value`, and the move landed. The stack is in
+  `MoveToNamespaceRefactoring.Execute` → `ResolveImagesRepository.BindReferences` → `ReferenceNameStub.ReplaceBy` →
+  `ManagedDocumentBase.ReplaceText` → `ArrayBuffer.Replace`. A reference's range in its syntax tree lay past its
+  document's text, so the tree was out of step with the document, probably after an earlier move in the burst
+  changed the file. Not known yet: which file it was, and whether references to the type were left unbound. Start
+  from the backend log of run `e746666c…` (`backend.2026-12-07_1901.186896.log`), and reproduce with parallel moves
+  of types whose files reference each other.
 - *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
   (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,
   `find_usages` of the indexer of `Shapes.Drawing.Sketch` took 22 to 35 s, and so did every incoming call tree that met
