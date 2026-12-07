@@ -28,7 +28,7 @@ static class PrimaryServices
       services.AddSingleton(new WorktreeJournal(settings.Rider.ProfileDirectory));
       services.AddSingleton(http);
       services.AddSingleton(TimeProvider.System);
-      services.AddSingleton(new RiderEndpoint(http, settings.Rider.BackendMcpPort));
+      services.AddSingleton<PrivateRiderBasePort>();
       services.AddSingleton<OrdinaryRiders>();
       services.AddSingleton<RiderReadiness>();
       services.AddSingleton<IPrivateRider>(_ => new SharedRiderHost(settings.Rider, http));

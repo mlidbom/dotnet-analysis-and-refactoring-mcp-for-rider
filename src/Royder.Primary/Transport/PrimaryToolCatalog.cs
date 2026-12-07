@@ -13,7 +13,7 @@ namespace Royder.Primary.Transport;
 ///   The Riders' own lists come first, since the pinned catalog was captured from the package's build, and they serve
 ///   the newest build deployed since.
 /// </remarks>
-sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, ManagedWorktrees worktrees, RiderEndpoint backend)
+sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, ManagedWorktrees worktrees)
 {
    public const string Warm = "warm_worktree";
    public const string Close = "close_worktree";
@@ -53,12 +53,13 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    public async Task<JObject?> Definition(string tool, CancellationToken cancel) =>
       pinned.Definition(tool) ?? (await Listed(cancel)).OfType<JObject>().FirstOrDefault(it => (string?)it["name"] == tool);
 
-   /// <summary>The private Rider's tools, while it has a managed worktree open.</summary>
+   /// <summary>The private Rider's tools, while it has a managed worktree open: as the first of their backends that answers lists them.</summary>
    async Task<JArray?> ManagedTools(CancellationToken cancel)
    {
-      if(worktrees.Open.Length == 0) return null;
-      try { return await backend.Catalog(cancel); }
-      catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused }) { return null; } // It closed since.
+      foreach(var backend in worktrees.Open.Select(it => it.Backend).OfType<RiderEndpoint>())
+         try { return await backend.Catalog(cancel); }
+         catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused }) { } // It closed since.
+      return null;
    }
 
    static JObject ManagementTool(string name, string description) => new()

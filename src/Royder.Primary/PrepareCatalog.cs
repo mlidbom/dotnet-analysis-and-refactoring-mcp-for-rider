@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using Royder.Primary.Hosting;
 using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
@@ -15,20 +16,21 @@ static class PrepareCatalog
       using var owner = WorktreeJournal.OwnProfile(settings.Rider.ProfileDirectory);
       var desktop = (await new OrdinaryRiders(http, settings).Solutions(cancel))
          .FirstOrDefault(it => RegisteredWorktree.SamePath(it.WorkTree, tree.Root));
-      if(desktop != null)
+      if(desktop?.DesktopRiders is { } desktopRiders)
       {
-         await ToolCatalog.Capture(desktop.Endpoint, settings.Rider.ToolsBuild, settings.CatalogFile, cancel);
+         await ToolCatalog.Capture(desktopRiders, settings.Rider.ToolsBuild, settings.CatalogFile, cancel);
          return;
       }
       var journal = new WorktreeJournal(settings.Rider.ProfileDirectory);
       var host = new SharedRiderHost(settings.Rider, http);
-      var endpoint = new RiderEndpoint(http, settings.Rider.BackendMcpPort);
+      // Held as the primary that serves holds it, so that the solution's backend is a peer, serving it at a port of its own.
+      using var basePort = new PrivateRiderBasePort(settings.Rider, NullLogger<PrivateRiderBasePort>.Instance);
       await journal.Recover(host, settings, cancel);
       try
       {
+         await basePort.Held(waitingFor => Console.Error.WriteLine($"Waiting for {waitingFor}."), cancel);
          journal.Opening(tree, solution);
-         await host.OpenAsync(tree, solution, cancel);
-         await ToolCatalog.Capture(endpoint, settings.Rider.ToolsBuild, settings.CatalogFile, cancel);
+         await ToolCatalog.Capture(await host.OpenAsync(tree, solution, cancel), settings.Rider.ToolsBuild, settings.CatalogFile, cancel);
       }
       finally
       {

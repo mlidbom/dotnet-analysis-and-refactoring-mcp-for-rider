@@ -3,11 +3,17 @@ using Royder.Primary.Transport;
 
 namespace Royder.Primary.Worktrees;
 
-/// <summary>The endpoint that can answer for one exact solution path, whether in an ordinary Rider or the managed JVM.</summary>
-sealed class ServingSolution(string name, string path, int toolCount, RiderEndpoint endpoint, bool managed) : SolutionLocation(name, path)
+/// <summary>
+///   A solution a call can be routed to: one a desktop Rider has open, which answers for it at its endpoint, or one the
+///   private Rider has open, or is to open, whose calls reach its backend through its <see cref="ManagedWorktree"/>.
+/// </summary>
+sealed class ServingSolution(string name, string path, int toolCount, RiderEndpoint? desktopRiders) : SolutionLocation(name, path)
 {
-   public RiderEndpoint Endpoint { get; } = endpoint;
-   public bool Managed { get; } = managed;
+   /// <summary>The desktop Riders' endpoint, which answers for it: null for a solution of the private Rider.</summary>
+   public RiderEndpoint? DesktopRiders { get; } = desktopRiders;
+
+   /// <summary>Whether the private Rider has it open, or is to open it.</summary>
+   public bool Managed => DesktopRiders == null;
    public override int ToolCount { get; } = toolCount;
    public override string WorkTree { get; } = RequestedPath.WorkTreeOf(Path.GetDirectoryName(path)) ?? Path.GetDirectoryName(path)!;
 

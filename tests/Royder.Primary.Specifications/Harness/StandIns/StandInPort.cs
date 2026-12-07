@@ -12,6 +12,16 @@ static class StandInPort
    public static Socket ForDesktopRiders() => Bind(10000, 20000);
    public static Socket ForThePrivateRider() => Bind(30000, 40000);
 
+   /// <summary>
+   ///   A port that no stand-in takes and that is free now, which the primary takes as the base port of the private
+   ///   Rider's backends: from a range of its own, so that a stand-in can't take it before the primary does.
+   /// </summary>
+   public static int AFreeOneForTheBaseOfThePrivateRider()
+   {
+      using var free = Bind(40000, 50000);
+      return ((IPEndPoint)free.LocalEndPoint!).Port;
+   }
+
    static Socket Bind(int first, int pastLast)
    {
       var firstTried = Random.Shared.Next(first, pastLast);

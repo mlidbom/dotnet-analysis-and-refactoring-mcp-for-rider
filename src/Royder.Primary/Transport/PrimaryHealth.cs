@@ -13,15 +13,16 @@ namespace Royder.Primary.Transport;
 ///   have Royder close a solution open in his Rider, and the removal's close was refused.
 /// </remarks>
 /// <param name="desktopRiders">The desktop Riders' own health, from the port they share: null while none listens.</param>
-/// <param name="privateRider">The private Rider's own health: null while it has no worktree open or opening.</param>
+/// <param name="privateRiderRows">The private Rider's rows, each from the backend of a worktree it has open.</param>
 /// <param name="openingWorktrees">The roots of the worktrees the private Rider is opening.</param>
-sealed class PrimaryHealth(JObject? desktopRiders, JObject? privateRider, string[] openingWorktrees)
+sealed class PrimaryHealth(JObject? desktopRiders, JObject[] privateRiderRows, string[] openingWorktrees)
 {
    /// <summary>
    ///   A row for each solution, the desktop Riders' first. A solution both list, by its path in any case, is listed once,
    ///   as the desktop Rider's.
    /// </summary>
-   public JArray Solutions { get; } = new(RowsOpenIn("desktopRider", desktopRiders).Concat(RowsOpenIn("privateRider", privateRider))
+   public JArray Solutions { get; } = new(RowsOpenIn("desktopRider", desktopRiders?["solutions"]?.OfType<JObject>() ?? [])
+                                             .Concat(RowsOpenIn("privateRider", privateRiderRows))
                                              .DistinctBy(it => (string?)it["path"], StringComparer.OrdinalIgnoreCase));
 
    public JObject Json => new()
@@ -33,9 +34,9 @@ sealed class PrimaryHealth(JObject? desktopRiders, JObject? privateRider, string
       ["pendingDiskChanges"] = Solutions.Sum(it => (int?)it["pendingDiskChanges"] ?? 0)
    };
 
-   static IEnumerable<JObject> RowsOpenIn(string rider, JObject? health)
+   static IEnumerable<JObject> RowsOpenIn(string rider, IEnumerable<JObject> rows)
    {
-      foreach(var row in health?["solutions"]?.OfType<JObject>() ?? [])
+      foreach(var row in rows)
       {
          row["openIn"] = rider;
          yield return row;

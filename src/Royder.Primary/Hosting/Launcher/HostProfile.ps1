@@ -122,6 +122,8 @@ function New-HostPlan($ProfilePath, $Run, $Solution, $RiderHome, $ToolsBuild, $R
    $plan = @{ profile = $ProfilePath; run = $Run; solution = $solutionFile.FullName; remoteDevPort = $RemoteDevPort
               royderPort = $RoyderPort; heapMiB = $HeapMiB; build = $ToolsBuild; java = (Join-Path $install $launch.javaExecutablePath)
               tools = (Join-Path $Run tools); hostHash = ''; product = $product.buildNumber }
+   # Before the ports are checked: the standalone primary that runs a packaged Rider holds its Royder base port.
+   if ($ManagedAssets) { $plan.managedAssets = $ManagedAssets }
    $ports = @(Get-ExperimentPorts $plan)
    if (($ports | Sort-Object -Unique).Count -ne $ports.Count -or
        @($ports | Where-Object { $_ -in (23751..23760) -or $_ -in 23841,23842 }).Count) {
@@ -150,7 +152,6 @@ function New-HostPlan($ProfilePath, $Run, $Solution, $RiderHome, $ToolsBuild, $R
       $installedPlugin = Join-Path $ManagedAssets "plugins/$plugin"
       $toolsSource = Join-Path $ManagedAssets "tools/$ToolsBuild"
       $ExtraPlugin = @('RemoteCloseWorktree','RemoteRoslynPatcher' | ForEach-Object { Join-Path $ManagedAssets "plugins/$_" })
-      $plan.managedAssets = $ManagedAssets
    }
    Copy-PluginTree $installedPlugin (Join-Path $folders.plugins $plugin)
    foreach ($source in $ExtraPlugin) {

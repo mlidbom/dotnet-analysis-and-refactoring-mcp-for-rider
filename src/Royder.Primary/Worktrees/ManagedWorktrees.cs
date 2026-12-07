@@ -6,7 +6,7 @@ using Royder.Primary.Transport;
 namespace Royder.Primary.Worktrees;
 
 /// <summary>Owns the worktrees in one private Rider JVM, from opening a project to releasing the last worker.</summary>
-sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, RiderReadiness readiness, RiderEndpoint backend,
+sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, PrivateRiderBasePort basePort, RiderReadiness readiness,
                              OrdinaryRiders ordinary, WorktreeJournal journal, PreviousPrimary predecessor, TimeProvider clock,
                              IHostApplicationLifetime lifetime, ILogger<ManagedWorktrees> log) : BackgroundService
 {
@@ -90,11 +90,13 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
             {
                if(existing != null) await Close(existing, existing.Registration != registration, opening);
                await RequireNoOrdinaryRider(registration, opening);
+               await basePort.Held(warmUp.WaitsFor, opening);
+               warmUp.WaitsFor("Rider to open the solution");
                opening.ThrowIfCancellationRequested();
                opened = new ManagedWorktree(registration, solution, clock);
                journal.Opening(registration, solution);
                _open[registration.Root] = opened;
-               await host.OpenAsync(registration, solution, opening);
+               opened.ServedBy(await host.OpenAsync(registration, solution, opening));
                return opened;
             });
          }
@@ -238,7 +240,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
 
    async Task Close(ManagedWorktree worktree, bool discard, CancellationToken cancel)
    {
-      if(!worktree.TryBeginClose()) throw new InvalidOperationException($"'{worktree.SolutionPath}' has active calls or is closing.");
+      worktree.BeginClose();
       var started = clock.GetTimestamp();
       try
       {
@@ -292,7 +294,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
    }
 
    /// <summary>
-   ///   Marks each open worktree whose caches the private Rider's health says are corrupted, so that it is opened again,
+   ///   Marks each open worktree whose caches its backend's health says are corrupted, so that it is opened again,
    ///   with new ones, as soon as no call uses it (<see cref="ManagedWorktree.CachesCorrupted"/>).
    /// </summary>
    async Task NoteCorruptedCaches(CancellationToken stopping)
@@ -301,15 +303,34 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Ride
       if(open.Count == 0) return;
       using var within = CancellationTokenSource.CreateLinkedTokenSource(stopping);
       within.CancelAfter(HowLongACacheCheckMayTake);
-      var corrupted = ((await backend.Health(within.Token))?["solutions"] as JArray)?.OfType<JObject>()
-                                                                                 .Where(it => (bool?)it["cachesCorrupted"] == true)
-                                                                                 .Select(it => (string?)it["path"]).OfType<string>().ToList() ?? [];
-      foreach(var worktree in open.Where(it => corrupted.Any(path => RegisteredWorktree.SamePath(it.SolutionPath, path))))
+      var rows = await Task.WhenAll(open.Select(it => it.Health(within.Token)));
+      foreach(var (worktree, _) in open.Zip(rows).Where(it => (bool?)it.Second?["cachesCorrupted"] == true))
       {
          worktree.MarkCachesCorrupted();
          log.LogWarning("Rider's caches of {Solution} are corrupted: it is opened again once no call uses it.", worktree.SolutionPath);
       }
    }
+
+   /// <summary>How long a worktree's backend may take to answer for the primary's health before its row says it is unreachable.</summary>
+   static readonly TimeSpan HowLongABackendMayTakeToAnswerForHealth = TimeSpan.FromSeconds(5);
+
+   /// <summary>
+   ///   A row of each worktree's solution for the primary's <c>/health</c>, from the worktree's own backend, once Rider
+   ///   has opened it: or its name and path, unreachable, from a backend that doesn't answer in a few seconds, as a
+   ///   cluster's primary reports a peer that doesn't.
+   /// </summary>
+   public async Task<JObject[]> Health(CancellationToken cancel) =>
+      await Task.WhenAll(_open.Values.Where(it => it.Backend != null).Select(async worktree =>
+      {
+         using var within = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+         within.CancelAfter(HowLongABackendMayTakeToAnswerForHealth);
+         try
+         {
+            if(await worktree.Health(within.Token) is { } row) return row;
+         }
+         catch(OperationCanceledException) when(!cancel.IsCancellationRequested) { } // Not in time: its row says so.
+         return new JObject { ["name"] = Path.GetFileNameWithoutExtension(worktree.SolutionPath), ["path"] = worktree.SolutionPath, ["reachable"] = false };
+      }));
 
    public override async Task StopAsync(CancellationToken cancel)
    {

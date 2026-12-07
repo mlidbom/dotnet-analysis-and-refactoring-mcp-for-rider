@@ -66,6 +66,9 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
    private protected StandInDesktopRider DesktopRiders { get; }
    private protected StandInPrivateRider PrivateRider { get; }
 
+   /// <summary>The time of day the primary goes by, which a specification can move ahead.</summary>
+   private protected MovableClock Clock { get; } = new();
+
    /// <summary>The primary's settings as its file will hold them: trusting <see cref="GitRepositories.Named"/> and the checkouts directly in <see cref="GitRepositories.FolderOfRepositories"/>.</summary>
    protected JsonObject Settings { get; }
 
@@ -84,13 +87,13 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
       Settings["repositories"] = new JsonArray(Repositories.Named);
       Settings["repositoryFolders"] = new JsonArray(Repositories.FolderOfRepositories);
       Settings["desktopPort"] = DesktopRiders.Port;
-      Settings["rider"]!["backendMcpPort"] = PrivateRider.Port;
-      await PrivateRider.Listen();
+      Settings["rider"]!["backendMcpPort"] = PrivateRider.BasePort;
       File.WriteAllText((string)Settings["catalogFile"]!, Catalog.ToString());
       WriteTheSettings();
       var primary = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
       primary.Services.AddPrimary(PrimarySettings.Read(SettingsFile), _http);
       primary.Services.AddSingleton<IPrivateRider>(PrivateRider);
+      primary.Services.AddSingleton<TimeProvider>(Clock);
       primary.Services.AddSingleton(PreviousPrimary.None);
       _primary = primary.Build();
       await _primary.StartAsync();
@@ -169,6 +172,8 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
          using var primary = _primary;
          desktopRiders.AnswersItsHeldCalls();
          privateRider.AnswersItsHeldCalls();
+         // Past the time a call whose answer the primary lost may still run in Rider, which its stop waits out.
+         Clock.MovesAhead(TimeSpan.FromMinutes(3));
          if(primary != null) await StopThePrimary();
       }
       finally

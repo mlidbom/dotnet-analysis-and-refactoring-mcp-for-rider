@@ -33,6 +33,7 @@ try {
       $ownerFile = Join-Path $Run owner.json
       $owner = $env:ROYDER_MANAGED_OWNER | ConvertFrom-Json -AsHashtable
       if (!(Get-LiveIdentity $owner)) { throw 'The primary ended before its private Rider started.' }
+      Assert-BasePortHeldBy $plan $owner
       Write-HostJson $ownerFile $owner
       $orphaned = $null
       $token = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
@@ -124,7 +125,7 @@ try {
       $state.survivors = @($observed.Values | Where-Object { Get-LiveIdentity $_ })
       $state.observed = @($observed.Values)
       $state.members = @()
-      $reserved = @(Get-ExperimentPorts $plan)
+      $reserved = @(Get-PortsOfTheRider $plan)
       $state.listeningAfter = @(Get-ListeningPorts | Where-Object { $_ -in $reserved } | Sort-Object -Unique)
       $state.phase = if ($state.error) { 'Failed' } else { 'Stopped' }
       Publish-State

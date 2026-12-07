@@ -10,8 +10,7 @@ namespace Royder.Primary.Transport;
 
 /// <summary>Answers MCP discovery without an IDE and dispatches each accepted tool call once to its owning solution.</summary>
 sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, ManagedWorktrees worktrees,
-                             RiderEndpoint backend, PrimaryToolCatalog catalog, ToolCatalog pinned, LateEditOutcomes outcomes,
-                             ILogger<PrimaryRequests> log)
+                             PrimaryToolCatalog catalog, ToolCatalog pinned, LateEditOutcomes outcomes, ILogger<PrimaryRequests> log)
 {
    /// <summary>
    ///   How long the tools give a call before answering it, whatever its work is still doing: an edit Rider is still
@@ -74,7 +73,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       var managementTarget = managementPath == null ? null : worktrees.Registration(managementPath);
       var desktop = await ordinary.Solutions(cancel);
       var managed = worktrees.Open.Select(it => new ServingSolution(Path.GetFileNameWithoutExtension(it.SolutionPath), it.SolutionPath,
-         pinned.Tools.Count - 1, backend, true));
+         pinned.Tools.Count - 1, desktopRiders: null));
       var all = desktop.Concat(managed).DistinctBy(it => it.FilePath, StringComparer.OrdinalIgnoreCase).ToList();
       var routing = new SolutionRouting<ServingSolution>(all);
       if(tool == "list_solutions")
@@ -109,11 +108,11 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       var paths = FileArguments.Of(arguments);
       var selector = (string?)arguments["solutionName"];
       var (chosen, refusal) = routing.Choose(selector, paths);
-      if(chosen != null && !chosen.Managed)
+      if(chosen is { DesktopRiders: { } desktopRiders })
       {
          await worktrees.YieldToOrdinaryRider(chosen.WorkTree, cancel);
          var edit = EditCall.Of(await catalog.Definition(tool, cancel), arguments);
-         return await WithLateEditOutcomes(chosen.WorkTree, () => AnsweredByTheDeadline(Forward(chosen.Endpoint, chosen.FilePath, edit), edit, chosen.WorkTree, inThePrivateRider: false));
+         return await WithLateEditOutcomes(chosen.WorkTree, () => AnsweredByTheDeadline(ForwardToTheDesktopRiders(desktopRiders, chosen.FilePath, edit), edit, chosen.WorkTree, inThePrivateRider: false));
       }
       if(!await catalog.Provides(tool, cancel))
          return Rpc.ToolResult(id, $"No tools build Royder serves provides '{tool}'.", true);
@@ -138,7 +137,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          var solutionPath = chosen?.FilePath ?? await worktree.SolutionFor(absolutePaths, explicitPath, cancel);
          if(selector == null)
          {
-            var candidate = new ServingSolution(Path.GetFileNameWithoutExtension(solutionPath), solutionPath, 0, backend, true);
+            var candidate = new ServingSolution(Path.GetFileNameWithoutExtension(solutionPath), solutionPath, 0, desktopRiders: null);
             if(paths.Any(path => !candidate.Holds(new RequestedPath(candidate.Absolute(path)))))
                return Rpc.ToolResult(id, "The named files do not all belong to the selected worktree.", true);
          }
@@ -147,6 +146,14 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          return await AnsweredByTheDeadline(ForwardToThePrivateRider(worktree, solutionPath, use, edit), edit, worktree.Root, inThePrivateRider: true);
       }
 
+      /// <summary>
+      ///   The answer of the worktree's own backend in the private Rider, at its own port: a close of another worktree,
+      ///   which ends only that worktree's backend, can't cut it.
+      /// </summary>
+      /// <remarks>
+      ///   Until 2026-12-07 every call went to the private Rider's base port, whose backend relayed it to the worktree's:
+      ///   closing the relaying backend's worktree cut every call it relayed, an edit that landed among them.
+      /// </remarks>
       async Task<JObject> ForwardToThePrivateRider(RegisteredWorktree worktree, string solutionPath, ManagedWorktree.Lease use, EditCall? edit)
       {
          var sent = DateTime.UtcNow;
@@ -154,28 +161,42 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          using(use)
          {
             if(worktrees.Registration(solutionPath) != worktree) throw new InvalidOperationException("The worktree was replaced before dispatch.");
+            cancel.ThrowIfCancellationRequested();
             try
             {
-               var reply = await Forward(backend, solutionPath, edit);
+               // Sent once: after dispatch the lease stays held even if the MCP client disconnects, and an edit is never replayed.
+               var reply = await use.Backend.Send(RoutedCall(solutionPath, edit), CancellationToken.None);
                if(edit != null && reply.SelectToken("result._meta") is JObject meta && (string?)meta[EditCall.UnfinishedKey] == EditCall.StillBeingApplied)
                   return await CancelledWithThePrivateRider("was still applying");
-               if((bool?)reply.SelectToken("result.isError") == true)
-               {
-                  var health = await backend.Health(CancellationToken.None);
-                  var row = (health?["solutions"] as JArray)?.FirstOrDefault(it => RegisteredWorktree.SamePath((string?)it["path"], solutionPath));
-                  if(row == null || (bool?)row["reachable"] == false) use.Invalidate(false);
-               }
+               if((bool?)reply.SelectToken("result.isError") == true && !await use.StillServedByItsBackend()) use.BackendNoLongerServes();
                return reply;
             }
-            catch(HttpRequestException ex)
+            catch(HttpRequestException refused) when(refused.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused })
             {
-               use.Invalidate(ex.GetBaseException() is not SocketException { SocketErrorCode: SocketError.ConnectionRefused });
-               throw;
+               use.BackendNoLongerServes();
+               return Rpc.ToolResult(id, $"Rider's backend for {worktree.Root} no longer listens on its port, {use.Backend.Port}, so Royder sent it nothing. "
+                                       + "Send the call again: Royder opens the worktree again in its private Rider.", true);
+            }
+            catch(HttpRequestException lost)
+            {
+               var stillServes = await use.StillServedByItsBackend();
+               var until = use.LostTheAnswerToTheCall(tool, stillServes);
+               var answer = $"Royder lost its connection to Rider's backend for {worktree.Root} while it ran this call: {lost.GetBaseException().Message}. ";
+               return Rpc.ToolResult(id, stillServes
+                                            ? answer + (edit == null
+                                                           ? "The backend still serves the worktree: send the call again."
+                                                           : $"The backend still serves the worktree, and may still be applying the edit: it may have landed, or may still land, {WhereItMayLand(edit, worktree.Root)}. "
+                                                           + "Check them before sending it again.")
+                                            : answer + $"The backend no longer answers, and the call may still be running there: Royder opens the worktree again from {until.ToLocalTime():HH:mm:ss}, "
+                                            + "when it can't be any more. "
+                                            + (edit == null
+                                                  ? "Send the call again then."
+                                                  : $"The edit may have landed, or may still land until then, {WhereItMayLand(edit, worktree.Root)}: check them before sending it again."), true);
             }
             catch(OperationCanceledException ex) when(ex.CancellationToken != cancel)
             {
                if(edit != null) return await CancelledWithThePrivateRider("hadn't answered");
-               use.Invalidate(true);
+               use.LostTheAnswerToTheCall(tool, backendStillServes: false);
                throw;
             }
          }
@@ -230,7 +251,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
                                        + "The call goes on in Rider: retry it in a minute.", true);
 
             var answered = DateTime.Now;
-            var where = edit.WhereItMayLand(path => Path.GetRelativePath(workTree, Path.GetFullPath(path, workTree)));
+            var where = WhereItMayLand(edit, workTree);
             _ = forwarded.ContinueWith(ended => outcomes.Record(workTree, LateOutcome(ended, answered, where)), CancellationToken.None,
                                        TaskContinuationOptions.None, TaskScheduler.Default);
             var applying = $"Rider began this edit and is still applying it {deadline.Elapsed.TotalSeconds:0} seconds after Royder took up the call. It may still land, {where}";
@@ -252,27 +273,37 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          return $"{call}: {(text.Length > LateOutcomeLength ? text[..LateOutcomeLength] + " …" : text)}";
       }
 
-      async Task<JObject> Forward(RiderEndpoint endpoint, string solution, EditCall? edit)
+      /// <summary>
+      ///   The desktop Riders' answer, sent to the port they share: again each second while the port refuses connections,
+      ///   as it does while a desktop Rider's backend takes it over from one that closed its solution.
+      /// </summary>
+      async Task<JObject> ForwardToTheDesktopRiders(RiderEndpoint desktopRiders, string solution, EditCall? edit)
       {
          cancel.ThrowIfCancellationRequested();
+         return await desktopRiders.SendOnceThePortListens(() => RoutedCall(solution, edit), cancel);
+      }
+
+      /// <summary>
+      ///   The call as it is sent to a Rider for <paramref name="solution"/>: with the client's <c>_meta</c>, and the time
+      ///   left of the deadline as it is sent, by which the tools cancel an edit Rider hasn't begun.
+      /// </summary>
+      JObject RoutedCall(string solution, EditCall? edit)
+      {
+         if(edit != null && deadline.Remaining < TheLeastTimeLeftToSendAnEdit)
+            throw new InvalidOperationException($"Royder didn't send this edit to Rider, with {deadline.Remaining.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} of the {deadline.Within.TotalSeconds:0} seconds "
+                                              + "it has to answer left, too little for Rider to say whether it began it. Nothing was changed: send it again.");
          var routed = (JObject)arguments.DeepClone();
          routed["solutionName"] = solution;
-         // After dispatch the lease stays held even if the MCP client disconnects. An edit is never replayed.
-         return await endpoint.SendOnceThePortListens(Call, cancel);
-
-         // With the client's _meta, and the time left as it is sent: the tools cancel an edit Rider hasn't begun by then.
-         JObject Call()
-         {
-            if(edit != null && deadline.Remaining < TheLeastTimeLeftToSendAnEdit)
-               throw new InvalidOperationException($"Royder didn't send this edit to Rider, with {deadline.Remaining.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)} of the {deadline.Within.TotalSeconds:0} seconds "
-                                                 + "it has to answer left, too little for Rider to say whether it began it. Nothing was changed: send it again.");
-            var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
-            meta.Merge(CallersDeadline.Meta(deadline.Remaining));
-            var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed, ["_meta"] = meta });
-            call["id"] = id;
-            return call;
-         }
+         var meta = parameters["_meta"] is JObject given ? (JObject)given.DeepClone() : new JObject();
+         meta.Merge(CallersDeadline.Meta(deadline.Remaining));
+         var call = Rpc.Request("tools/call", new JObject { ["name"] = tool, ["arguments"] = routed, ["_meta"] = meta });
+         call["id"] = id;
+         return call;
       }
+
+      /// <summary>Where <paramref name="edit"/> may land, its files named relative to <paramref name="workTree"/>.</summary>
+      static string WhereItMayLand(EditCall edit, string workTree) =>
+         edit.WhereItMayLand(path => Path.GetRelativePath(workTree, Path.GetFullPath(path, workTree)));
 
       string NotTrusted(string path) =>
          $"Royder opens on demand only the checkouts of the repositories its settings trust, and {path} is in none of them: {settings.Trusted.Described}.";
@@ -317,8 +348,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    {
       var desktopRiders = await ordinary.Health(cancel);
       var opening = worktrees.Opening;
-      var privateRider = worktrees.Open.Length == 0 && opening.Length == 0 ? null : await backend.Health(cancel);
-      return new PrimaryHealth(desktopRiders, privateRider, opening);
+      return new PrimaryHealth(desktopRiders, await worktrees.Health(cancel), opening);
    }
 
    public async Task Remove(string path, CancellationToken cancel)

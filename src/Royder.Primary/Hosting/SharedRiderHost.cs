@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
 
 namespace Royder.Primary.Hosting;
@@ -26,7 +27,7 @@ internal sealed class SharedRiderHost : IPrivateRider
       supervisor = new RiderSupervisor(this.settings);
    }
 
-   public async Task OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
+   public async Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
    {
       var solution = SolutionFile(solutionPath);
       if(checkout.IsMainCheckout && !SupportsPrivateProjectStores())
@@ -67,11 +68,10 @@ internal sealed class SharedRiderHost : IPrivateRider
          await supervisor.Command("stop",null,generation.Launch.Run,CancellationToken.None).ConfigureAwait(false);
          throw;
       }
-      var cluster = new RiderBackendCluster(http,generation);
-      await cluster.WaitForRouting(solution,cancellation).ConfigureAwait(false);
-      var backend = (await cluster.Backends(cancellation).ConfigureAwait(false)).Single(it => RiderGeneration.Same(it.Solution,solution));
+      var backend = await new RiderBackendCluster(http,generation).BackendOf(solution,cancellation).ConfigureAwait(false);
       RiderSupervisor.Write(generation.OpenIdentity(solution),backend);
       File.Delete(receipt);
+      return new RiderEndpoint(http,backend.Port);
    }
 
    sealed record Package(bool PrivateProjectStores);
@@ -148,8 +148,7 @@ internal sealed class SharedRiderHost : IPrivateRider
          }
       }
       await generation.WaitForWorkers(target,cancellation).ConfigureAwait(false);
-      if(generation.State.Phase == "Running") await cluster.WaitForRouting(null,cancellation,closed:solution,siblings:siblings).ConfigureAwait(false);
-      else if(siblings.Length != 0) throw new InvalidOperationException("The private Rider JVM stopped while closing a project with open siblings.");
+      if(generation.State.Phase != "Running" && siblings.Length != 0) throw new InvalidOperationException("The private Rider JVM stopped while closing a project with open siblings.");
       File.Delete(generation.Tag(solution));
       File.Delete(generation.OpenIntent(solution));
       // Leave the receipt for retries after the manager returns. A successful reopen removes it.

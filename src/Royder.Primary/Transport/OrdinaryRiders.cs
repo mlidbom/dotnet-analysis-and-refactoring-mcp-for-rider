@@ -24,7 +24,7 @@ sealed class OrdinaryRiders(HttpClient http, PrimarySettings settings)
    {
       var rows = await Read(it => it.Listed(cancel)) ?? [];
       return rows.OfType<JObject>().Select(it => new ServingSolution((string)it["name"]!, (string)it["path"]!,
-         (int)it["toolCount"]!, _endpoint!, false)).ToArray();
+         (int)it["toolCount"]!, _endpoint!)).ToArray();
    }
 
    public Task<JObject?> Health(CancellationToken cancel) => ListeningEndpoint?.Health(cancel) ?? Task.FromResult<JObject?>(null);

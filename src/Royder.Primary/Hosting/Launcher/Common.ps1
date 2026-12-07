@@ -77,8 +77,29 @@ function Get-ExperimentPorts($Plan) {
    @([int]$Plan.remoteDevPort) + @($Plan.royderPort..($Plan.royderPort + 9))
 }
 
+# The ports the Rider listens on itself. A packaged Rider's Royder base port is the standalone primary's, which runs it:
+# the primary holds it as the cluster's primary, so that each backend serves its own solution at a port of its own.
+function Get-PortsOfTheRider($Plan) {
+   @(Get-ExperimentPorts $Plan | Where-Object { !$Plan.Contains('managedAssets') -or $_ -ne $Plan.royderPort })
+}
+
+# A packaged Rider starts only while the primary that runs it holds its Royder base port. A backend that found the port
+# free would take it, and relay the other backends' calls: until 2026-12-07 one did, and closing its worktree cut every
+# call it relayed.
+function Assert-BasePortHeldBy($Plan, $Owner) {
+   $base = "http://127.0.0.1:$($Plan.royderPort)/"
+   try {
+      $reply = Invoke-RestMethod $base -NoProxy -TimeoutSec 5 -Method Post -ContentType 'application/json' -Body '{"jsonrpc":"2.0","id":1,"method":"internal/status","params":{}}'
+   } catch {
+      throw "Royder's base port $($Plan.royderPort) doesn't answer: the primary that starts this Rider must hold it first. $($_.Exception.Message)"
+   }
+   if ($reply.result.role -ne 'primary' -or $reply.result.pid -ne $Owner.pid) {
+      throw "Royder's base port $($Plan.royderPort) is held by process $($reply.result.pid), not by the primary that starts this Rider, $($Owner.pid)."
+   }
+}
+
 function Assert-PortsFree($Plan) {
-   $reserved = @(Get-ExperimentPorts $Plan)
+   $reserved = @(Get-PortsOfTheRider $Plan)
    $taken = @(Get-ListeningPorts | Where-Object { $_ -in $reserved } | Sort-Object -Unique)
    if ($taken.Count) { throw "Requested ports already listening: $($taken -join ', ')" }
 }

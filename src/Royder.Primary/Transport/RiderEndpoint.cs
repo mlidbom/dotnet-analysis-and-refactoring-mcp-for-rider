@@ -28,6 +28,11 @@ sealed class RiderEndpoint(HttpClient http, int port)
    ///   Rider closed another worktree's project, and the primary then closed the agent's project too, as lost: its retry
    ///   waited for Rider to open it again.
    /// </remarks>
+   /// <remarks>
+   ///   For the desktop Riders' port. Since 2026-12-07 the primary calls each of the private Rider's backends at its own
+   ///   port, and holds the private Rider's base port itself (<see cref="Hosting.PrivateRiderBasePort"/>): a backend's
+   ///   port refusing a connection means the backend has gone.
+   /// </remarks>
    public async Task<JObject> SendOnceThePortListens(Func<JObject> request, CancellationToken waiting)
    {
       var started = Stopwatch.GetTimestamp();

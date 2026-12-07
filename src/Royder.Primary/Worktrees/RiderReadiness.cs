@@ -5,23 +5,20 @@ namespace Royder.Primary.Worktrees;
 
 /// <summary>
 ///   Waits until the packaged host serves the original Git worktree with a tools build, and its indexing and source
-///   generators are done.
+///   generators are done, as the worktree's own backend says.
 /// </summary>
 /// <remarks>
 ///   Any tools build the host serves will do: it serves the newest one built against it, from the shared folder of
 ///   everyday builds when the settings name one, which is newer than the pinned build once a tools change is deployed.
 /// </remarks>
-sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog, RiderEndpoint backend)
+sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog)
 {
    public async Task Wait(ManagedWorktree worktree, WarmUp warmUp, CancellationToken cancel)
    {
       while(true)
       {
          if(RegisteredWorktree.Find(worktree.Registration.Root, settings.Trusted) != worktree.Registration) throw new InvalidOperationException("The worktree disappeared while Rider was opening it.");
-         var health = await backend.Health(cancel);
-         var row = (health?["solutions"] as JArray)?.OfType<JObject>().SingleOrDefault(it =>
-            RegisteredWorktree.SamePath((string?)it["path"], worktree.SolutionPath));
-         var waitingFor = WhatRiderHasYetToDo(row);
+         var waitingFor = WhatRiderHasYetToDo(await worktree.Health(cancel));
          if(waitingFor == null) return;
          warmUp.WaitsFor(waitingFor);
          await Task.Delay(250, cancel);

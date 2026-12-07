@@ -1,21 +1,30 @@
 using System.Collections.Concurrent;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Hosting;
+using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
 
 namespace Royder.Primary.Specifications.Harness.StandIns;
 
 /// <summary>
-///   A stand-in for the private Rider: it opens and closes solutions at once, as the primary asks it to, and its backend
-///   answers at the port the primary's settings name for it (<c>backendMcpPort</c>), with each open solution indexed and
-///   served by the staged tools, until a specification has it say otherwise.
+///   A stand-in for the private Rider: it opens and closes solutions at once, as the primary asks it to, and serves each
+///   open solution from a backend of its own, at a port of its own, as a peer of the cluster whose base port the primary
+///   holds. Each solution is indexed and served by the staged tools, until a specification has it say otherwise.
 /// </summary>
-sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandInRider(StandInPort.ForThePrivateRider), IPrivateRider
+sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandInRider, IPrivateRider, IAsyncDisposable
 {
    readonly ConcurrentDictionary<string, string> _open = new(StringComparer.OrdinalIgnoreCase);
+   readonly ConcurrentDictionary<string, StandInServer> _backends = new(StringComparer.OrdinalIgnoreCase);
    readonly ConcurrentQueue<string> _opened = new();
    readonly ConcurrentQueue<Closing> _closed = new();
+   readonly HttpClient _http = PrimaryServices.RiderClient();
    int _healthPolls;
+
+   /// <summary>
+   ///   The base port of its backends' cluster, which the primary's settings name (<c>backendMcpPort</c>) and the primary
+   ///   holds: free as the specification starts.
+   /// </summary>
+   public int BasePort { get; } = StandInPort.AFreeOneForTheBaseOfThePrivateRider();
 
    /// <summary>A close the primary asked for: the solution, and whether its project's private settings were discarded.</summary>
    public sealed record Closing(string Solution, bool Discarded);
@@ -53,36 +62,57 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
 
    public Action? OnStopping { private get; set; }
 
-   public async Task OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
+   /// <summary>The port of the backend that serves <paramref name="solution"/>.</summary>
+   public int PortOfTheBackendOf(string solution) => _backends[solution].Port;
+
+   /// <summary>Whether a backend serves <paramref name="solution"/>: from its open until its close, or its backend's end.</summary>
+   public bool HasABackendFor(string solution) => _backends.ContainsKey(solution);
+
+   public async Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
    {
       _opened.Enqueue(solutionPath);
       Running = true;
       await WhileOpening(cancellation);
       if(FailsToOpenBecause != null) throw new InvalidOperationException(FailsToOpenBecause);
       _open[solutionPath] = solutionPath;
+      var backend = await StandInServer.Serving(this, StandInPort.ForThePrivateRider(), solutionPath);
+      _backends[solutionPath] = backend;
+      return new RiderEndpoint(_http, backend.Port);
    }
 
-   public Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation)
+   public async Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation)
    {
       _closed.Enqueue(new Closing(solutionPath, discard));
       _open.TryRemove(solutionPath, out _);
-      return Task.CompletedTask;
+      await EndsTheBackendOf(solutionPath);
    }
 
-   public Task StopAsync(CancellationToken cancellation)
+   public async Task StopAsync(CancellationToken cancellation)
    {
       OnStopping?.Invoke();
       Running = false;
-      return Task.CompletedTask;
+      _open.Clear();
+      await EndsEveryBackend();
    }
 
    /// <summary>Ends it with every solution it has open, as its job's processes end.</summary>
-   public Task EndAtOnceAsync(CancellationToken cancellation)
+   public async Task EndAtOnceAsync(CancellationToken cancellation)
    {
       EndedAtOnce++;
       Running = false;
       _open.Clear();
-      return Task.CompletedTask;
+      await EndsEveryBackend();
+   }
+
+   /// <summary>Ends the backend of <paramref name="solution"/>, as its process ends: a call it still holds loses its connection.</summary>
+   public async Task EndsTheBackendOf(string solution)
+   {
+      if(_backends.TryRemove(solution, out var backend)) await backend.DisposeAsync();
+   }
+
+   async Task EndsEveryBackend()
+   {
+      foreach(var solution in _backends.Keys) await EndsTheBackendOf(solution);
    }
 
    protected override IEnumerable<JObject> HealthRows()
@@ -98,4 +128,9 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
 
    protected override string Answer(string tool, JObject arguments) => $"The private Rider answered {tool} for {arguments["solutionName"]}";
 
+   public async ValueTask DisposeAsync()
+   {
+      using var http = _http;
+      await EndsEveryBackend();
+   }
 }

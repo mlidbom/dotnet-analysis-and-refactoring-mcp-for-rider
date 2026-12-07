@@ -10,11 +10,15 @@ using System.Linq;
 
 namespace Royder.Primary.Hosting;
 
-/// <summary>Waits for the private Royder cluster to route to the right indexed backend, including after primary promotion.</summary>
+/// <summary>
+///   The backends of one private Rider generation, each serving one solution at a port of its own, as a peer of the
+///   standalone primary, which holds the cluster's base port (<see cref="PrivateRiderBasePort"/>). Each is found by its
+///   own word, at the port it answers on.
+/// </summary>
 internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration generation)
 {
-   /// <summary>The backends the last check couldn't verify, for the timeout's message.</summary>
-   IReadOnlyList<string> _unverified = [];
+   /// <summary>How long a backend may take, once Rider opens its solution, to answer for it with this generation's tools.</summary>
+   static readonly TimeSpan HowLongABackendMayTakeToServe = TimeSpan.FromMinutes(4);
 
    async Task<JsonNode?> Call(int port, string method, object parameters, CancellationToken cancellation)
    {
@@ -27,7 +31,7 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
          if(!response.IsSuccessStatusCode) return null;
          return (await response.Content.ReadFromJsonAsync<JsonObject>(call.Token).ConfigureAwait(false))?["result"];
       }
-      catch(HttpRequestException) { return null; } // The surviving peer's watchdog may still be taking over the base port.
+      catch(HttpRequestException) { return null; } // A port no backend listens on yet, or any more.
       catch(OperationCanceledException) when(!cancellation.IsCancellationRequested) { return null; }
    }
 
@@ -46,103 +50,51 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
    ///   wrote 150 MB in an hour and a half, after which its first lines are gone. A backend it could not identify made
    ///   its own open wait four minutes and fail, and every close after it wait four minutes for it and fail.
    /// </remarks>
-   public async Task<IReadOnlyList<RiderGeneration.Backend>> Backends(CancellationToken cancellation)
+   /// <remarks>
+   ///   The base port is asked too, which the primary holds, and which answers with its own process: a backend holds it
+   ///   only in a private Rider whose primary ended without stopping it, which the next primary's recovery closes.
+   /// </remarks>
+   public async Task<IReadOnlyList<RiderGeneration.Backend>> Backends(CancellationToken cancellation) =>
+      [.. (await Serving(cancellation).ConfigureAwait(false)).Select(it => it.Backend)];
+
+   /// <summary>
+   ///   The backend of <paramref name="solution"/>, once it serves it with this generation's tools: it has the
+   ///   solution open, and answers at a port of its own.
+   /// </summary>
+   /// <remarks>
+   ///   Only the requested solution's backend is waited for. Until 2026-11-24 every backend had to be verified: one whose
+   ///   worktree Git had removed under it kept every other open in the JVM waiting out the four minutes, and three agents
+   ///   got "still opening" for 10 to 40 minutes.
+   /// </remarks>
+   public async Task<RiderGeneration.Backend> BackendOf(string solution, CancellationToken cancellation)
+   {
+      var timer = Stopwatch.StartNew();
+      while(timer.Elapsed < HowLongABackendMayTakeToServe)
+      {
+         cancellation.ThrowIfCancellationRequested();
+         generation.AssertRunning();
+         var serving = (await Serving(cancellation).ConfigureAwait(false)).FirstOrDefault(it => RiderGeneration.Same(it.Backend.Solution, solution));
+         if(serving.Backend != null && generation.Serves(serving.Health)) return serving.Backend;
+         await Task.Delay(500,cancellation).ConfigureAwait(false);
+      }
+      throw new TimeoutException($"No backend of the private Rider served '{solution}' with its tools within {HowLongABackendMayTakeToServe.TotalMinutes} minutes, "
+                               + $"at a port from {generation.Launch.RoyderPort} on.");
+   }
+
+   /// <summary>Each backend found on the cluster's ports, with its health of the solution it serves.</summary>
+   async Task<IReadOnlyList<(RiderGeneration.Backend Backend, JsonNode Health)>> Serving(CancellationToken cancellation)
    {
       var processes = generation.LiveBackendProcesses();
       if(processes.Count == 0) return [];
       var ports = Enumerable.Range(generation.Launch.RoyderPort, PortsOfTheCluster).ToArray();
       var answers = await Task.WhenAll(ports.Select(port => Call(port, "internal/status", new {}, cancellation))).ConfigureAwait(false);
-      var found = new List<RiderGeneration.Backend>();
+      var found = new List<(RiderGeneration.Backend, JsonNode)>();
       foreach(var (port, status) in ports.Zip(answers))
       {
          if(status?["pid"]?.GetValue<int>() is not {} pid || processes.FirstOrDefault(it => it.Pid == pid) is not {} process) continue;
          var local = (status["solutions"] as JsonArray)?.FirstOrDefault(it => it?["local"]?.GetValue<bool>() == true);
-         if(local?["path"]?.GetValue<string>() is {} solution) found.Add(new RiderGeneration.Backend(solution, port, process));
+         if(local?["path"]?.GetValue<string>() is {} solution) found.Add((new RiderGeneration.Backend(solution, port, process), local));
       }
       return found;
-   }
-
-   /// <summary>Polls the local identities reported by the current primary. A surviving peer registers only once on
-   /// solution open. A promoted primary may therefore need its siblings' registrations restored.</summary>
-   /// <remarks>
-   ///   For an open, <paramref name="requested"/>, only its own backend has to be verified. Until 2026-11-24 every
-   ///   backend had to be: one whose worktree Git had removed under it kept every other open in the JVM waiting out
-   ///   the four minutes, and three agents got "still opening" for 10 to 40 minutes.
-   /// </remarks>
-   public async Task WaitForRouting(string? requested, CancellationToken cancellation, string? closed = null, string[]? siblings = null)
-   {
-      var timer = Stopwatch.StartNew();
-      while(timer.Elapsed < TimeSpan.FromMinutes(4))
-      {
-         cancellation.ThrowIfCancellationRequested();
-         generation.AssertRunning();
-         var backends = await Backends(cancellation).ConfigureAwait(false);
-         var siblingsPresent = siblings == null || siblings.All(path => backends.Any(it => RiderGeneration.Same(it.Solution,path)));
-         if(siblingsPresent && requested == null && backends.Count == 0) return;
-         if(siblingsPresent && (requested == null || backends.Any(it => RiderGeneration.Same(it.Solution,requested))) &&
-            await RepairAndCheck(backends, requested, closed, cancellation).ConfigureAwait(false)) return;
-         await Task.Delay(500,cancellation).ConfigureAwait(false);
-      }
-      throw new TimeoutException($"Private Royder cluster at {generation.Launch.RoyderPort} did not verify its registrations and indexed build for '{requested ?? "the remaining solutions"}'"
-                               + (_unverified.Count > 0 ? $": unverified {string.Join(", ", _unverified)}." : "."));
-   }
-
-   async Task<bool> RepairAndCheck(IReadOnlyList<RiderGeneration.Backend> backends, string? requested, string? closed, CancellationToken cancellation)
-   {
-      var checkedBackends = requested == null ? backends : [.. backends.Where(it => RiderGeneration.Same(it.Solution, requested))];
-      _unverified = [.. checkedBackends.Select(it => it.Solution)];
-      var port = generation.Launch.RoyderPort;
-      var primary = await Call(port, "internal/status", new {}, cancellation).ConfigureAwait(false);
-      if(primary?["role"]?.GetValue<string>() != "primary" || primary["solutions"] is not JsonArray registrations) return false;
-      var local = registrations.FirstOrDefault(generation.Serves);
-      if(local == null || !backends.Any(it => RiderGeneration.Same(it.Solution,local["path"]?.GetValue<string>()))) return false;
-      if(closed != null && registrations.Any(it => RiderGeneration.Same(closed,it?["path"]?.GetValue<string>())))
-      {
-         // The caller has already proved the old backend and its descendants are gone.
-         if(backends.Any(it => RiderGeneration.Same(it.Solution,closed))) return false;
-         await Call(port,"internal/deregister",new { solutionPath=closed },cancellation).ConfigureAwait(false);
-         return false;
-      }
-      var solutions = await Health(port,cancellation).ConfigureAwait(false);
-      if(solutions == null) return false;
-      foreach(var backend in checkedBackends)
-      {
-         if(solutions.Any(it => generation.Serves(it) && RiderGeneration.Same(backend.Solution,it?["path"]?.GetValue<string>()))) continue;
-         if(backend.Port == port || !backend.Process.IsAlive()) return false;
-         var peer = await Call(backend.Port,"internal/status",new {},cancellation).ConfigureAwait(false);
-         if(peer?["role"]?.GetValue<string>() != "peer" || peer["solutions"] is not JsonArray peerSolutions) return false;
-         var owned = peerSolutions.FirstOrDefault(it => generation.Serves(it) && RiderGeneration.Same(backend.Solution,it?["path"]?.GetValue<string>()));
-         if(owned == null) return false;
-         var list = await Call(backend.Port,"tools/list",new {},cancellation).ConfigureAwait(false);
-         if(list?["tools"] is not JsonArray advertised) return false;
-         var tools = new JsonArray();
-         foreach(var tool in advertised.OfType<JsonObject>().Where(it => it["name"]?.GetValue<string>() != "list_solutions"))
-         {
-            var copy = tool.DeepClone();
-            (copy["inputSchema"]?["properties"] as JsonObject)?.Remove("solutionName");
-            tools.Add(copy);
-         }
-         await Call(port,"internal/register",new { solutionName=owned["name"]?.GetValue<string>(), solutionPath=backend.Solution,
-                                                   port=backend.Port, tools },cancellation).ConfigureAwait(false);
-         return false; // Verify from the primary on a fresh sample.
-      }
-
-      _unverified = [.. checkedBackends.Where(backend => !solutions.Any(row => RiderGeneration.Same(backend.Solution,row?["path"]?.GetValue<string>()) &&
-                                                                         generation.Serves(row)))
-                                       .Select(it => it.Solution)];
-      return _unverified.Count == 0;
-   }
-
-   async Task<JsonArray?> Health(int port,CancellationToken cancellation)
-   {
-      using var call = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-      call.CancelAfter(TimeSpan.FromSeconds(8));
-      try
-      {
-         var health = await http.GetFromJsonAsync<JsonObject>($"http://127.0.0.1:{port}/health",call.Token).ConfigureAwait(false);
-         return health?["solutions"] as JsonArray;
-      }
-      catch(HttpRequestException) { return null; }
-      catch(OperationCanceledException) when(!cancellation.IsCancellationRequested) { return null; }
    }
 }

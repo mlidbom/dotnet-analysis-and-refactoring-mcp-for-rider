@@ -1,3 +1,4 @@
+using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
 
 namespace Royder.Primary.Hosting;
@@ -10,9 +11,14 @@ interface IPrivateRider
 {
    /// <summary>
    ///   Opens <paramref name="solutionPath"/>, a solution of <paramref name="checkout"/>, starting the private Rider if
-   ///   it doesn't run. Returns once its backend for the solution answers.
+   ///   it doesn't run. Returns its backend for the solution once it answers: the Royder server at the backend's own port,
+   ///   which answers the worktree's calls.
    /// </summary>
-   Task OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation);
+   /// <remarks>
+   ///   Each of the private Rider's backends serves one solution, as a peer of the cluster whose base port the primary
+   ///   holds (<see cref="PrivateRiderBasePort"/>), which it must hold before the private Rider starts.
+   /// </remarks>
+   Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation);
 
    /// <summary>
    ///   Closes the project of <paramref name="solutionPath"/>, and discards its private settings when
