@@ -92,6 +92,11 @@ variables cannot replace the harness's private directories, ports or tools build
 - Java is assigned to the job **before** its initial thread resumes.
   The RD port and Royder's ten-port fallback range must be free, disjoint and outside 23751–23760 and 23841–23842.
   Supervisors reserve these ports against other instances of this harness for the life of the job.
+- **In a packaged run the standalone primary holds Royder's base port** as its backends' cluster primary, so that
+  each backend serves its own solution at a port of its own (`../PrivateRiderBasePort.cs`). The base port is then
+  not among the ports that must be free before the start and after the stop, and the supervisor starts Java only
+  while the base port answers `internal/status` with the process of the primary that starts it (`Assert-BasePortHeldBy`):
+  a backend that found the port free would take it, and relay the other backends' calls.
 
 The profile's config and system directories survive a stop. Each start uses fresh plugin, tools, log and evidence
 directories under `runs/<run-id>`. The returned `evidence` directory contains the Java arguments, indexed health,

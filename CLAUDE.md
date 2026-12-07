@@ -54,6 +54,14 @@ desktop cluster uses port 23761 on this machine. The plugin alone uses its defau
 - **Primary** — the first backend binds the cluster's base port and routes requests for its solutions.
 - **Peer** — subsequent backends bind the next available port and register themselves with the cluster's primary via `internal/register` / `internal/deregister` JSON-RPC methods.
 - The primary proxies `tools/call` requests for peer solutions by forwarding HTTP requests to the peer's port. If a proxy fails (peer crashed), the stale registration is automatically removed.
+- **The private Rider's cluster has no backend as its primary.** The standalone primary holds its base port itself,
+  through http.sys as the backends' servers listen, from before the private Rider starts until the primary's process
+  ends (`src/Royder.Primary/Hosting/PrivateRiderBasePort.cs`). It answers `internal/status`, `internal/register` and
+  `internal/deregister` there, so every backend stays a peer and no watchdog takes the port over. The primary calls each
+  backend at its own port, found as Rider opens its solution, so a close ends only its own backend, which by then has
+  no call in flight. The launcher starts the private Rider only while its owning primary holds the base port. Until
+  2026-12-07 a backend held it and relayed every call: closing its worktree cut the calls it relayed, an edit that
+  landed among them.
 
 Component breakdown:
 
@@ -692,9 +700,10 @@ Override port: `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT=9999`
 specifications, `tests/Royder.Primary.Specifications`, and the headless checks with stand-ins for Rider,
 `verify_cold_discovery.py`, `verify_answer_deadline.py` and `verify_record_replacement.ps1`. `New-RoyderPrimaryPackage.ps1`
 runs it before it packages, and packages nothing when one fails. The specifications wire the primary as `Program.cs`
-does, with `PrimaryServices.AddPrimary`, and replace only what can't run in a test: the desktop Riders and the private
-Rider's backend are stand-in HTTP servers at the ports the settings name, and the private Rider's process is a stand-in
-`IPrivateRider`. They specify the primary through `PrimaryRequests`, its answers to calls and its health, resolved from
+does, with `PrimaryServices.AddPrimary`, and replace only what can't run in a test: the desktop Riders are a stand-in
+HTTP server at the port the settings name, and the private Rider is a stand-in `IPrivateRider` that serves each open
+solution from a stand-in backend server at a port of its own. The primary holds the base port the settings name, as it
+serves. They specify the primary through `PrimaryRequests`, its answers to calls and its health, resolved from
 its container: a specification reaches the primary that way, never through visibility widened for it. The checks that
 need a Rider, such as
 `verify_on_demand.py`, are run by hand: `dev_docs/headless-royder/standalone-primary.md`'s Verification says when.

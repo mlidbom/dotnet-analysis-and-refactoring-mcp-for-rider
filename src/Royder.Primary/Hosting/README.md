@@ -1,7 +1,8 @@
 # Shared Rider on Windows
 
-`SharedRiderHost` starts a private Rider JVM when the first managed solution opens. The primary routes requests
-to that solution. Subsequent opens and closes use the lifecycle plugin in that JVM. Call `StopAsync` to stop the
+`SharedRiderHost` starts a private Rider JVM when the first managed solution opens. The primary holds the JVM's Royder
+base port itself (`PrivateRiderBasePort`), so each backend serves its own solution at a port of its own, as a peer, and
+the primary sends each request straight to that backend. Subsequent opens and closes use the lifecycle plugin in that JVM. Call `StopAsync` to stop the
 entire generation. It is safe to call again after a last-project close.
 
 ## Package the runtime assets
@@ -56,10 +57,11 @@ Roslyn working directory. [Launcher behavior](Launcher/README.md)
   for normal and discard closes. A veto, disk replacement on normal close, tag mismatch or missing identity
   is an error. A request already dispatched is allowed to finish even if the caller cancels.
 - When the last project closes Rider can retain an empty backend in the lobby. The adapter confirms the private
-  JVM's project inventory is empty and no sibling backend is alive, then stops the whole job. For surviving
-  projects it waits for the private MCP primary watchdog's promotion if needed and re-registers missing peers
-  from verified local backend health and tool catalogs. Readiness requires the exact solution and host hash, and a
-  tools build from the generation's tools folder or the pinned one. The primary waits separately for indexing and generator synchronization, so other projects can close during that wait.
+  JVM's project inventory is empty and no sibling backend is alive, then stops the whole job. Closing one project
+  ends only its own backend: no backend holds the base port, and none relays another's calls. Until 2026-12-07 one
+  did, and the adapter waited for a peer's watchdog to take the port over and re-registered the missing peers.
+  Readiness requires the exact solution and host hash, and a tools build from the generation's tools folder or the
+  pinned one, from the solution's own backend. The primary waits separately for indexing and generator synchronization, so other projects can close during that wait.
 
 The profile retains a per-generation plan, private logs, PID history and shutdown evidence. Raw discovery and
 backend logs can carry private project data. Package staging installs nothing in everyday Riders and registers no
@@ -67,7 +69,8 @@ scheduled task.
 
 ## Verification on Rider RD-263.7307.325
 
-Three isolated solutions named `SharedProbe.sln` shared one private JVM. The first launch and a second adoption of
+Before 2026-12-07, when the first backend held the base port: three isolated solutions named `SharedProbe.sln` shared
+one private JVM. The first launch and a second adoption of
 that project returned the same project tag. Two authenticated opens brought the sibling solutions online. Closing
 the first backend triggered primary promotion. A replacement manager resumed the close from its recorded process
 identity and restored the missing sibling registration, after which both remaining paths appeared on the base port.

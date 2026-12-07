@@ -108,8 +108,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   port `SandboxTurnWaiter`, `SandboxTurnWait`, `SandboxTurnHolder` and their use in `SandboxTurn.Take` together.
   Both suites must use the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
   measured from the current holder's `Until` when that is later. Both suites can still read and hold `turn.lock`.
-- **Closing one worktree's project in the private Rider cuts the calls in flight to every other worktree**
-  (cloyd-testings-namespaces, 2026-12-07). The standalone primary sends every call to the private Rider's base port,
+- *Done 2026-12-07 (`ceede9b`):* **Closing one worktree's project in the private Rider cut the calls in flight to every
+  other worktree** (cloyd-testings-namespaces, 2026-12-07). The standalone primary sends every call to the private Rider's base port,
   24720. That port belongs to whichever backend took it first, and that backend relays each call to the backend of
   the call's worktree, on its own port. When that backend's worktree is closed, it stops relaying. The calls it was
   relaying lose their connections, and a peer takes the port up to 30 s later. The incident:
@@ -125,13 +125,22 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   So an edit that landed was answered as failed, which "An edit that runs out of time" in CLAUDE.md promises never
   happens. The same cause gave the 2026-11-25 "Solution … not found" window (under "Finding what agents lack") and the
   2026-12-02 refused window ("Coordinated Rider restarts"). The base port changed hands 12 times on 2026-12-07 alone.
-  - **The fix, decided:** the standalone primary becomes the private Rider's cluster primary. It holds the base
-    port and answers `internal/status`, `internal/register` and `internal/deregister`, so every backend stays a peer
-    and none takes the port over. It sends each call straight to its worktree's backend. A close then ends only its
-    own backend, which by then has no call in flight. `RiderBackendCluster`'s repair of registrations goes away, and
-    so do `SendOnceThePortListens`' retries for the private Rider.
-  - **Also:** when a reset leaves the worktree's own backend alive, don't take the worktree out of use. Give the
-    true reason while a worktree waits out its 130 s, not "has active calls or is closing".
+  - **The fix:** the standalone primary is the private Rider's cluster primary (`Hosting/PrivateRiderBasePort`). It
+    holds the base port through http.sys, as the backends' servers listen, from before the private Rider starts until
+    its process ends, and answers `internal/status`, `internal/register` and `internal/deregister`, so every backend
+    stays a peer and none takes the port over. It sends each call straight to its worktree's backend, at the port the
+    open found it on. A close then ends only its own backend, which by then has no call in flight. The launcher starts
+    the private Rider only while its owning primary answers on the base port. `RiderBackendCluster`'s repair of
+    registrations is gone, and so are `SendOnceThePortListens`' retries for the private Rider.
+  - **Also:** when a cut connection leaves the worktree's own backend serving, the worktree stays in use, and only
+    isn't closed for the 130 s. Answers give the true reason: the lost call, and from when the worktree can be closed.
+  - **Checked:** `tests/Royder.Primary.Specifications` (`When_another_worktree_closes_while_a_call_is_in_flight`,
+    `When_the_connection_to_a_call_in_the_private_Rider_is_cut`, `The_base_port_of_the_private_Rider_s_backends`), and
+    live, `verify_on_demand.py --check-close-during-call`: a rename holding its backend's main thread for 45 s got its
+    real answer, and landed, while the worktree opened first closed in 5 s. Against a package of `846ce33`, before the
+    fix, the same rename was answered "An existing connection was forcibly closed by the remote host." as that close ran
+    (48 s). The full `verify_on_demand.py --check-replacement --check-idle`, its hand-over between primaries included,
+    passed too.
 - **`move_type_to_namespace` can throw inside ReSharper's Move after it has edited files** (cloyd-testings-namespaces,
   2026-12-07 19:04:10, `JobOfAnIde`, one of about 55 moves sent four to eight at a time). The call answered
   `ArgumentOutOfRangeException: length ('-342') must be a non-negative value`, and the move landed. The stack is in
@@ -718,7 +727,9 @@ Found while doing this, to fix:
     copy of Magnus's settings, 395 KB, so the sandbox showed the same severities without the layer. A backend log records
     an injected file it loads as `SettingsStorage(UserInjected::File::<path>)`. `ilspycmd` (a global tool now)
     decompiles ReSharper's assemblies when sherlock's connection drops.
-- **A call in the window after the private cluster's primary backend closes gets "Solution … not found"** (from
+- *Done 2026-12-07 (`ceede9b`), by the fix of its cause, "Closing one worktree's project in the private Rider cut the
+  calls in flight" under Known bugs: no backend holds the private Rider's base port any more.*
+  **A call in the window after the private cluster's primary backend closes gets "Solution … not found"** (from
   optimize-royder, 2026-11-25 00:05: `get_symbol_info` with its absolute `ReSharperMcp.sln` answered "not found.
   Available solutions: 'ClaudeTooling'", the next call "still opening" for over two minutes). When the backend on the
   cluster's base port closes, a peer takes the port, and the other peers' registrations are restored only by
@@ -900,7 +911,8 @@ nobody sees; git has it. What it means for Royder, talked over with its session,
   It cost on 2026-12-02 in the private Rider: an agent's rename was refused for the 26 s between one worktree's backend
   closing and another taking the port, and the primary closed the agent's project as lost. Since `03c23c5` the primary
   sends a refused call again each second for up to 40 s, so the gap costs a wait, not a failure; the faster check, a
-  host change, would cut the wait.
+  host change, would cut the wait. Since 2026-12-07 (`ceede9b`) no backend of the private Rider holds its base port:
+  the standalone primary does, and calls each backend at its own port. The takeover concerns the desktop Riders only.
 - **Holding calls across a restart: not now.** A restart of Rider leaves no backend to hold them in: it would take a
   process outside Rider holding the port. Agents are told and call again; revisit if the failed calls turn out to cost.
 - **Revisit what a restart's cost decided.** The host stays minimal (the developing-the-plugin rule) and the tools are

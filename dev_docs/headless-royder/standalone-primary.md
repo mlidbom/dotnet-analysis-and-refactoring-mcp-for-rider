@@ -104,7 +104,8 @@ clients hold (`Transport/PublicPort.cs`). The port refuses no connection meanwhi
 the primary first, and Claude Code drops a server's tools at a refused connection. The previous primary goes on serving
 the connections it had for 5 seconds, each answer closing its connection, then answers the calls in flight, closes its
 projects, stops its private Rider and exits. The new one opens no project before then, since that Rider holds the ports
-its own listens on. The update waits for that, and keeps the old settings for rollback. A primary from before
+its own listens on, and takes the private Rider's base port only then: the old one holds it until its private Rider has
+stopped, so that no backend finds it free while a private Rider runs. The update waits for that, and keeps the old settings for rollback. A primary from before
 2026-11-28, whose health names no `primary`, can't hand its port over: the update stops it gracefully first, and the
 port refuses connections until the new one has started. Earlier packages that lack the `stop` command require a
 coordinated stop first.
@@ -188,10 +189,27 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
     was sent, by `git ls-files --modified --others` and their write times.
   - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
     and every close goes through it.
-- A call a Rider's port refuses is sent again each second, for up to 40 seconds: a refused connection delivered nothing.
-  The port is served by the first of a Rider's backends, and when its solution closes, another backend's watchdog takes
-  it over up to 30 seconds later. Until 2026-12-02 the agent got "No connection could be made because the target
-  machine actively refused it", and the primary closed its project as lost, so that its retry waited for a cold open.
+- A call the desktop Riders' port refuses is sent again each second, for up to 40 seconds: a refused connection
+  delivered nothing. The port is served by the first of their backends, and when its solution closes, another backend's
+  watchdog takes it over up to 30 seconds later. Until 2026-12-02 the agent got "No connection could be made because the
+  target machine actively refused it", and the primary closed its project as lost, so that its retry waited for a cold
+  open. A backend of the private Rider whose own port refuses a call has gone: its worktree opens again at the next call.
+- **Each call for a worktree the private Rider has open goes straight to that worktree's backend,** at the port it
+  answered on as Rider opened the solution. The primary holds the private Rider's base port itself
+  (`Hosting/PrivateRiderBasePort.cs`), through http.sys as a backend's server listens, from before the private Rider
+  starts until the primary's process ends. It answers a peer's `internal/status`, `internal/register` and
+  `internal/deregister` there, so every backend is a peer and none takes the port over, and a close ends only its own
+  backend. The launcher starts the private Rider only while the primary that starts it answers on the base port. Health,
+  readiness, the cache checks and the private Rider's tools are read from each worktree's backend. Until 2026-12-07 a
+  backend held the base port and relayed every call: closing its worktree cut the calls it relayed. On 2026-12-07 an
+  `apply_suggestions` over 64 files landed and was answered "An existing connection was forcibly closed by the remote
+  host", and the base port changed hands 12 times that day.
+- **A call whose connection to its backend is cut** may still run there. While the backend still serves the worktree,
+  the worktree stays in use, and the answer says so, and for an edit that it may have landed or still land, and where.
+  The worktree isn't closed for 130 seconds, the tools' 120 and a margin, and a close meanwhile says why. A backend that
+  no longer answers takes its worktree out of use: a call before the 130 seconds are up is told until when the lost call
+  may run, and the first after them opens the worktree again. Until 2026-12-07 every such worktree was taken out of use
+  for the 130 seconds, refusing calls with "has active calls or is closing", and then opened again cold.
 - `list_solutions` lists solutions open at the time of the call. Its `hint` explains how to open another trusted
   checkout, including when the list is empty. The primary checks the local TCP listener table before contacting
   ordinary Rider, so a closed desktop endpoint adds no connection-refusal wait.
@@ -270,7 +288,9 @@ is still applying past its timeout ends with the private Rider, lands nowhere, a
 primary runs with `DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS=allowed`, which the private Rider
 inherits, so that the call can hold Rider's main thread and shorten its timeout by its `_meta`. `--check-solution-edit` verifies that a project added to an open solution's file
 joins the others. `--check-global-settings` verifies, with an everyday APPDATA of its own, that the private Rider
-applies the everyday global settings over the file they inject.
+applies the everyday global settings over the file they inject. `--check-close-during-call` verifies that a call in
+flight in one worktree gets its real answer while another worktree's project closes: a rename that holds its backend's
+main thread while `close_worktree` closes the worktree opened first, whose backend relayed every call before 2026-12-07.
 
 ~~~powershell
 python -B tests/headless/verify_on_demand.py --primary C:/Royder/packages/current-build/Royder.Primary.dll --assets C:/Royder/packages/current-build/RiderHost --check-replacement --check-idle
