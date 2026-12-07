@@ -75,6 +75,7 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       finally { _taking.Release(); }
    }
 
+   /// <summary>Answers each request on the port, until the primary ends and closes it.</summary>
    async Task Answering(HttpListener listener)
    {
       while(true)
@@ -82,6 +83,13 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
          HttpListenerContext context;
          try { context = await listener.GetContextAsync(); }
          catch(Exception) when(!listener.IsListening) { return; } // Closed as the primary ends.
+         catch(Exception failure)
+         {
+            // Where a failure to accept a request is surfaced: in the log, and the port goes on answering the next.
+            log.LogWarning("Accepting a request on the private Rider's base port {Port}: {Reason}", Number, failure.Message);
+            await Task.Delay(BetweenTries);
+            continue;
+         }
          _ = Answer(context);
       }
    }
