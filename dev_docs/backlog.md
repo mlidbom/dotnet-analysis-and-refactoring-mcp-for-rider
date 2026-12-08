@@ -108,6 +108,9 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   port `SandboxTurnWaiter`, `SandboxTurnWait`, `SandboxTurnHolder` and their use in `SandboxTurn.Take` together.
   Both suites must use the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
   measured from the current holder's `Until` when that is later. Both suites can still read and hold `turn.lock`.
+  **Ask it at the same time to read the tools builds from `%LOCALAPPDATA%\Royder\tools`** (its `EverydayRider.cs:27`),
+  not the old `DotNetAnalysisAndRefactoringMcp\tools`, which is a junction to `%LOCALAPPDATA%\Royder` since 2026-12-08
+  (CLAUDE.md, "Royder's folders"). No aigent of the linker ran on 2026-12-08 to tell.
   The turn's folder, `%LOCALAPPDATA%\SandboxRiders`, moves under `%LOCALAPPDATA%\Royder` together with that port, in
   both suites at once: it stayed where it was when the rest of Royder's folders moved there (2026-12-08).
 - *Done 2026-12-07 (`ceede9b`):* **Closing one worktree's project in the private Rider cut the calls in flight to every
