@@ -21,6 +21,9 @@ sealed class SolutionFile
    /// <summary>How many projects it lists.</summary>
    public int ProjectCount => _projectFiles.Count;
 
+   /// <summary>The absolute paths of the project files it lists.</summary>
+   public IReadOnlyCollection<string> ProjectFiles => _projectFiles;
+
    /// <summary>Whether it lists a project file of <paramref name="project"/>.</summary>
    public bool Lists(ProjectFolder project) => project.ProjectFiles.Any(_projectFiles.Contains);
 

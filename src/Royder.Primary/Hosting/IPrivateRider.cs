@@ -12,13 +12,13 @@ interface IPrivateRider
    /// <summary>
    ///   Opens <paramref name="solutionPath"/>, a solution of <paramref name="checkout"/>, starting the private Rider if
    ///   it doesn't run. Returns its backend for the solution once it answers: the Royder server at the backend's own port,
-   ///   which answers the worktree's calls.
+   ///   which answers the worktree's calls. Tells <paramref name="waitsFor"/> what the open waits for, as it goes.
    /// </summary>
    /// <remarks>
    ///   Each of the private Rider's backends serves one solution, as a peer of the cluster whose base port the primary
    ///   holds (<see cref="PrivateRiderBasePort"/>), which it must hold before the private Rider starts.
    /// </remarks>
-   Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation);
+   Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, Action<string> waitsFor, CancellationToken cancellation);
 
    /// <summary>
    ///   Closes the project of <paramref name="solutionPath"/>, and discards its private settings when

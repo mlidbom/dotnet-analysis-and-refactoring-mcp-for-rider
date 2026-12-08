@@ -28,13 +28,15 @@ static class PrepareCatalog
       await journal.Recover(host, settings, cancel);
       try
       {
-         await basePort.Held(waitingFor => Console.Error.WriteLine($"Waiting for {waitingFor}."), cancel);
+         await basePort.Held(TellWhatItWaitsFor, cancel);
          journal.Opening(tree, solution);
-         await ToolCatalog.Capture(await host.OpenAsync(tree, solution, cancel), settings.Rider.ToolsBuild, settings.CatalogFile, cancel);
+         await ToolCatalog.Capture(await host.OpenAsync(tree, solution, TellWhatItWaitsFor, cancel), settings.Rider.ToolsBuild, settings.CatalogFile, cancel);
       }
       finally
       {
          await journal.Recover(host, settings, CancellationToken.None);
       }
+
+      static void TellWhatItWaitsFor(string waitingFor) => Console.Error.WriteLine($"Waiting for {waitingFor}.");
    }
 }

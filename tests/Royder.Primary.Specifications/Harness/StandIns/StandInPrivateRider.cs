@@ -68,7 +68,7 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    /// <summary>Whether a backend serves <paramref name="solution"/>: from its open until its close, or its backend's end.</summary>
    public bool HasABackendFor(string solution) => _backends.ContainsKey(solution);
 
-   public async Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
+   public async Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, Action<string> waitsFor, CancellationToken cancellation)
    {
       _opened.Enqueue(solutionPath);
       Running = true;

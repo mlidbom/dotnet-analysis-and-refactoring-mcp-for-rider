@@ -114,16 +114,18 @@ def verify(args):
     command("git", "commit", "-qm", "Prepare generator fixture", cwd=repo)
     base_revision = command("git", "rev-parse", "HEAD", cwd=repo).strip()
 
-    def checkout(path, incarnation=""):
+    def checkout(path, incarnation="", restore=True):
         if path != repo:
             command("git", "worktree", "add", "--detach", path, base_revision, cwd=repo)
         probe = path / SOURCE
         marker = path.name + "Worktree" + incarnation
         probe.write_text(probe.read_text().replace("Twice(21);", f"Twice(21); // {marker}"))
         command("git", "commit", "-qam", "Distinguish this worktree's source", cwd=path)
-        command("dotnet", "restore", path / SOLUTION, "--disable-build-servers", "-p:NuGetAudit=false")
+        if restore:
+            command("dotnet", "restore", path / SOLUTION, "--disable-build-servers", "-p:NuGetAudit=false")
     checkout(first)
-    checkout(second)
+    # Restored by the primary as the private Rider opens it, as no build has restored it.
+    checkout(second, restore=False)
     if args.main_checkout:
         project_settings = repo / ".idea" / ".idea.ManagedProbe" / ".idea"
         project_settings.mkdir(parents=True)
@@ -294,6 +296,27 @@ def verify(args):
         took = time.monotonic() - started
         stream.close()
         assert took < 20, f"The primary took {took:.0f} s to stop with a client's event stream open"
+
+    def restores_left_to_the_checkouts_builds(run):
+        # Since 2026-12-08 the private Rider restores nothing itself: its restores rewrote a checkout's
+        # project.assets.json and nuget.g.props, as it opened a solution and whenever a build's restore changed them,
+        # while the checkout's own build read them. The primary restored the second worktree, which nothing had, before
+        # Rider opened it, and Rider leaves a project's new package to the checkout's builds.
+        def backend_logs():
+            return "".join(log.read_text(errors="replace") for log in (run / "log").glob("backend.*.log"))
+        assert (second / "obj/project.assets.json").exists(), "The primary didn't restore a worktree no build had restored"
+        assert backend_logs().count("Skip restore NuGet packages during solution") >= 2, "The private Rider restored a solution as it opened it"
+        enqueued = "enqueue restore for ManagedProbe"
+        before = backend_logs().count(enqueued)
+        project = first / PROJECT
+        project.write_text(project.read_text().replace("</Project>", '<ItemGroup><PackageReference Include="Royder.RestoreProbe" Version="1.0.0" /></ItemGroup></Project>'))
+        try:
+            wait_until(lambda: backend_logs().count(enqueued) > before, 90, "Rider to see a new package in the project")
+            time.sleep(10)
+        finally:
+            command("git", "checkout", "--", PROJECT, cwd=first)
+        assert "Restoring packages in solution" not in backend_logs(), "The private Rider restored a solution itself"
+        print("PASS: the primary restored a worktree no build had restored, and the private Rider restored nothing", flush=True)
 
     def healthy():
         if proc.poll() is not None:
@@ -504,6 +527,7 @@ def verify(args):
         generated(second)
         assert generation() == first_generation
         assert listing() == {first/SOLUTION, second/SOLUTION}
+        restores_left_to_the_checkouts_builds(first_generation[0])
         # Since 2026-11-29 each row of the health says which Rider has its solution open: the hub's worktree removal has
         # Royder close only those of the private Rider.
         rows = json.load(HTTP.open(url + "/health", timeout=10))["solutions"]

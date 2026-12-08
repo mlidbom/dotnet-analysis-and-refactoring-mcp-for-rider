@@ -27,12 +27,14 @@ internal sealed class SharedRiderHost : IPrivateRider
       supervisor = new RiderSupervisor(this.settings);
    }
 
-   public async Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, CancellationToken cancellation)
+   public async Task<RiderEndpoint> OpenAsync(RegisteredWorktree checkout, string solutionPath, Action<string> waitsFor, CancellationToken cancellation)
    {
       var solution = SolutionFile(solutionPath);
       if(checkout.IsMainCheckout && !SupportsPrivateProjectStores())
          throw new InvalidOperationException("This Rider package predates private project settings. Restage it before opening a main checkout.");
       if(!File.Exists(solution)) throw new FileNotFoundException("The solution to open does not exist.",solution);
+      await new FirstRestore(solution).RunIfNeeded(waitsFor,cancellation).ConfigureAwait(false);
+      waitsFor("Rider to open the solution");
       using var operation = await Acquire(cancellation).ConfigureAwait(false);
       var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
       var newlyLaunched = generation == null;

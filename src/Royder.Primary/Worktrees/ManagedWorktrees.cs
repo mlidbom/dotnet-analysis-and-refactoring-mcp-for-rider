@@ -96,7 +96,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
                opened = new ManagedWorktree(registration, solution, clock);
                journal.Opening(registration, solution);
                _open[registration.Root] = opened;
-               opened.ServedBy(await host.OpenAsync(registration, solution, opening));
+               opened.ServedBy(await host.OpenAsync(registration, solution, warmUp.WaitsFor, opening));
                return opened;
             });
          }

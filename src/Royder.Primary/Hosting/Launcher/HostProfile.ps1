@@ -101,6 +101,26 @@ function Write-GlobalSettings([string]$ConfigFolder, [string[]]$Layers) {
    $document.Save($file)
 }
 
+function Write-NuGetUserConfig([string]$RoamingFolder) {
+   # The private Rider's own NuGet settings, in the APPDATA it runs with: no automatic restore. Rider restored a solution
+   # as it opened it, and again whenever a build's restore changed the files restores write, rewriting each project's
+   # project.assets.json and nuget.g.props while the checkout's own build read them: on 2026-12-08 a gate's build failed
+   # so. Its restore on opening (RiderNuGetStartupRestore) and on such a change (NuGetListener.RunRestore) both ask
+   # packageRestore's automatic. The primary restores a solution no build has restored before Rider opens it (FirstRestore).
+   $folder = [IO.Directory]::CreateDirectory((Join-Path $RoamingFolder NuGet)).FullName
+   [IO.File]::WriteAllText((Join-Path $folder NuGet.Config), @'
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+  <packageSources>
+    <add key="nuget.org" value="https://api.nuget.org/v3/index.json" protocolVersion="3" />
+  </packageSources>
+  <packageRestore>
+    <add key="automatic" value="False" />
+  </packageRestore>
+</configuration>
+'@)
+}
+
 function Add-SettingsEntry([xml]$Document, [string]$Key, [string]$Type, [string]$Value) {
    $element = $Document.CreateElement('s', $Type, 'clr-namespace:System;assembly=mscorlib')
    $attribute = $Document.CreateAttribute('x', 'Key', $SettingsKey)
@@ -172,6 +192,7 @@ function New-HostPlan($ProfilePath, $Run, $Solution, $RiderHome, $ToolsBuild, $R
    }
    $plan.globalSettingsLayers = @(Get-EverydayGlobalSettingsLayers $product.dataDirectoryName)
    Write-GlobalSettings $folders.config $plan.globalSettingsLayers
+   Write-NuGetUserConfig $folders.roaming
    $optionsDir = [IO.Directory]::CreateDirectory((Join-Path $folders.config options)).FullName
    [IO.File]::WriteAllText((Join-Path $optionsDir updates.xml), '<application><component name="UpdatesConfigurable"><option name="CHECK_NEEDED" value="false"/><option name="PLUGINS_CHECK_NEEDED" value="false"/><option name="PLUGINS_AUTO_UPDATE" value="false"/></component></application>')
    # Rider's Git integration ran git about 30 times a minute for the worktrees open, in bursts of 99 and more

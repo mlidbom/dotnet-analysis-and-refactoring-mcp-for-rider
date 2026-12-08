@@ -247,6 +247,17 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   build in a Compze worktree, which made Rider reload all 117 of its projects mid-warm-up, had it fail twice and
   start over cold each time. Its health response also lists the
   worktrees currently opening.
+- **The private Rider restores no NuGet packages** (since 2026-12-08): its profile's own `NuGet.Config`, in the
+  `APPDATA` it runs with, turns `packageRestore`'s `automatic` off, which Rider asks both as it opens a solution
+  (`RiderNuGetStartupRestore`) and when a project's restore inputs change (`NuGetListener.RunRestore`). Its restores
+  rewrote each project's `project.assets.json`, `*.nuget.g.props` and `*.nuget.g.targets` as it opened a solution, and
+  again seconds after a build's own restore changed them, while that build read them: on 2026-12-08 a gate's build in a
+  ClaudeTooling worktree failed with "xUnit.net v3 test projects must build an app host", having read a project's
+  `nuget.g.targets`, which imports xunit's targets, and not its `nuget.g.props`, which imports the props that set
+  `UseAppHost`. So the checkout's builds write those files, and Rider takes them in as it watches them. Before the
+  private Rider opens a solution of which some project has no `obj\project.assets.json`, the primary restores it once,
+  with `dotnet restore` (`Hosting/FirstRestore.cs`), and the warm-up says it waits for that; a failed restore fails the
+  open, with dotnet's last lines. `verify_on_demand.py` checks both.
 - `close_worktree` closes an agent project and waits for its workers: it answers `Closed` once the project's backend
   and the processes that backend started have exited, so the folder is free. By `answerWithinSeconds` it answers
   `Still closing` instead, and the close goes on; a second call answers once it is done. Unused agent projects close after 30 minutes (`idleSeconds`), and the private Rider with the last of them: an agent calling every 10 to 20 minutes otherwise met a cold start nearly every time.

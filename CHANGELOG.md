@@ -75,6 +75,11 @@ plugin is a fork of.
 
 ### Fixed
 
+- The standalone primary's private Rider no longer restores NuGet packages itself. It restored a solution as it opened
+  it, and again whenever a build's restore changed the restore files, rewriting each project's `project.assets.json`
+  and `*.nuget.g.props` while the checkout's own build read them: a build failed so, having read one project's
+  `nuget.g.targets` and not its `nuget.g.props`. Only the checkout's builds write those files now. Before the private
+  Rider opens a solution of which some project was never restored, the primary restores it, once.
 - `rename_symbol` and `move_type_to_namespace` change nothing when ReSharper's refactoring throws partway, and say so.
   They committed and saved what it had changed so far: a move of a partial class with a `[LibraryImport]` method, whose
   source generator writes part of the class, left the class in its new namespace and the files that use it without the
