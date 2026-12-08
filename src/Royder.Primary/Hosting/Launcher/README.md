@@ -79,7 +79,7 @@ variables cannot replace the harness's private directories, ports or tools build
   It disables IDE and plugin updates, statistics reporting and shared-index downloads and sets
   `JETBRAINS_NO_CHECK_FOR_UPDATES=1`. It trusts the supplied solution directory in this profile.
 - A standalone start copies Royder from the installed Rider profile and the named build from
-  `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\tools`; a packaged one (`-ManagedAssets`) copies the package's. It hashes each copy and checks the build's `host.sha256`
+  `%LOCALAPPDATA%\Royder\tools`; a packaged one (`-ManagedAssets`) copies the package's. It hashes each copy and checks the build's `host.sha256`
   against the copied host DLL. Readiness checks the solution path, indexing state, exact build, private tools directory
   and host hash on `/health`, the primary role and port on `internal/status`, and the Java PID listening on the RD port.
   On Windows, HTTP.sys can report kernel PID 4 as owner of the Royder HTTP listener.

@@ -17,7 +17,7 @@ plugin is a fork of.
   about 40 seconds, so that it answers before the MCP client gives up on the call: each rename it didn't start says so, with the item to send it
   again as, at its position after the earlier renames.
 
-- Each tool call is recorded, as a line of JSON in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls\calls.jsonl`:
+- Each tool call is recorded, as a line of JSON in `%LOCALAPPDATA%\Royder\calls\calls.jsonl`:
   its tool and solution, how many files it named, whether it answered with an error, and how long it took, in all and
   in each step: the disk sync, the wait for indexing, the work, the save and the file moves. Not its arguments. The
   records take at most 20 MB.
@@ -27,7 +27,7 @@ plugin is a fork of.
 - The primary answers every tool call within 55 seconds, `answerWithinSeconds`, before Claude Code gives up on it at 60 with only "The operation timed out.": a solution still opening answers how long its warm-up has run and what it waits for, such as Rider indexing it, and a call Rider is still working on answers that it goes on there. Rider gets 4 minutes to open a solution, counted once no other worktree's open or close is in the way, and then 15 to load, index and generate it. A `solutionName` that isn't a solution of its worktree is answered with why, the file missing or not in Git, and with the worktree's solutions
 - The primary's `warm_worktree` opens a solution ahead of the first call, and `close_worktree` closes one, answering `Closed` once its backend and the processes it started have exited, so that the folder is free, or else `Still closing`, which a second call waits on; it also closes one whose worktree Git no longer lists. A solution unused for 30 minutes is closed, and the private Rider with the last of them. A solution whose file changes, such as by a project added to it, is reopened whole at the next call. `Royder.Primary remove-worktree` closes and removes a linked worktree, and a worktree that Git removes or replaces is noticed
 - The primary installs as a task at Windows sign-in, `tools/Register-RoyderPrimaryAtLogon.ps1`, which runs it in a console with no window and starts it again within a minute of its end; `tools/Update-InstalledRoyderPrimary.ps1` switches to a new package without the port refusing a connection: the running primary hands its listening socket and its clients' MCP session to the new one, answers the calls in flight and stops, and the old settings are kept for a rollback. After a Rider update, each on-demand open answers that Rider was updated, until a package built on the new Rider is installed
-- With the standalone primary installed, the plugin takes its port from the primary's settings, `desktopPort` in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\primary\settings.json`, so that agents and the symbol linker keep the address `127.0.0.1:23751`, which the primary then serves. `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT` still comes first
+- With the standalone primary installed, the plugin takes its port from the primary's settings, `desktopPort` in `%LOCALAPPDATA%\Royder\primary\settings.json`, so that agents and the symbol linker keep the address `127.0.0.1:23751`, which the primary then serves. `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT` still comes first
 - `find_usages`, `go_to_definition`, `get_symbol_source` and `list_symbols_in_file` carry `_meta: {"anthropic/alwaysLoad": true}`, so that Claude Code 2.1.285 and later loads them at a session's start, rather than leaving them for the agent to find through its tool search
 - `/health` says of each solution whether Rider has synchronized its source generators' output, `sourceGeneratorsReady`: `null` for a solution with no source generators
 - The primary's `/health` says of each solution which Rider has it open, `openIn`: `desktopRider` or `privateRider`. `close_worktree` refuses to close a desktop Rider's solution
@@ -37,6 +37,11 @@ plugin is a fork of.
 
 ### Changed
 
+- What the plugin keeps on disk is in `%LOCALAPPDATA%\Royder`: the tools builds the development tools deploy, in
+  `tools`, the call records, and the standalone primary's installation, whose settings give the plugin its port. Until
+  now it was in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp`, which the primary's next update moves, leaving a
+  junction to the new folder in its place. The primary keeps its private Rider's profile, 2 GB of caches and more, in
+  its own temporary folder, which is then safe to clean out.
 - `get_symbol_info` and `go_to_definition` write each symbol's access before its signature, such as
   `public static method WaitForMultipleObjects(...)` or `private field _shapes : List<IShape>`, as `get_symbol_info`'s
   member list already did. A compiled method's overloads include its non-public ones, and nothing told them apart.

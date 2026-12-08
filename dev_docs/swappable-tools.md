@@ -28,7 +28,7 @@ and **publishing** is uploading the plugin to the Marketplace, nothing else.
   is written as `<name>.incomplete` and renamed when complete.
 - **Which build a host serves:** the newest built against itself, from the first of two folders that has one. First
   the folder `DOTNET_ANALYSIS_AND_REFACTORING_MCP_TOOLS` names (the sandbox's), or else
-  `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\tools` (Magnus's everyday Riders'); then the plugin's own `tools`
+  `%LOCALAPPDATA%\Royder\tools` (Magnus's everyday Riders'; `SwappableTools.FirstFolder`); then the plugin's own `tools`
   folder, which holds the build it was installed with. A Rider still running an older host keeps serving the newest
   build for that host, until it restarts into the new one.
 - **Noticing a new build:** at every call, and every 2 seconds between calls, the host compares the folder's write time

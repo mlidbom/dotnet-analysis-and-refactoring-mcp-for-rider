@@ -108,6 +108,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   port `SandboxTurnWaiter`, `SandboxTurnWait`, `SandboxTurnHolder` and their use in `SandboxTurn.Take` together.
   Both suites must use the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
   measured from the current holder's `Until` when that is later. Both suites can still read and hold `turn.lock`.
+  The turn's folder, `%LOCALAPPDATA%\SandboxRiders`, moves under `%LOCALAPPDATA%\Royder` together with that port, in
+  both suites at once: it stayed where it was when the rest of Royder's folders moved there (2026-12-08).
 - *Done 2026-12-07 (`ceede9b`):* **Closing one worktree's project in the private Rider cut the calls in flight to every
   other worktree** (cloyd-testings-namespaces, 2026-12-07). The standalone primary sends every call to the private Rider's base port,
   24720. That port belongs to whichever backend took it first, and that backend relays each call to the backend of
@@ -229,8 +231,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   3: the read right after the linked file's restore answered "0 symbols" in 13 ms, with no cache repair, where it
   otherwise repairs the file's caches in 1.6 s. Why isn't found.
 - **Every update of the standalone primary opens every worktree as Rider would in a new profile** (edits-after-large-changes,
-  2026-12-03). `Update-InstalledRoyderPrimary.ps1` gives each package's private Rider a profile of its own,
-  `everyday-state-<package>`, so ReSharper's caches start empty: its database of the assemblies it has read, and each
+  2026-12-03). Each package's private Rider has a profile of its own, `Royder\private-rider\<package>` in the
+  primary's temporary folder, so ReSharper's caches start empty: its database of the assemblies it has read, and each
   solution's caches. The first rename in Royder's own solution after the update of 06:11 UTC took 62 s on Rider's main
   thread, 30 of them computing module references from that empty database while the machine was busy; that part now
   runs before the edit (`ModuleReferences`), but the opening and indexing cost the same after each update, two of them
@@ -880,9 +882,14 @@ The rest, in this order:
 1. **One plugin release:** the assemblies, namespaces and project names, the development tools and specifications
    included, the Kotlin package, the README, the Marketplace display name in `plugin.xml`, and the status-bar widget.
    The host's assembly name changes with it, so it takes a restart of Rider.
-2. **The plugin folder and `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp`,** in step with the symbol linker's
-   session, whose sandbox copies both (see "What the symbol linker relies on" in `CLAUDE.md`). First check in the
-   sandbox that Rider cleanly replaces a plugin whose zip has a new root folder under the same id.
+2. **The plugin folder,** in step with the symbol linker's session, whose sandbox copies it (see "What the symbol
+   linker relies on" in `CLAUDE.md`). First check in the sandbox that Rider cleanly replaces a plugin whose zip has a
+   new root folder under the same id. *`%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp` moved to
+   `%LOCALAPPDATA%\Royder` on 2026-12-08* (CLAUDE.md, "Royder's folders"). What is left of that: **delete the
+   junction the old folder became** once the symbol linker copies the tools builds from `%LOCALAPPDATA%\Royder\tools`
+   and every everyday Rider runs a host from 2026-12-08 or later, which read the primary's settings and the tools
+   builds in Royder's folder; and the check in `EverydayRider.InstallThePluginOf`, once the primary on this machine has
+   moved.
 3. **The `.mcp.json` key,** `dotnet-analysis-and-refactoring` → `royder`, in every project. Both keys reach the same
    URL, so it can roll out project by project. It renames every tool prefix, to `mcp__royder__find_usages` and so on,
    so permission settings, rules and skills that name the tools change with it: the tooling owner's part.

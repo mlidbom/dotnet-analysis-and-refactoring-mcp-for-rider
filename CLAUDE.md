@@ -183,8 +183,8 @@ it reverted a file the agent had just restored. `tests/live_disk_sync.py` checks
 ### Call records (`ToolCallRecords/`)
 
 `ToolCall` appends a line of JSON for every call to `calls\calls.jsonl` beside the folder of tools builds the Rider
-serves: `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls` for the everyday Riders and the standalone primary's
-private Rider, `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcpSandbox\calls` for the sandbox and its peer. A record has
+serves (`SwappableTools.FirstFolder`): `%LOCALAPPDATA%\Royder\calls` for the everyday Riders and the standalone
+primary's private Rider, `%LOCALAPPDATA%\Royder\sandbox\calls` for the sandbox and its peer. A record has
 the time the call began, the solution, the tool, how many files the arguments named, the total time and each step's
 in milliseconds (`expand`, `diskSync`, `indexing`, `moduleReferences`, `work`, `save`, `fileMoves`, those the call ran;
 see `ToolCallStep`), and whether it
@@ -194,6 +194,29 @@ its place in it; the batch's record has `edits`, and its `work` holds every edit
 for its line, the others retrying on the sharing violation; past 10 MB it becomes `calls.1.jsonl`. Read them with the
 development tools' `calls [--since 2h] [--tool rename_symbol] [--sandbox]`: per tool, the count, the errors, the median
 and 90th-percentile total, and each step's median.
+
+### Royder's folders
+
+Magnus, 2026-12-08: what Royder keeps goes under one folder, `%LOCALAPPDATA%\Royder` (`RoyderFolder`, in the host and
+in the development tools), and what it builds again when it is gone goes in the temporary folder of the process that
+writes it, under `Royder`, so that cleaning that out is safe. Never a temporary path typed into code or settings.
+
+- **`%LOCALAPPDATA%\Royder`:** `tools` (the everyday Riders' tools builds), `calls`, `primary` (the installed standalone
+  primary: `settings.json`, `Run-RoyderPrimary.ps1`, `logs`, the current package and the previous one, for a rollback),
+  `everyday-rider\replaced-builds` (the plugin builds an install replaced), and `sandbox` (the sandbox's history: its
+  `calls`, `specification-runs.log`, and the tools builds it serves, beside which the tools keep the records).
+- **The temporary folder's `Royder`:** the private Rider's profiles, `private-rider\<package>`, in the primary's own
+  temporary folder, the user's, which the sign-in task gives it; the sandbox Riders' folders, `sandbox` and
+  `sandbox-peer`, in that of whoever starts them, `C:\Dev\AgentTMP` for an agent; the packaging's staging and the catalog
+  capture's profile.
+- **`%LOCALAPPDATA%\SandboxRiders`,** the sandbox turn, stays until the symbol linker's port of the queue (backlog,
+  Known bugs).
+- **Until 2026-12-08 all of it was in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp`** and its `Sandbox` and
+  `SandboxPeer` siblings, which Defender scanned, caches included: 25.8 GB of private Rider profiles and 4.5 GB of
+  sandbox. The first update of the primary from there moves it (`tools/Move-RoyderOutOfItsOldFolder.ps1`), and leaves
+  the old folder as a junction to `%LOCALAPPDATA%\Royder` for the hosts started before the move, which read
+  `primary\settings.json` and `tools` there, and for the symbol linker. `everyday deploy` refuses to install a plugin
+  until that update has run: its host would find no settings in Royder's folder, and take the primary's port.
 
 ## Tools
 
@@ -254,9 +277,12 @@ before any of the following changes, so it can add a specification first (2026-1
   lists the absolute path of the solution file Rider has open, which it passes as `solutionName`;
 - what its sandbox Rider copies from ours: the everyday plugin folder, the tools builds in
   `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\tools`, each with its `host.sha256`, and `/health`'s
-  `solutions[].tools.build` and `.host`, by which it waits until its sandbox serves the newest build;
+  `solutions[].tools.build` and `.host`, by which it waits until its sandbox serves the newest build. Since 2026-12-08
+  the builds are in `%LOCALAPPDATA%\Royder\tools`, and the old folder is a junction to `%LOCALAPPDATA%\Royder`, which
+  stays until the linker reads the new path (see "Royder's folders");
 - the sandbox turn (`SandboxTurn`), which both suites take for their whole run, so that one runs sandbox Riders at a
-  time: `%LOCALAPPDATA%\SandboxRiders\turn.lock`, held open for reading and writing and shared only for reading, with
+  time: `%LOCALAPPDATA%\SandboxRiders\turn.lock`, which stays there until the linker's port of the queue, held open
+  for reading and writing and shared only for reading, with
   a line saying who holds it, `{what for}, process {id}, since {time}`. Since 2026-12-03 our `sandbox start` passes
   the turn to a keeper process that holds it for an experiment, for an hour unless told otherwise, and the line then ends
   with `, until {time}` (`SandboxTurnHolder`). Our waiters join `turn.lock.queue`. Under the global mutex
@@ -519,6 +545,7 @@ src/DotNetAnalysisAndRefactoringMcp/   # THE HOST: what Rider loads; a change he
   McpHttpServer.cs                     # HttpListener, event streams, registrations; hands each request to the tools
   PeerRegistration.cs                  # A peer's solution registered with the primary: its port, its tools as JSON
   SolutionRoot.cs                      # Where relative paths start: solution directory and the work tree above it
+  RoyderFolder.cs                      # %LOCALAPPDATA%\Royder: what Royder keeps, the primary's settings among it (see "Royder's folders")
   DaemonHighlightingCollector.cs       # Runs the daemon on a file; in the host because ReSharper keeps its type
   Threading/                           # IThreadShared: state shared between threads, reached only inside its lock; the one raw lock
   Swapping/
@@ -673,6 +700,8 @@ tools/                                 # development tools: the sandbox Rider, d
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/FixtureSolution/ # `fixture take-compze`: the fixture's frozen Compze taken from a clone
 src/Royder.Primary/                    # the standalone primary: dev_docs/headless-royder/standalone-primary.md
 tools/Test-RoyderPrimaryWithoutRider.ps1  # the primary's checks that need no Rider, which every primary package runs first
+tools/RoyderFolders.ps1                # Royder's folders for the install scripts: the installed settings, the sign-in task's temporary folder
+tools/Move-RoyderOutOfItsOldFolder.ps1 # the move out of %LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp, which the primary's update runs
 tests/Royder.Primary.Specifications/   # the primary wired as it serves, with stand-ins for the Riders (Harness/): no Rider, seconds
 tests/headless/                        # the primary run as a process: with stand-ins for Rider, or with a Rider, by hand
 tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider; each run's steps timed in the sandbox's specification-runs.log

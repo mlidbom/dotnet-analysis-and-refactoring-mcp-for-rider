@@ -29,7 +29,7 @@ On Windows with the installed Rider, Royder plugin, .NET SDK and PowerShell 7.4+
 
 Use a new directory for each build. Its `RiderHost/package.json` names the pinned tools build. Put the following
 settings in a JSON file, substituting the local paths, **the exact build string from that manifest**, and available
-ports. Use a dedicated profile directory.
+ports.
 
 ~~~json
 {
@@ -39,16 +39,22 @@ ports. Use a dedicated profile directory.
   "repositoryFolders": ["C:/Dev"],
   "catalogFile": "C:/Royder/state/catalog.json",
   "rider": {
-    "profileDirectory": "C:/Royder/state/agent-rider",
     "riderHome": "C:/Users/magnu/AppData/Local/Programs/Rider",
     "assetsDirectory": "C:/Royder/packages/current-build/RiderHost",
     "toolsBuild": "<build from package.json>",
-    "toolsFolder": "C:/Users/magnu/AppData/Local/DotNetAnalysisAndRefactoringMcp/tools",
+    "toolsFolder": "C:/Users/magnu/AppData/Local/Royder/tools",
     "remoteDevPort": 24931,
     "backendMcpPort": 24941
   }
 }
 ~~~
+
+The private Rider's profile, about 2 GB of caches, indexes and packages, is in the primary's own temporary folder,
+`Royder/private-rider/<package>`, named after the folder the primary runs from: the user's temporary folder, for a
+primary the sign-in task runs. The private Rider builds it anew, with a cold start, when it is gone, so cleaning out the
+temporary folder is safe. `rider.profileDirectory` names another, as the checks and the catalog capture do, each with
+a profile of its own. A package from before 2026-12-08 needs it named: its manifest lacks
+`profileInTheTemporaryFolder`, and the update names the folder the primary would have taken.
 
 `toolsFolder` is optional. It names a folder of tools builds, here the one `everyday deploy` deploys to: the private
 Rider serves its newest build for the packaged host, and swaps to a newer one between calls, as the desktop Riders
@@ -71,9 +77,11 @@ $config = 'C:/Royder/state/primary.json'
 
 The listener binds only `127.0.0.1`. Keep the existing MCP server key and use the primary's URL. The example puts
 the primary next to the everyday Rider endpoint so it can be tried without restarting an IDE. For an everyday rollout
-on the existing public port, install `%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp/primary/settings.json` with
+on the existing public port, install `%LOCALAPPDATA%/Royder/primary/settings.json` with
 `port` set to 23751 and `desktopPort` set to 23761. At startup the Rider plugin reads the desktop port from that
-file. An explicit `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT` still takes precedence for isolated Riders. Each backend
+file (`RoyderFolder.InstalledPrimarysSettings`), and a host from before 2026-12-08 from
+`%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp/primary/settings.json`, which the junction there leads to.
+An explicit `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT` still takes precedence for isolated Riders. Each backend
 cluster reserves ten consecutive MCP ports. Omit `desktopPort` on an installation with no ordinary Rider.
 
 To run the primary at Windows sign-in, register the task under the current user's account. The command leaves
@@ -114,8 +122,21 @@ During a hand-over the sign-in task runs two instances: the update registers it 
 repeating trigger, starts it, and registers it as usual once the new primary serves. Windows' TCP table goes on naming
 the process that bound the port first, also once it has handed the port over and ended: the update asks the primary's
 health which process serves it.
-Each package's private Rider has a profile of its own, `everyday-state-<package>`, about 2 GB: once the new primary
-answers, the update deletes all but the new package's and the previous one's, which a rollback to the old settings uses.
+Each package's private Rider has a profile of its own, `Royder/private-rider/<package>` in the primary's temporary
+folder, about 2 GB. Once the new primary answers, the update deletes every package but the new one and the previous
+one, which a rollback uses, each with its profile, and the settings' backups but the newest. It finds the profiles in the
+user's own temporary folder, `TMP` in the user's environment, which the sign-in task gives the primary: not in its own,
+since an agent's process has `C:\Dev\AgentTMP`. To roll back, run the update with the previous package's folder.
+
+**The first update from an installation in `%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp`,** from before
+2026-12-08, moves it to Royder's folder (CLAUDE.md's "Royder's folders"). It copies the settings to
+`%LOCALAPPDATA%/Royder/primary` and installs from there, with the tools folder there too. Once the previous primary and
+its private Rider have stopped, `tools/Move-RoyderOutOfItsOldFolder.ps1` renames the old folder aside and puts a
+junction to Royder's folder in its place, for the desktop Riders started before their host moved, which read the
+settings and the tools builds there, and for the symbol linker. It moves the tools builds, the call records, the logs
+and the previous package into Royder's folder, and deletes the rest: the private Riders' profiles and the old packages.
+While nobody holds the sandbox turn, it also moves the sandbox's history into Royder's folder and deletes the sandbox
+Riders' old folders. What is in use stays, with a warning, and the next update moves it. It does nothing once done.
 
 A new package is needed for a change to the primary, the host or the management plugins, not for a tools change.
 `-ToolsFolder <folder>` adds `toolsFolder` to the settings; an update keeps the one they name.
@@ -128,10 +149,11 @@ On this machine, `tools/New-RoyderPrimaryPackage.ps1 -Install` does all of it, f
 
 It first runs the checks that need no Rider, `tools/Test-RoyderPrimaryWithoutRider.ps1` (see Verification), and
 packages nothing when one fails. Without `-Install` it builds the package and captures its catalog, and installs nothing.
-It builds into `%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp/primary/<commit>`, then captures the catalog with a
-temporary settings file beside it. That file has no `desktopPort`, so the capture opens its own private Rider rather
-than verifying the desktop's build. It uses ports other than the running primary's (24930, 24931 and 24941) and a
-profile directory of its own, about 600 MB, deleted afterwards with the settings file. `catalogFile`,
+It stages the package in its own temporary folder, `Royder/packaging`, and moves it into
+`%LOCALAPPDATA%/Royder/primary/<commit>`, then captures the catalog with a settings file in
+`Royder/catalog-capture-<commit>` in its temporary folder. That file has no `desktopPort`, so the capture opens its own
+private Rider rather than verifying the desktop's build. It uses ports other than the running primary's (24930, 24931
+and 24941) and a profile directory of its own beside the settings, about 600 MB, deleted afterwards with them. `catalogFile`,
 `assetsDirectory` and `toolsBuild` are the package's, and it names no `toolsFolder`, so the capture checks the
 package's own build. The update refuses while the primary has a managed project open; `-Install` retries it until
 they have closed, which they do after 30 idle minutes (`idleSeconds`), for an hour at most.
@@ -143,7 +165,8 @@ the worktree journal before it recovers that journal and releases the profile.
 
 **When the running primary can't close its projects,** as on 2026-11-24 when every close failed, the update would
 wait out its hour. Stop it by hand first, then update: `Disable-ScheduledTask -TaskName RoyderPrimary`, end
-`Royder.Primary.exe`, write an empty `stop.request` into the run folder that the profile's `current.json` names, and
+`Royder.Primary.exe`, write an empty `stop.request` into the run folder that the profile's `current.json` names (the
+profile: `%LOCALAPPDATA%/Temp/Royder/private-rider/<package>`), and
 wait for that run's `state.json` to say `Stopped` with no survivors (10 seconds then). A graceful `stop` would try the
 failing closes again. `Enable-ScheduledTask -TaskName RoyderPrimary`, since the update expects the task enabled, and
 run `Update-InstalledRoyderPrimary.ps1 -PackageDirectory <package>` straight after.

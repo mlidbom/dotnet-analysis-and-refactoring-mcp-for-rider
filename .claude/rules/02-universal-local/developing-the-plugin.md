@@ -38,7 +38,8 @@ the sandbox Rider first: a second Rider, with folders of its own, its own tools 
   the fixture as it is, and checks the tools' answers over HTTP, and that swapped-out tools builds are freed. The
   fixture holds a frozen Compze, so that every specification runs at a real codebase's size, and `AtRealSize` times
   calls there. A run takes about 11 minutes, besides any wait for the sandbox turn: 3 before the fixture held Compze
-  (2026-12-03). The sandbox's `specification-runs.log` times each step of each run. NCrunch is told
+  (2026-12-03). `%LOCALAPPDATA%\Royder\sandbox\specification-runs.log` times each step of each run; the sandbox
+  Riders' own folders are in `Royder` in the temporary folder of whoever starts them. NCrunch is told
   to ignore the project. A known bug gets a skipped specification that names it, so that fixing it means removing the
   `Skip`.
 - `sandbox install` builds the working tree and puts it in the sandbox: only the tools, served from the next call,
@@ -63,7 +64,8 @@ his Riders: then deploy in batches, and end the report with the heading `### RES
 the restart brings. `everyday rollback` removes the newest tools build, so the Riders go back to the one before it at
 their next call; `everyday rollback-plugin` puts back the plugin build that the last plugin install replaced. A host
 change reaches the primary's private Rider through a new primary package
-(`dev_docs/headless-royder/standalone-primary.md`).
+(`dev_docs/headless-royder/standalone-primary.md`). The tools builds are in `%LOCALAPPDATA%\Royder\tools`, with what
+else Royder keeps (CLAUDE.md, "Royder's folders").
 
 The original plugin (`resharper-joshua`, port 23741) was removed from Magnus's Riders on 2026-11-14, once his symbol
 linker depended on this one. Every project's `.mcp.json` names this one, `dotnet-analysis-and-refactoring`, since then.
