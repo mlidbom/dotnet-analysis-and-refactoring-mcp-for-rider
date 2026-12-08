@@ -1,22 +1,40 @@
 #requires -Version 7.4
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$PackageDirectory,
-      [string]$SettingsFile = (Join-Path $env:LOCALAPPDATA 'DotNetAnalysisAndRefactoringMcp/primary/settings.json'),
+      # The installation's settings: in Royder's folder unless given. An installation from before 2026-12-08, in
+      # %LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp, moves there with this update (Move-RoyderOutOfItsOldFolder.ps1).
+      [string]$SettingsFile,
       # A folder of tools builds for the private Rider to serve the newest of, such as the everyday Riders'. An update
       # keeps the one the settings name.
       [string]$ToolsFolder,
       # Where the primary has projects open, close them as it stops, once the calls in flight are answered, instead of
       # refusing until they have closed by themselves. Their agents' next calls open them again, cold.
-      [switch]$CloseOpenProjects)
+      [switch]$CloseOpenProjects,
+      # The sign-in task that runs the primary. Another one for a scratch installation, which mustn't touch the everyday one.
+      [string]$TaskName = 'RoyderPrimary')
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/RoyderFolders.ps1"
 $package = (Get-Item -LiteralPath $PackageDirectory).FullName
+if (!$SettingsFile) {
+   $SettingsFile = Join-Path $RoyderFolder 'primary/settings.json'
+   $installed = Get-InstalledPrimarySettings
+   # The update installs into Royder's folder from settings there, which name the old folder's package until it is done.
+   if ($installed -ne $SettingsFile) { [IO.File]::Copy($installed, (Join-Path ([IO.Directory]::CreateDirectory((Split-Path -Parent $SettingsFile)).FullName) settings.json)) }
+}
 $settingsPath = (Get-Item -LiteralPath $SettingsFile).FullName
 $installation = Split-Path -Parent $settingsPath
 $original = [IO.File]::ReadAllText($settingsPath)
 $current = $original | ConvertFrom-Json
 $publicUrl = "http://127.0.0.1:$($current.port)/health"
-$taskName = 'RoyderPrimary'
+$taskName = $TaskName
+
+# The private Rider's profile of the primary the settings name. Settings from before 2026-12-08 name it; since then the
+# primary takes it in its temporary folder, unless they do.
+function Get-PrivateRiderProfileOf($Settings) {
+   if ($Settings.rider.PSObject.Properties['profileDirectory']) { return $Settings.rider.profileDirectory }
+   Get-PrivateRiderProfile (Split-Path -Leaf (Split-Path -Parent $Settings.catalogFile))
+}
 
 function Get-Listener {
    # .NET's table of listeners has the port also once the process that bound it has ended, after a hand-over, which
@@ -76,7 +94,7 @@ function Switch-Primary([string]$Executable) {
 }
 
 function Register-Primary([string]$Executable, [switch]$HandOver) {
-   & "$PSScriptRoot/Register-RoyderPrimaryAtLogon.ps1" -PrimaryExecutable $Executable -SettingsFile $settingsPath -HandOver:$HandOver | Out-Null
+   & "$PSScriptRoot/Register-RoyderPrimaryAtLogon.ps1" -PrimaryExecutable $Executable -SettingsFile $settingsPath -TaskName $taskName -HandOver:$HandOver | Out-Null
 }
 
 function Wait-ForPrimary([string]$Executable, [switch]$Replacing) {
@@ -116,7 +134,8 @@ function Read-RiderRecord([string]$Path) {
    $stream = [IO.FileStream]::new($Path, 'Open', 'Read', [IO.FileShare]'ReadWrite,Delete')
    try { [IO.StreamReader]::new($stream).ReadToEnd() | ConvertFrom-Json } finally { $stream.Dispose() }
 }
-$runFile = Join-Path $current.rider.profileDirectory 'current.json'
+$currentProfile = Get-PrivateRiderProfileOf $current
+$runFile = Join-Path $currentProfile 'current.json'
 # A run's state says it runs until its supervisor records it stopped. A restart of the machine ends the supervisor
 # first: on 2026-12-07 an update that followed one found the run 'Running', its processes long gone, and failed.
 # So a run runs only while a process it records is alive: the same process ID, started at the same time.
@@ -152,7 +171,7 @@ if ($CloseOpenProjects -and $oldListener -and !$handsOver) {
    $health = $null
 }
 $riderRuns = Test-PrivateRiderRuns
-$journal = Join-Path $current.rider.profileDirectory 'worktrees.json'
+$journal = Join-Path $currentProfile 'worktrees.json'
 $projectsOpen = ($health -and @($health.openingWorktrees).Count) -or
                 ($riderRuns -and (Test-Path -LiteralPath $journal) -and @(Read-RiderRecord $journal).Count)
 # One that hands its port over closes its projects as it stops after the hand-over.
@@ -166,8 +185,15 @@ $updated.catalogFile = $newCatalog
 $updated.rider.assetsDirectory = $assets
 $updated.rider.toolsBuild = $manifest.build
 if ($ToolsFolder) { $updated.rider | Add-Member -Force -NotePropertyName toolsFolder -NotePropertyValue (Get-Item -LiteralPath $ToolsFolder).FullName }
+elseif ($current.rider.toolsFolder -and [IO.Path]::GetFullPath($current.rider.toolsFolder).TrimEnd('\') -eq (Join-Path $RoyderFolderBefore20261208 tools)) {
+   # The everyday Riders' tools builds, which the old folder held until 2026-12-08.
+   $updated.rider.toolsFolder = Join-Path $RoyderFolder tools
+}
 $label = Split-Path -Leaf $package
-$updated.rider.profileDirectory = Join-Path $installation ("everyday-state-" + $label)
+# The primary takes its private Rider's profile in its own temporary folder. One from before 2026-12-08 needs the
+# settings to name it: the same folder.
+$updated.rider.PSObject.Properties.Remove('profileDirectory')
+if (!$manifest.profileInTheTemporaryFolder) { $updated.rider | Add-Member -NotePropertyName profileDirectory -NotePropertyValue (Get-PrivateRiderProfile $label) }
 $backup = Join-Path $installation ("settings.before-" + $label + "-" + (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + ".json")
 [IO.File]::Copy($settingsPath, $backup)
 $previous = $oldListener
@@ -209,11 +235,19 @@ if ($handsOver) {
    if (Test-PrivateRiderRuns) { throw "Installed, but the previous primary's private Rider is still running: see $runFile." }
 }
 
-# Each package's private Rider gets a profile of its own, about 2 GB of packages, caches and indexes. Only the new one
-# runs, and the previous one is what a rollback to the previous settings uses: the others are deleted.
-$kept = $updated.rider.profileDirectory, $current.rider.profileDirectory | ForEach-Object { [IO.Path]::GetFullPath($_) }
-foreach ($profile in Get-ChildItem -LiteralPath $installation -Directory -Filter 'everyday-state-*') {
-   if ($profile.FullName -in $kept) { continue }
-   try { Remove-Item -LiteralPath $profile.FullName -Recurse -Force }
-   catch { Write-Warning "The old profile $($profile.FullName) was not deleted: $($_.Exception.Message)" }
+# The previous primary and its private Rider have stopped: nothing runs from Royder's old folder any more.
+$previousPackage = Split-Path -Parent $current.catalogFile
+if (Test-RoyderStillInItsOldFolder) { & "$PSScriptRoot/Move-RoyderOutOfItsOldFolder.ps1" -PreviousPackage $previousPackage }
+
+# The new package runs, and the previous one is what a rollback uses: the others are deleted, with their private Riders'
+# profiles, about 2 GB of packages, caches and indexes each, and the settings' backups but the newest, which names the
+# previous package.
+$kept = $label, (Split-Path -Leaf $previousPackage)
+foreach ($other in Get-ChildItem -LiteralPath $installation -Directory | Where-Object { $_.Name -notin $kept -and (Test-Path -LiteralPath (Join-Path $_.FullName Royder.Primary.exe)) }) {
+   foreach ($folder in $other.FullName, (Get-PrivateRiderProfile $other.Name)) {
+      if (!(Test-Path -LiteralPath $folder)) { continue }
+      try { Remove-Item -LiteralPath $folder -Recurse -Force }
+      catch { Write-Warning "$folder, of an old package, was not deleted: $($_.Exception.Message)" }
+   }
 }
+Get-ChildItem -LiteralPath $installation -File -Filter 'settings.before-*.json' | Sort-Object LastWriteTimeUtc | Select-Object -SkipLast 1 | Remove-Item -Force

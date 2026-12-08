@@ -141,7 +141,8 @@ function New-HostPlan($ProfilePath, $Run, $Solution, $RiderHome, $ToolsBuild, $R
    $plan.tools = $folders.tools
    $plugin = 'DotNetAnalysisAndRefactoringMcp'
    $installedPlugin = Join-Path $env:APPDATA "JetBrains/$($product.dataDirectoryName)/plugins/$plugin"
-   $toolsSource = Join-Path $env:LOCALAPPDATA "$plugin/tools/$ToolsBuild"
+   # The everyday Riders' tools builds, in Royder's folder.
+   $toolsSource = Join-Path $env:LOCALAPPDATA "Royder/tools/$ToolsBuild"
    if ($ManagedAssets) {
       $package = Read-HostJson (Join-Path $ManagedAssets package.json)
       if ($package.riderBuild -cne $product.buildNumber) {

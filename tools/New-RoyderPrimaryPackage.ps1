@@ -6,35 +6,40 @@
 .DESCRIPTION
    The steps of dev_docs/headless-royder/standalone-primary.md's update, as one command. First the checks that need no
    Rider, Test-RoyderPrimaryWithoutRider.ps1, in about 30 seconds: when one fails, it packages nothing. The package goes
-   to <PackagesFolder>/<commit>. The catalog is captured by a private Rider of its own, on ports other than the running
-   primary's, with a temporary settings file and profile that are deleted afterwards. The settings name no desktop
-   port and no tools folder, so the capture checks the package's own tools build.
+   to <PackagesFolder>/<commit>, in Royder's folder unless given. The catalog is captured by a private Rider of its own,
+   on ports other than the running primary's, with a settings file and profile in this process's temporary folder that
+   are deleted afterwards. The settings name no desktop port and no tools folder, so the capture checks the package's
+   own tools build.
    A package of the commit with its catalog, built by an earlier run, such as to verify it before installing it, is used
    as it is.
    Update-InstalledRoyderPrimary.ps1 refuses while the primary has a managed project open; -Install retries it until
    they have closed, which they do after 30 idle minutes.
 #>
 [CmdletBinding()]
-param([string]$PackagesFolder = (Join-Path $env:LOCALAPPDATA 'DotNetAnalysisAndRefactoringMcp/primary'),
+param([string]$PackagesFolder,
       # The solution the capture opens: one in a repository the installed settings name.
       [string]$Solution = (Join-Path $PSScriptRoot '../ReSharperMcp.sln'),
       [switch]$Install,
       [int]$MinutesToWaitForTheManagedProjectsToClose = 60)
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/RoyderFolders.ps1"
+if (!$PackagesFolder) { $PackagesFolder = Join-Path $RoyderFolder primary }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (git -C $root status --porcelain --untracked-files=no) { throw 'Commit first: the package is named after the commit it is built from.' }
 $commit = git -C $root rev-parse --short HEAD
 $package = Join-Path $PackagesFolder $commit
+$installedSettings = Get-InstalledPrimarySettings
 
 function New-Package {
-   & "$PSScriptRoot/Test-RoyderPrimaryWithoutRider.ps1" -Settings (Join-Path $PackagesFolder 'settings.json')
+   & "$PSScriptRoot/Test-RoyderPrimaryWithoutRider.ps1" -Settings $installedSettings
    & "$PSScriptRoot/Build-HeadlessRoyder.ps1" -OutputDirectory $package
 
-   $installed = Get-Content -Raw -LiteralPath (Join-Path $PackagesFolder 'settings.json') | ConvertFrom-Json
+   $installed = Get-Content -Raw -LiteralPath $installedSettings | ConvertFrom-Json
    $manifest = Get-Content -Raw -LiteralPath (Join-Path $package 'RiderHost/package.json') | ConvertFrom-Json
-   $captureProfile = Join-Path $PackagesFolder "capture-profile-$commit"
-   $captureSettings = Join-Path $PackagesFolder "capture-settings-$commit.json"
+   $capture = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP "Royder/catalog-capture-$commit")).FullName
+   $captureProfile = Join-Path $capture profile
+   $captureSettings = Join-Path $capture settings.json
    [ordered]@{
       port = 24930
       repositories = @($installed.repositories | Where-Object { $_ })
@@ -53,11 +58,10 @@ function New-Package {
       & (Join-Path $package 'Royder.Primary.exe') prepare-catalog $captureSettings (Resolve-Path $Solution).Path
       if ($LASTEXITCODE) { throw "The catalog capture failed with exit code $LASTEXITCODE." }
    } finally {
-      Remove-Item -LiteralPath $captureSettings -Force
       foreach ($attempt in 1..10) {
          # The capture's Rider can hold files of its profile a moment after it exits.
-         try { if (Test-Path -LiteralPath $captureProfile) { Remove-Item -LiteralPath $captureProfile -Recurse -Force }; break }
-         catch { if ($attempt -eq 10) { Write-Warning "Couldn't delete $($captureProfile): $_" } else { Start-Sleep -Seconds 3 } }
+         try { Remove-Item -LiteralPath $capture -Recurse -Force; break }
+         catch { if ($attempt -eq 10) { Write-Warning "Couldn't delete $($capture): $_" } else { Start-Sleep -Seconds 3 } }
       }
    }
    Write-Host "Packaged $commit in $package"

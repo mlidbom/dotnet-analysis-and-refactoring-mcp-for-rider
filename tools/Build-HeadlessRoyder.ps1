@@ -6,8 +6,11 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $destination = [IO.Path]::GetFullPath($OutputDirectory)
 if(Test-Path -LiteralPath $destination) { throw "Choose a fresh package directory: $destination" }
-$parent = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination)).FullName
-$stagingName = '.royder-build-' + [guid]::NewGuid().ToString('N')
+$null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($destination))
+# Staged in this process's temporary folder, which Defender leaves unscanned for agents, and moved into place whole: the
+# move needs it on the destination's drive.
+$parent = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP 'Royder/packaging')).FullName
+$stagingName = [guid]::NewGuid().ToString('N')
 $stage = [IO.Directory]::CreateDirectory((Join-Path $parent $stagingName)).FullName
 try {
    $name = 'DotNetAnalysisAndRefactoringMcp'

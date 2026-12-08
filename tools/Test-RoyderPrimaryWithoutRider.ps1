@@ -21,10 +21,13 @@
    own under $env:TEMP, which a failure names.
 #>
 [CmdletBinding()]
-param(# Settings naming a pinned catalog and its tools build, which the Python checks serve cold: the installed primary's.
-      [string]$Settings = (Join-Path $env:LOCALAPPDATA 'DotNetAnalysisAndRefactoringMcp/primary/settings.json'))
+param(# Settings naming a pinned catalog and its tools build, which the Python checks serve cold: the installed primary's
+      # unless given.
+      [string]$Settings)
 
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/RoyderFolders.ps1"
+if (!$Settings) { $Settings = Get-InstalledPrimarySettings }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Settings = (Resolve-Path -LiteralPath $Settings).Path
 $logs = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP "royder-primary-checks-$(Get-Date -Format yyyyMMdd-HHmmss-fff)")).FullName

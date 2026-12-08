@@ -14,7 +14,7 @@ $launcher = Join-Path $PSScriptRoot Launcher
 $product = Read-HostJson (Join-Path $RiderHome product-info.json)
 $name = 'DotNetAnalysisAndRefactoringMcp'
 if (!$RoyderPlugin) { $RoyderPlugin = Join-Path $env:APPDATA "JetBrains/$($product.dataDirectoryName)/plugins/$name" }
-if (!$ToolsDirectory) { $ToolsDirectory = Join-Path $env:LOCALAPPDATA "$name/tools/$ToolsBuild" }
+if (!$ToolsDirectory) { $ToolsDirectory = Join-Path $env:LOCALAPPDATA "Royder/tools/$ToolsBuild" }
 if (!$LifecyclePlugin) {
    & "$repo/experiments/RemoteCloseWorktree/Build.ps1" -RiderHome $RiderHome
    $LifecyclePlugin = "$repo/experiments/RemoteCloseWorktree/bin/plugin/RemoteCloseWorktree"
@@ -46,7 +46,10 @@ try {
    $hostHash = (Get-FileHash -LiteralPath (Join-Path $stage "plugins/$name/dotnet/$name.dll")).Hash.ToLowerInvariant()
    if ([IO.File]::ReadAllText((Join-Path $stage "tools/$ToolsBuild/host.sha256")).Trim() -ne $hostHash) { throw 'Selected Royder host and tools build are incompatible.' }
    $toolsHash = (Get-FileHash -LiteralPath (Join-Path $stage "tools/$ToolsBuild/$name.Tools.dll")).Hash.ToLowerInvariant()
+   # profileInTheTemporaryFolder: the package's primary takes the private Rider's profile in its own temporary folder
+   # unless its settings name one. Update-InstalledRoyderPrimary.ps1 names one for a package from before 2026-12-08.
    $manifest = @{ build=$ToolsBuild; riderBuild=$product.buildNumber; hostHash=$hostHash; toolsHash=$toolsHash; privateProjectStores=$true
+                  profileInTheTemporaryFolder=$true
                   lifecycleHash=(Get-FileHash -LiteralPath $lifecycleJar).Hash
                   patcherHash=(Get-FileHash -LiteralPath (Join-Path $stage 'plugins/RemoteRoslynPatcher/dotnet/Royder.RemoteRoslynPatcher.dll')).Hash }
    Write-HostJson (Join-Path $stage package.json) $manifest

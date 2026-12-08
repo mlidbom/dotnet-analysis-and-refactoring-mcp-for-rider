@@ -5,10 +5,12 @@ param([Parameter(Mandatory)][string]$PrimaryExecutable,
       [switch]$Serve,
       # For a hand-over: a start of the task then runs the new primary beside the running one, which hands it the public
       # port. With no repeating trigger, nothing else starts meanwhile. Register the task again without it once it runs.
-      [switch]$HandOver)
+      [switch]$HandOver,
+      # Another task than the everyday primary's, for a scratch installation.
+      [string]$TaskName = 'RoyderPrimary')
 
 $ErrorActionPreference = 'Stop'
-$name = 'RoyderPrimary'
+$name = $TaskName
 $executable = (Get-Item -LiteralPath $PrimaryExecutable).FullName
 $config = (Get-Item -LiteralPath $SettingsFile).FullName
 $folder = Split-Path -Parent $config
@@ -37,7 +39,7 @@ $windowsPowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\
 # Windows Terminal on Magnus's machine, whose window -WindowStyle Hidden only minimizes. Closing that window ended the
 # primary with 0xC000013A, twice on 2026-11-23, and every session went without Royder.
 $headlessConsoleHost = Join-Path $env:SystemRoot 'System32\conhost.exe'
-$arguments = '--headless "{0}" -NoProfile -NonInteractive -File "{1}" -PrimaryExecutable "{2}" -SettingsFile "{3}" -Serve' -f $windowsPowerShell,$runner,$executable,$config
+$arguments = '--headless "{0}" -NoProfile -NonInteractive -File "{1}" -PrimaryExecutable "{2}" -SettingsFile "{3}" -TaskName "{4}" -Serve' -f $windowsPowerShell,$runner,$executable,$config,$name
 $action = New-ScheduledTaskAction -Execute $headlessConsoleHost -Argument $arguments -WorkingDirectory $folder
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $atSignIn = New-ScheduledTaskTrigger -AtLogOn -User $user
