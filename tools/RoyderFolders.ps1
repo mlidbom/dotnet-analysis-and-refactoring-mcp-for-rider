@@ -11,8 +11,8 @@ $RoyderFolderBefore20261208 = Join-Path $env:LOCALAPPDATA 'DotNetAnalysisAndRefa
 
 # The installed primary's settings file: in Royder's folder, or in the old one until an update moves the installation.
 function Get-InstalledPrimarySettings {
-   $settings = Join-Path $RoyderFolder 'primary/settings.json'
-   $before = Join-Path $RoyderFolderBefore20261208 'primary/settings.json'
+   $settings = Join-Path $RoyderFolder 'primary\settings.json'
+   $before = Join-Path $RoyderFolderBefore20261208 'primary\settings.json'
    if (!(Test-Path -LiteralPath $settings) -and (Test-Path -LiteralPath $before)) { return $before }
    $settings
 }
@@ -35,5 +35,5 @@ function Get-TemporaryFolderOfTheSignInTask {
 # The private Rider's profile of the primary that runs from the package folder named $Package, as SharedRiderSettings
 # takes it when the settings name none.
 function Get-PrivateRiderProfile([string]$Package) {
-   Join-Path (Get-TemporaryFolderOfTheSignInTask) "Royder/private-rider/$Package"
+   Join-Path (Get-TemporaryFolderOfTheSignInTask) "Royder\private-rider\$Package"
 }

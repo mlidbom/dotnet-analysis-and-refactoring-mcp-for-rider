@@ -75,15 +75,13 @@ function Move-Missing([string]$From, [string]$To) {
 # everyday Rider appending a record of a call holds that file for a moment. An everyday Rider that appends one between
 # the rename and the junction creates the folder again, which is moved aside in turn.
 function Move-TheOldFolderAside {
-   $asides = @()
    $until = [datetime]::UtcNow.AddMinutes(1)
    while (Test-RoyderStillInItsOldFolder) {
-      $aside = "$RoyderFolderBefore20261208.moving-$([datetime]::Now.ToString('yyyyMMdd-HHmmss-fff'))"
-      try { [IO.Directory]::Move($RoyderFolderBefore20261208, $aside); $asides += $aside }
+      try { [IO.Directory]::Move($RoyderFolderBefore20261208, "$RoyderFolderBefore20261208.moving-$([datetime]::Now.ToString('yyyyMMdd-HHmmss-fff'))") }
       catch [IO.IOException], [UnauthorizedAccessException] {
          if ([datetime]::UtcNow -gt $until) {
             Write-Warning "Royder's old folder, $RoyderFolderBefore20261208, is in use, and stays where it is: $($_.Exception.Message) The next update moves it."
-            return $asides
+            return
          }
          Start-Sleep -Milliseconds 500
          continue
@@ -91,17 +89,14 @@ function Move-TheOldFolderAside {
       try { New-Item -ItemType Junction -Path $RoyderFolderBefore20261208 -Target $RoyderFolder | Out-Null }
       catch { if (!(Test-Path -LiteralPath $RoyderFolderBefore20261208)) { throw } }
    }
-   $asides
 }
 
 function Move-TheEverydayData {
    [IO.Directory]::CreateDirectory($RoyderFolder) | Out-Null
    $previousName = Split-Path -Leaf $PreviousPackage
-   $movedAside = @(Move-TheOldFolderAside)
-   # And those a run that stopped part way left.
-   $asides = @(Get-Item -Path "$RoyderFolderBefore20261208.moving-*" -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) + $movedAside |
-      Sort-Object -Unique
-   foreach ($aside in $asides) {
+   Move-TheOldFolderAside
+   # Those moved aside now, and those a run that stopped part way left.
+   foreach ($aside in Get-Item -Path "$RoyderFolderBefore20261208.moving-*" -Force -ErrorAction SilentlyContinue | ForEach-Object FullName) {
       Move-Missing (Join-Path $aside tools) (Join-Path $RoyderFolder tools)
       Move-CallRecords (Join-Path $aside calls) (Join-Path $RoyderFolder calls)
       Move-Missing (Join-Path $aside primary/logs) (Join-Path $RoyderFolder primary/logs)

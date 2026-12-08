@@ -17,7 +17,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/RoyderFolders.ps1"
 $package = (Get-Item -LiteralPath $PackageDirectory).FullName
 if (!$SettingsFile) {
-   $SettingsFile = Join-Path $RoyderFolder 'primary/settings.json'
+   $SettingsFile = Join-Path $RoyderFolder 'primary\settings.json'
    $installed = Get-InstalledPrimarySettings
    # The update installs into Royder's folder from settings there, which name the old folder's package until it is done.
    if ($installed -ne $SettingsFile) { [IO.File]::Copy($installed, (Join-Path ([IO.Directory]::CreateDirectory((Split-Path -Parent $SettingsFile)).FullName) settings.json)) }
