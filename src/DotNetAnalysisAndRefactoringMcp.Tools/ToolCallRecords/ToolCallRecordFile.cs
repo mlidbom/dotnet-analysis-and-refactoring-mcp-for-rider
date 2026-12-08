@@ -14,10 +14,10 @@ namespace DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 /// </summary>
 /// <remarks>
 ///   <para>
-///     It is <see cref="CurrentFileName"/> in a folder beside the folder of tools builds the Riders serve:
-///     <c>%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp\calls</c> for the everyday Riders, and
-///     <c>%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcpSandbox\calls</c> for the sandbox, whose Riders are started
-///     with <see cref="SwappableTools.FolderVariable"/> naming its own folder of builds. The private Rider has a
+///     It is <see cref="CurrentFileName"/> in a folder beside the folder of tools builds the Riders serve,
+///     <see cref="SwappableTools.FirstFolder"/>: <c>calls</c> in <see cref="RoyderFolder"/> for the everyday Riders, and
+///     <c>sandbox\calls</c> in it for the sandbox, whose Riders are started with
+///     <see cref="SwappableTools.FolderVariable"/> naming its own folder of builds. The private Rider has a
 ///     <c>LOCALAPPDATA</c> of its own, and the everyday folder of builds, so it writes to the everyday file.
 ///   </para>
 ///   <para>
@@ -44,18 +44,10 @@ static class ToolCallRecordFile
    /// <summary>The HResult of the <see cref="IOException"/> for Windows' <c>ERROR_SHARING_VIOLATION</c>.</summary>
    const int SharingViolation = unchecked((int)0x80070020);
 
-   static readonly string Folder = Path.Combine(new DirectoryInfo(FolderOfToolsBuilds).Parent.FullName, "calls");
+   static readonly string Folder = Path.Combine(new DirectoryInfo(SwappableTools.FirstFolder).Parent.FullName, "calls");
 
    static string Current => Path.Combine(Folder, CurrentFileName);
    static string Previous => Path.Combine(Folder, PreviousFileName);
-
-   /// <remarks>
-   ///   refactor: the host's <see cref="SwappableTools"/> constructor makes the same choice of the first folder it looks
-   ///   in. A property of the host's, such as <c>SwappableTools.FirstFolder</c>, should make it once for both, at the
-   ///   next change to the host, which needs a Rider restart.
-   /// </remarks>
-   static string FolderOfToolsBuilds =>
-      Environment.GetEnvironmentVariable(SwappableTools.FolderVariable) is { Length: > 0 } named ? named : SwappableTools.DevelopmentFolder;
 
    /// <summary>Appends <paramref name="record"/>, a line of JSON, as a line of its own.</summary>
    public static void Append(string record)

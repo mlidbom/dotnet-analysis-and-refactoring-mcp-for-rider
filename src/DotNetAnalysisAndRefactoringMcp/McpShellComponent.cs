@@ -186,8 +186,7 @@ public class McpShellComponent : IDisposable
       if(!string.IsNullOrEmpty(envPort) && int.TryParse(envPort, out var port))
          return port;
 
-      var installedPrimarySettings = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                                                  "DotNetAnalysisAndRefactoringMcp", "primary", "settings.json");
+      var installedPrimarySettings = RoyderFolder.InstalledPrimarysSettings;
       if(!File.Exists(installedPrimarySettings)) return DefaultPort;
       var settings = JObject.Parse(File.ReadAllText(installedPrimarySettings));
       var desktopPort = (int?)settings.GetValue("desktopPort", StringComparison.OrdinalIgnoreCase) ?? DefaultPort;

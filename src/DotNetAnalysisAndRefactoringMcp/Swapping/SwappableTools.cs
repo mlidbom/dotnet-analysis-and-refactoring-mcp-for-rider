@@ -21,9 +21,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Swapping;
 /// <remarks>
 ///   <para>
 ///     It looks in two <see cref="ToolsBuildFolder"/>s, and serves the newest build of the first that has one for this
-///     host: the folder <see cref="FolderVariable"/> names, or else <see cref="DevelopmentFolder"/>, which the
-///     development tools deploy to; then the plugin's own <c>tools</c> folder, which holds the build it was installed
-///     with.
+///     host: <see cref="FirstFolder"/>, the folder <see cref="FolderVariable"/> names, or else
+///     <see cref="DevelopmentFolder"/>, which the development tools deploy to; then the plugin's own <c>tools</c> folder,
+///     which holds the build it was installed with.
 ///   </para>
 ///   <para>
 ///     A build that a newer one replaced is unloaded when its calls are done, and then checked until the garbage
@@ -53,8 +53,7 @@ public sealed class SwappableTools
       _logger = logger;
       var hostAssembly = typeof(SwappableTools).Assembly.Location;
       _host = ToolsBuildFolder.HostIdentity(hostAssembly);
-      var firstFolder = Environment.GetEnvironmentVariable(FolderVariable) is { Length: > 0 } named ? named : DevelopmentFolder;
-      _folders = [new ToolsBuildFolder(firstFolder), new ToolsBuildFolder(PluginsOwnFolder(hostAssembly))];
+      _folders = [new ToolsBuildFolder(FirstFolder), new ToolsBuildFolder(PluginsOwnFolder(hostAssembly))];
 
       var looking = new Timer(_ => LookForANewBuild(), null, LookEvery, LookEvery);
       lifetime.OnTermination(() => looking.Dispose());
@@ -66,9 +65,15 @@ public sealed class SwappableTools
    /// </summary>
    public event Action Swapped;
 
-   /// <summary>Where the development tools deploy the builds that Magnus's everyday Riders serve.</summary>
-   public static string DevelopmentFolder =>
-      Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DotNetAnalysisAndRefactoringMcp", "tools");
+   /// <summary>Where the development tools deploy the builds that Magnus's everyday Riders serve: <c>tools</c> in <see cref="RoyderFolder"/>.</summary>
+   public static string DevelopmentFolder => Path.Combine(RoyderFolder.Path, "tools");
+
+   /// <summary>
+   ///   The folder of builds this host looks in first: the one <see cref="FolderVariable"/> names, such as the sandbox's
+   ///   or the private Rider's, or else <see cref="DevelopmentFolder"/>. The tools keep the records of their calls beside it.
+   /// </summary>
+   public static string FirstFolder =>
+      Environment.GetEnvironmentVariable(FolderVariable) is { Length: > 0 } named ? named : DevelopmentFolder;
 
    /// <summary>The host is <c>&lt;plugin&gt;\dotnet\&lt;host&gt;.dll</c>, and the plugin's builds are in <c>&lt;plugin&gt;\tools</c>.</summary>
    static string PluginsOwnFolder(string hostAssembly) => Path.Combine(Path.GetDirectoryName(Path.GetDirectoryName(hostAssembly)), "tools");
