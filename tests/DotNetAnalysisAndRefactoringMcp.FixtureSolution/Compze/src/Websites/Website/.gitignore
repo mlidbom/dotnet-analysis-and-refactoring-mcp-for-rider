@@ -1,6 +1,0 @@
-# The per-project junctions Ensure-CoLocatedDocsJunctions.ps1 creates to bring co-located _docs into DocFX's content cone
-Compze/
-
-# DocFX build output
-_site/
-obj/
