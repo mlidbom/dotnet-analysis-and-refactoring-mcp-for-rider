@@ -146,15 +146,26 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
     fix, the same rename was answered "An existing connection was forcibly closed by the remote host." as that close ran
     (48 s). The full `verify_on_demand.py --check-replacement --check-idle`, its hand-over between primaries included,
     passed too.
-- **`move_type_to_namespace` can throw inside ReSharper's Move after it has edited files** (cloyd-testings-namespaces,
-  2026-12-07 19:04:10, `JobOfAnIde`, one of about 55 moves sent four to eight at a time). The call answered
-  `ArgumentOutOfRangeException: length ('-342') must be a non-negative value`, and the move landed. The stack is in
-  `MoveToNamespaceRefactoring.Execute` → `ResolveImagesRepository.BindReferences` → `ReferenceNameStub.ReplaceBy` →
-  `ManagedDocumentBase.ReplaceText` → `ArrayBuffer.Replace`. A reference's range in its syntax tree lay past its
-  document's text, so the tree was out of step with the document, probably after an earlier move in the burst
-  changed the file. Not known yet: which file it was, and whether references to the type were left unbound. Start
-  from the backend log of run `e746666c…` (`backend.2026-12-07_1901.186896.log`), and reproduce with parallel moves
-  of types whose files reference each other.
+- **`move_type_to_namespace` throws inside ReSharper's Move on a type a source generator writes part of** (half fixed
+  2026-12-08: nothing is changed now, and the answer says how to move it by hand).
+  - **Seen:** cloyd-testings-namespaces, 2026-12-07, `JobOfAnIde`; cfprojs-and-the-operating-system-layer, 2026-12-08,
+    `ProcessOpenedForReading`; and the tooling owner's `StartingTheServer` of 2026-11-19 (in the namespace rename's
+    entry below). All three are partial classes with `[LibraryImport]` methods. Not parallel moves: the private Rider's
+    log shows the calls one after another. The call answered `ArgumentOutOfRangeException: length ('-409') must be a
+    non-negative value`, from `MoveToNamespaceRefactoring.Execute` → `ResolveImagesRepository.BindReferences` →
+    `DecorateReferenceAccordingCodeStyle` → `ReferenceNameStub.ReplaceBy` → `ManagedDocumentBase.ReplaceText`.
+  - **Half an edit landed until 2026-12-08:** `EditTransaction` committed whatever the refactoring had changed when
+    it threw, and Rider saved it: the namespace moved, the files that use the type without the using, the build broken.
+    It commits now only once the tool completes the edit (`Complete`), and the answer says the edit was rolled back
+    (`RolledBackEdit`). `When_moving_a_type_that_a_source_generator_writes_part_of_to_another_namespace` holds it.
+  - **Reproduced:** a scratch solution with such a class, in the sandbox: two of four moves right after a move that
+    changed the class's file threw, then every move, a single one after a fresh start included, a dozen in a row.
+  - **What it isn't:** the generator's part matched its document as the Move began, and waiting until the source
+    generators were up to date (`sourceGeneratorsReady`, about a second after an edit) before the Move didn't help.
+  - **Likely, not verified:** ReSharper's Move takes every part of the type, the generator's included
+    (`MultyPsiDeclarations`), and rebinds the references in it, while Rider takes in the generator's new text for
+    that part, regenerated for the part the Move has just moved. A fix would keep the Move out of the generated part,
+    which ReSharper's API offers no way to. Worth a JetBrains report, with the scratch solution: Magnus's word first.
 - *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
   (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,
   `find_usages` of the indexer of `Shapes.Drawing.Sketch` took 22 to 35 s, and so did every incoming call tree that met

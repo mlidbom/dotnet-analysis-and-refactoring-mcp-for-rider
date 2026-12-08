@@ -127,22 +127,20 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
       List<IProjectFile> toMove;
       using(var transaction = EditTransaction.Begin(psiServices, ActionId, dryRun))
       {
-         var executed = workflow.CreateRefactoring(driver).Execute(NullProgressIndicator.Create());
+         var executed = transaction.Run(() => workflow.CreateRefactoring(driver).Execute(NullProgressIndicator.Create()), WhenTheMoveThrows(type));
          psiServices.Caches.Update();
          var moved = psiServices.Symbols.GetSymbolScope(module, true, true).GetTypeElementByCLRName(newNamespace + "." + clrNameInItsNamespace);
          if(!executed || moved == null)
-         {
-            transaction.Rollback();
             return new
                    {
                       error = $"The refactoring left {shortName}'s declaration in {oldNamespace}, so nothing was changed. " +
                               "This is the half-done move the rider MCP's tool sometimes reports as applied."
                    };
-         }
 
          usingsAdded = [.. extensionCallers.Where(it => AddUsing(it, newNamespace!)).Select(it => it.GetLocation().FullPath)];
          madeFileScoped = [.. SourceFilesOf(moved).Where(MakeFileScopedAsTheStyleHasIt).Select(it => it.GetLocation().FullPath)];
          toMove = [.. SourceFilesOf(moved).Where(it => HoldsOnlyTypesIn(it, newNamespace!)).Select(it => it.ToProjectFile()).Where(it => it != null)];
+         transaction.Complete();
       }
 
       var root = SolutionRoot.Of(_solution);
@@ -171,6 +169,25 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
             answer.Append(line).Append('\n');
       return answer.ToString().TrimEnd();
    }
+
+   /// <summary>
+   ///   What the answer adds when ReSharper's Move throws, for a <paramref name="type"/> that a source generator writes part
+   ///   of: that the Move fails so at times on such a type, and how to move it by hand. Nothing for any other type.
+   /// </summary>
+   /// <remarks>
+   ///   ReSharper's Move rebinds the references in every part of the type, the generator's included, and threw an
+   ///   <see cref="ArgumentOutOfRangeException"/> as it bound one: a reference's range lay past its document's text. The
+   ///   generator's part matched its document as the Move began, so the likely cause, not verified, is that Rider takes in
+   ///   the generator's new text for the part while the Move runs. Waiting until the generators were up to date before
+   ///   the Move didn't help. Three moves of partial classes with a <c>[LibraryImport]</c> method failed so in agents' work
+   ///   (2026-11-19, 2026-12-07, 2026-12-08), and in the sandbox one such move failed in each of a dozen tries in a row,
+   ///   after two of four had moved it whole.
+   /// </remarks>
+   static string? WhenTheMoveThrows(ITypeElement type) =>
+      SourceFilesOf(type).Select(GeneratedFile.Of).FirstOrDefault(it => it != null) is {} generated
+         ? $"ReSharper's Move fails so at times on a type that a source generator writes part of, as {generated.Name} of {type.ShortName}: "
+         + "try once more, or change its namespace by hand, and the usings of the files that use it."
+         : null;
 
    /// <summary>
    ///   The CLR name of <paramref name="type"/>, a top-level type, without its namespace: its name, and a generic type's

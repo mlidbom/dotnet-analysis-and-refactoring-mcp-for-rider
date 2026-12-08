@@ -12,20 +12,29 @@ using JetBrains.ReSharper.Resources.Shell;
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
 
 /// <summary>
-///   The PSI transaction an edit tool's refactoring runs in: committed when it ends, or rolled back, as a dry run's is.
+///   The PSI transaction an edit tool's refactoring runs in, as a <see cref="System.Transactions.TransactionScope"/> runs:
+///   committed as it ends if the edit was <see cref="Complete"/>d, and otherwise rolled back, as a dry run's always is.
 ///   After a rollback, ReSharper parses the files it changed anew from their documents.
 /// </summary>
 /// <remarks>
-///   A rollback restores the files' text, but the trees it leaves have lost the references of their doc comments: the
-///   rename that followed a dry run renamed every use of a type parameter in code, and none of its
-///   <c>&lt;typeparamref&gt;</c> tags, however long after the dry run it came (Compze's <c>TeventApplyingPart</c>,
-///   2026-11-18).
+///   <para>
+///     Until 2026-12-08 it committed as it ended whatever had happened, so a refactoring that threw partway left half an
+///     edit, which Rider then saved: a move of a type whose source generator was running at the time left the type's
+///     namespace changed, and the files that use it without the using they then need, so the build broke.
+///   </para>
+///   <para>
+///     A rollback restores the files' text, but the trees it leaves have lost the references of their doc comments: the
+///     rename that followed a dry run renamed every use of a type parameter in code, and none of its
+///     <c>&lt;typeparamref&gt;</c> tags, however long after the dry run it came (Compze's <c>TeventApplyingPart</c>,
+///     2026-11-18).
+///   </para>
 /// </remarks>
 sealed class EditTransaction : IDisposable
 {
    readonly IPsiServices _psiServices;
    readonly PsiTransactionCookie _cookie;
    readonly bool _isADryRun;
+   bool _isComplete;
    IReadOnlyList<IPsiSourceFile>? _changedBeforeTheRollback;
 
    EditTransaction(IPsiServices psiServices, string name, bool isADryRun)
@@ -48,6 +57,45 @@ sealed class EditTransaction : IDisposable
    /// </remarks>
    public IReadOnlyList<IPsiSourceFile> ChangedFiles => _changedBeforeTheRollback ?? FilesWhoseTextChanged();
 
+   /// <summary>
+   ///   Runs <paramref name="refactoring"/>, ReSharper's own code, in the transaction. What it throws is thrown again as a
+   ///   <see cref="RolledBackEdit"/>, which tells the caller that nothing was changed, and <paramref name="whenItThrows"/>,
+   ///   if any: the transaction, not <see cref="Complete"/>d, rolls back as it ends.
+   /// </summary>
+   public T Run<T>(Func<T> refactoring, string? whenItThrows = null)
+   {
+      try
+      {
+         return refactoring();
+      }
+      catch(Exception exception)
+      {
+         throw new RolledBackEdit(exception, whenItThrows);
+      }
+   }
+
+   /// <inheritdoc cref="Run{T}"/>
+   public void Run(Action refactoring) => Run(() =>
+   {
+      refactoring();
+      return true;
+   });
+
+   /// <summary>Marks the edit as whole: the transaction commits as it ends, unless it is a dry run's.</summary>
+   public void Complete() => _isComplete = true;
+
+   public void Dispose()
+   {
+      if(_isADryRun || !_isComplete)
+      {
+         _changedBeforeTheRollback = ChangedFiles;
+         _cookie.Rollback();
+      }
+
+      _cookie.Dispose();
+      if(_changedBeforeTheRollback is { } rolledBack) RebuildTheTreesOf(rolledBack);
+   }
+
    IReadOnlyList<IPsiSourceFile> FilesWhoseTextChanged()
    {
       var affectedFiles = ThePsiTransaction.AffectedFiles;
@@ -64,20 +112,6 @@ sealed class EditTransaction : IDisposable
    DocumentTransaction TheDocumentTransaction =>
       _psiServices.Solution.GetComponent<SolutionDocumentTransactionManager>().CurrentTransaction
          ?? throw new InvalidOperationException("No document transaction is open, which the PSI transaction opens with it.");
-
-   /// <summary>Discards what the transaction changed, now.</summary>
-   public void Rollback()
-   {
-      _changedBeforeTheRollback = ChangedFiles;
-      _cookie.Rollback();
-   }
-
-   public void Dispose()
-   {
-      if(_isADryRun) _changedBeforeTheRollback ??= ChangedFiles;
-      _cookie.Dispose();
-      if(_changedBeforeTheRollback is { } rolledBack) RebuildTheTreesOf(rolledBack);
-   }
 
    void RebuildTheTreesOf(IEnumerable<IPsiSourceFile> files)
    {

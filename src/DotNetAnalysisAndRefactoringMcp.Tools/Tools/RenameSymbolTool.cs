@@ -175,20 +175,15 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       RenameOutcome outcome;
       using(var transaction = EditTransaction.Begin(_solution.GetPsiServices(), "DotNetAnalysisAndRefactoringMcp.rename_symbol", request.IsADryRun))
       {
-         workflow.FindTheRenames();
+         transaction.Run(workflow.FindTheRenames);
          if(workflow.FoundNothingToRename)
-         {
-            transaction.Rollback();
             return new { error = $"No applicable renames were produced for '{request.OldName}'." };
-         }
 
-         renamedTheCode = workflow.RenameTheCode();
+         renamedTheCode = transaction.Run(workflow.RenameTheCode);
          outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, SolutionRoot.Of(_solution));
          if(outcome.IsRefused)
-         {
-            transaction.Rollback();
             return outcome.Refused();
-         }
+         transaction.Complete();
       }
 
       // A dry run's transaction rolled back as it ended; a real rename's committed.

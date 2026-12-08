@@ -75,6 +75,11 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` and `move_type_to_namespace` change nothing when ReSharper's refactoring throws partway, and say so.
+  They committed and saved what it had changed so far: a move of a partial class with a `[LibraryImport]` method, whose
+  source generator writes part of the class, left the class in its new namespace and the files that use it without the
+  using they need, and the build broke. Such a move's answer now also says that ReSharper's Move fails so at times on
+  such a type, and how to move it by hand.
 - `find_usages` and the incoming call tree of `get_call_hierarchy` find the calls of a method declared in a C# 14
   extension block when asked by its name or at its declaration. They found none: a call refers to the static method
   the method compiles to, and only a question asked at a call found the calls.
