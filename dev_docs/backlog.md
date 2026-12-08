@@ -102,6 +102,14 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **Possibly: the private Rider takes in no edit of a project file by itself** (2026-12-08, found while checking that it
+  restores nothing). In `verify_on_demand.py` a `PackageReference` added to a worktree's `.csproj` made Rider reload
+  nothing within 90 seconds, with no call meanwhile: its backend log had no "Start reloading session" after the edit.
+  The disk sync's watcher (`DiskChanges`) sees source files only, so a call doesn't ask Rider to rescan a project file
+  either. If it holds in real use, a merge that changes a project's references leaves the private Rider's model of it
+  stale until something reloads it, such as `reload_projects`. Rider did take in a build's restore within 5 seconds
+  that day, by its watch on `project.assets.json` and `*.nuget.g.props`. To check: edit a project file in a worktree
+  the private Rider has open, make a call, and see whether its backend reloads the project.
 - **The symbol linker's waiters can jump Royder's queue and can time out while the queue is moving or an experiment
   holds the sandbox turn** (sandbox-turn-held and sandbox-turn-in-order, 2026-12-04). The linker's copy still
   races for `turn.lock` every 500 ms and gives up after 20 minutes in total. When its aigent next runs, ask it to
