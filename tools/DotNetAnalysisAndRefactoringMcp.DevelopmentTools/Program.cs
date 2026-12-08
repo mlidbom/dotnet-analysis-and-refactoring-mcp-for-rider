@@ -229,7 +229,7 @@ static class Program
    static void Deploy(EverydayRider everyday, SandboxRider sandbox, PluginBuild build)
    {
       var pluginChanged = !everyday.Plugin.HasThePluginOf(build);
-      if(pluginChanged) everyday.Plugin.Install(build);
+      if(pluginChanged) everyday.InstallThePluginOf(build);
       var name = everyday.Tools.Deploy(build);
       var waiting = everyday.RunningTheHostBeforeTheInstalledOne(sandbox.ProcessId);
       Console.WriteLine(pluginChanged

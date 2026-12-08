@@ -13,8 +13,11 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 ///   session work in.
 /// </summary>
 /// <remarks>
-///   Its folders are under <c>%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcpSandbox</c>, outside the repository, so the everyday Rider,
-///   which has the repository open, doesn't watch its caches change. Rider's launcher reads the folders from the
+///   Its folders are under <c>sandbox</c> in <see cref="RoyderFolder.InTheTemporaryFolder"/>, the temporary folder of
+///   whoever starts it, as it builds them again when they are gone, and outside the repository, so the everyday Rider,
+///   which has the repository open, doesn't watch its caches change. Its history, the records of its calls and the log
+///   of the specification runs, is kept in <c>sandbox</c> in <see cref="RoyderFolder.Path"/>, with the tools builds it
+///   serves, beside which the tools keep the records. Rider's launcher reads the folders from the
 ///   properties file that the <c>RIDER_PROPERTIES</c> environment variable names, and the JVM options from the file
 ///   that <c>RIDER_VM_OPTIONS</c> names: <see cref="JvmOptionsFile"/>.<br/>
 ///   <see cref="ThePeer"/> is a second sandbox, beside it, for what needs two Riders.
@@ -41,20 +44,21 @@ public sealed class SandboxRider
 
    static readonly HttpClient HealthClient = new() { Timeout = TimeSpan.FromSeconds(5) };
 
-   const string FolderName = "DotNetAnalysisAndRefactoringMcpSandbox";
+   /// <summary>The first sandbox's folder, in <see cref="RoyderFolder.InTheTemporaryFolder"/>, and its history's, in <see cref="RoyderFolder.Path"/>.</summary>
+   const string FolderName = "sandbox";
 
    readonly RiderInstallation _rider;
    readonly string _root;
-   readonly string _folderName;
+   readonly string _desktopName;
 
-   public SandboxRider(RiderInstallation rider) : this(rider, FolderName, "The sandbox Rider") {}
+   public SandboxRider(RiderInstallation rider) : this(rider, FolderName, "RoyderSandbox", "The sandbox Rider") {}
 
-   SandboxRider(RiderInstallation rider, string folderName, string name)
+   SandboxRider(RiderInstallation rider, string folderName, string desktopName, string name)
    {
       _rider = rider;
       Name = name;
-      _folderName = folderName;
-      _root = Path.Combine(LocalApplicationData, folderName);
+      _desktopName = desktopName;
+      _root = Path.Combine(RoyderFolder.InTheTemporaryFolder, folderName);
    }
 
    /// <summary>
@@ -64,14 +68,18 @@ public sealed class SandboxRider
    /// </summary>
    /// <remarks>
    ///   Beside the first sandbox's folder, not in it: a solution in the first sandbox is then picked out by a segment of
-   ///   its path, <c>DotNetAnalysisAndRefactoringMcpSandbox</c>, that the peer's path doesn't have.
+   ///   its path, <c>sandbox</c>, that the peer's path doesn't have.
    /// </remarks>
-   public static SandboxRider ThePeer(RiderInstallation rider) => new(rider, FolderName + "Peer", "The peer sandbox Rider");
+   public static SandboxRider ThePeer(RiderInstallation rider) => new(rider, FolderName + "-peer", "RoyderSandboxPeer", "The peer sandbox Rider");
 
    /// <summary>Which sandbox it is, as its messages name it, at the start of a sentence.</summary>
    public string Name { get; }
 
-   static string LocalApplicationData => Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+   /// <summary>
+   ///   What the first sandbox's runs leave to be kept: the records of its calls and the log of the specification runs,
+   ///   and the tools builds it serves, beside which the tools keep those records. In <see cref="RoyderFolder.Path"/>.
+   /// </summary>
+   static string HistoryFolder => Path.Combine(RoyderFolder.Path, FolderName);
 
    /// <summary>The plugin as installed in the sandbox. A build installed while it runs takes effect when it restarts.</summary>
    public InstalledPlugin Plugin => new(PluginsFolder, Path.Combine(_root, "replaced-builds"));
@@ -81,13 +89,13 @@ public sealed class SandboxRider
    ///   sandbox starts with the host's <c>DOTNET_ANALYSIS_AND_REFACTORING_MCP_TOOLS</c> naming this folder. The first
    ///   sandbox's folder, which <see cref="ThePeer"/> serves too, as the everyday Riders share theirs.
    /// </summary>
-   public ToolsBuilds Tools => new(Path.Combine(LocalApplicationData, FolderName, "tools"));
+   public ToolsBuilds Tools => new(Path.Combine(HistoryFolder, "tools"));
 
    /// <summary>
    ///   The records of the calls the sandbox's tools answered, beside its <see cref="Tools"/>: the first sandbox's, which
    ///   <see cref="ThePeer"/> appends to too, as it serves the first one's tools.
    /// </summary>
-   public ToolCallRecordFile ToolCallRecords => new(Path.Combine(LocalApplicationData, FolderName, "calls"));
+   public ToolCallRecordFile ToolCallRecords => new(Path.Combine(HistoryFolder, "calls"));
 
    /// <summary>
    ///   Puts <paramref name="build"/> in the sandbox. Only its tools if the sandbox has its plugin already, which it serves
@@ -123,7 +131,7 @@ public sealed class SandboxRider
    ///   The log of the runs of the specifications in the sandbox, a line for each: how long each step of the run took,
    ///   such as opening the fixture solution, and the specifications themselves.
    /// </summary>
-   public string SpecificationRunsLog => Path.Combine(_root, "specification-runs.log");
+   public string SpecificationRunsLog => Path.Combine(HistoryFolder, "specification-runs.log");
 
    /// <summary>
    ///   The JVM options the sandbox's frontend starts with, after the installation's own: the heap limit,
@@ -246,8 +254,8 @@ public sealed class SandboxRider
       ];
    }
 
-   /// <summary>The sandbox's <see cref="HiddenDesktop"/>, named after its folder, created unless it exists.</summary>
-   HiddenDesktop TheDesktop() => HiddenDesktop.Named(_folderName);
+   /// <summary>The sandbox's <see cref="HiddenDesktop"/>, created unless it exists.</summary>
+   HiddenDesktop TheDesktop() => HiddenDesktop.Named(_desktopName);
 
    /// <remarks>
    ///   The environment variables are set on this process, whose environment the started one inherits.

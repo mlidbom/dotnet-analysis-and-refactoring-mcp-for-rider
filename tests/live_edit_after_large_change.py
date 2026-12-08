@@ -30,7 +30,7 @@ import urllib.request
 BRANCH = 'live-large-change'
 TARGET = 'Compze.Abstractions.Time.DateTimeNowTimeSource'
 RENAMED = 'SystemClockTimeSource'
-CALLS = pathlib.Path(os.environ['LOCALAPPDATA']) / 'DotNetAnalysisAndRefactoringMcpSandbox' / 'calls' / 'calls.jsonl'
+CALLS = pathlib.Path(os.environ['LOCALAPPDATA']) / 'Royder' / 'sandbox' / 'calls' / 'calls.jsonl'
 
 
 def main():

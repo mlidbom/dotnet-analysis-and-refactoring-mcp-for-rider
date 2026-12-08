@@ -25,7 +25,8 @@ import urllib.request
 
 import psutil
 
-SANDBOX_FOLDER = 'DotNetAnalysisAndRefactoringMcpSandbox'
+# The sandbox Rider's folder, in the temporary folder of whoever started it: its solutions are there, in its command line.
+SANDBOX_FOLDER = '\\Royder\\sandbox\\'
 TYPE_NAME = 'DrawingStencil'
 
 

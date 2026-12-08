@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
+using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -44,7 +45,7 @@ static class SandboxTurnKeeper
    static string CopyOfThisBuild()
    {
       var build = AppContext.BaseDirectory;
-      var copy = Path.Combine(Path.GetTempPath(), "DotNetAnalysisAndRefactoringMcpSandboxTurnKeeper", BuildId());
+      var copy = Path.Combine(RoyderFolder.InTheTemporaryFolder, "sandbox-turn-keeper", BuildId());
       foreach(var file in Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories))
       {
          var copied = Path.Combine(copy, Path.GetRelativePath(build, file));
