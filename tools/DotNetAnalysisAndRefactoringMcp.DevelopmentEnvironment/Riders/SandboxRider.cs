@@ -145,7 +145,8 @@ public sealed class SandboxRider
 
    string PluginsFolder => Path.Combine(_root, "plugins");
    string ProcessFile => Path.Combine(_root, "running-process.txt");
-   bool HasThePluginInstalled => File.Exists(Path.Combine(PluginsFolder, "DotNetAnalysisAndRefactoringMcp", "dotnet", "DotNetAnalysisAndRefactoringMcp.dll"));
+   /// <summary>Whether a build of the plugin is installed in the sandbox: none in a sandbox that has never run in this temporary folder.</summary>
+   public bool HasThePluginInstalled => File.Exists(Path.Combine(PluginsFolder, "DotNetAnalysisAndRefactoringMcp", "dotnet", "DotNetAnalysisAndRefactoringMcp.dll"));
 
    public bool IsRunning => RunningProcess() is not null;
 

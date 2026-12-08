@@ -1,3 +1,4 @@
+using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentTools;
@@ -12,7 +13,13 @@ static class SandboxStartCommand
    ///   Starts the sandbox, opening the solution that the <paramref name="options"/> name, if they name one; with
    ///   <c>--for</c>, in an experiment of that length, if it begins one. Returns whether it understood the options.
    /// </summary>
-   public static bool Run(SandboxRider sandbox, IReadOnlyList<string> options)
+   /// <remarks>
+   ///   A sandbox with no plugin installed gets the working tree's build first, as <c>sandbox install</c> gives it. The
+   ///   sandbox Riders' folders are in the temporary folder of whoever starts them, an aigent's own since 2026-12-08, so
+   ///   an aigent's first start finds none. Until then the start opened the solution in a Rider with no Royder, and said
+   ///   nothing of it: only <c>sandbox status</c> did.
+   /// </remarks>
+   public static bool Run(SandboxRider sandbox, RiderInstallation rider, IReadOnlyList<string> options)
    {
       string? solution = null;
       TimeSpan? length = null;
@@ -36,6 +43,12 @@ static class SandboxStartCommand
       else
          Console.WriteLine($"Began {SandboxExperiment.Begin(length ?? SandboxExperiment.UsualLength, SandboxTurnKeeper.Start)}. Then it stops the sandbox Riders, "
                          + "unless `sandbox stop` ends it sooner. Meanwhile other checkouts' runs of the specifications, and their commands, wait for it.");
+
+      if(!sandbox.HasThePluginInstalled)
+      {
+         Console.WriteLine("The sandbox has no plugin installed, as in a temporary folder it hasn't run in: installing the working tree's build.");
+         sandbox.Install(PluginBuild.FromTheWorkingTree(rider));
+      }
 
       sandbox.Start(solution);
       return true;

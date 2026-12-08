@@ -79,7 +79,7 @@ static class Program
       switch(arguments)
       {
          case ["sandbox", "start", .. var options]:
-            if(SandboxStartCommand.Run(sandbox, options)) break;
+            if(SandboxStartCommand.Run(sandbox, rider, options)) break;
             Console.Error.WriteLine(Usage);
             return 1;
          case ["sandbox", "stop"]:
