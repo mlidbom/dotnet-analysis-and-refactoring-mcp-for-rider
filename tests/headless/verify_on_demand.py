@@ -311,10 +311,13 @@ def verify(args):
         project = first / PROJECT
         project.write_text(project.read_text().replace("</Project>", '<ItemGroup><PackageReference Include="Royder.RestoreProbe" Version="1.0.0" /></ItemGroup></Project>'))
         try:
-            wait_until(lambda: backend_logs().count(enqueued) > before, 90, "Rider to see a new package in the project")
+            # The private Rider took in no change to the project file within 90 seconds by itself: its reload is asked for.
+            tool("reload_projects", dict(filePath=str(project)))
+            wait_until(lambda: backend_logs().count(enqueued) > before, 60, "Rider to see a new package in the project")
             time.sleep(10)
         finally:
             command("git", "checkout", "--", PROJECT, cwd=first)
+            tool("reload_projects", dict(filePath=str(project)))
         assert "Restoring packages in solution" not in backend_logs(), "The private Rider restored a solution itself"
         print("PASS: the primary restored a worktree no build had restored, and the private Rider restored nothing", flush=True)
 
