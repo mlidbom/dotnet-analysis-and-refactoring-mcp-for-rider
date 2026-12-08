@@ -165,7 +165,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   - **Likely, not verified:** ReSharper's Move takes every part of the type, the generator's included
     (`MultyPsiDeclarations`), and rebinds the references in it, while Rider takes in the generator's new text for
     that part, regenerated for the part the Move has just moved. A fix would keep the Move out of the generated part,
-    which ReSharper's API offers no way to. Worth a JetBrains report, with the scratch solution: Magnus's word first.
+    which ReSharper's API offers no way to. Worth a JetBrains report, with a repro like the fixture's
+    `Shapes.Drawing/Moving/Natives/OpenedProcess.cs` in a solution of its own: Magnus's word first.
 - *Done 2026-12-03 (`b34332e`):* **Finding an indexer's usages took half a minute in a solution of real size**
   (realistic-fixture, 2026-12-03; indexer-usages). With the 2,100 files of C# of Compze in the fixture solution,
   `find_usages` of the indexer of `Shapes.Drawing.Sketch` took 22 to 35 s, and so did every incoming call tree that met
