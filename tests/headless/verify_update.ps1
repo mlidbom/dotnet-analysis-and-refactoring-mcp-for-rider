@@ -11,7 +11,7 @@
    Rider's profile is in the user's temporary folder, Royder/private-rider/<package>: the run deletes those of its
    packages. The scratch primary serves 24950, its private Rider 24951 and 24960-24969.
 
-   Each package is copied in under a name of the run's own, scratch<N>-<package>, as a package folder's name names its
+   Each package is copied in under a name of the run's own, s<N>-<package>, as a package folder's name names its
    profile. Give a package twice to update to it again, as a rollback does.
 
    -OldLayout installs the first package as an installation was until 2026-12-08, in DotNetAnalysisAndRefactoringMcp,
@@ -34,7 +34,8 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 . "$root/tools/RoyderFolders.ps1"
 $taskName = 'RoyderPrimaryScratch'
 $port = 24950
-$lab = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP "royder-update-check-$(Get-Date -Format yyyyMMdd-HHmmss)")).FullName
+# Short: the private Rider's profile is deep in it, and its own paths deeper still.
+$lab = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP "ru-$(Get-Date -Format MMddHHmmss)")).FullName
 $local = [IO.Directory]::CreateDirectory((Join-Path $lab local)).FullName
 $royder = Join-Path $local Royder
 $before = Join-Path $local DotNetAnalysisAndRefactoringMcp
@@ -57,12 +58,12 @@ function New-Repository {
    $repository
 }
 
-# A copy of the package, named scratch<N>-<package>, put in where New-RoyderPrimaryPackage.ps1 builds packages,
+# A copy of the package, named s<N>-<package>, put in where New-RoyderPrimaryPackage.ps1 builds packages,
 # Royder's folder, just before the update to it, or the first in the installation's folder.
 function Copy-Package([int]$Index) {
    $source = (Get-Item -LiteralPath $Packages[$Index]).FullName
    $parent = if ($Index -eq 0 -and $OldLayout) { Join-Path $before primary } else { Join-Path $royder primary }
-   $copy = Join-Path ([IO.Directory]::CreateDirectory($parent).FullName) "scratch$($Index + 1)-$(Split-Path -Leaf $source)"
+   $copy = Join-Path ([IO.Directory]::CreateDirectory($parent).FullName) "s$($Index + 1)-$(Split-Path -Leaf $source)"
    Copy-Item -LiteralPath $source -Destination $copy -Recurse
    $script:copies += $copy
    $copy
@@ -91,9 +92,9 @@ function Write-FirstSettings([string]$Package, [string]$Repository) {
 # What an installation had in DotNetAnalysisAndRefactoringMcp until 2026-12-08 besides its package and settings, and
 # the sandbox folders of then, with history in Royder's folder too, from a checkout's run since.
 function Add-TheOldLayoutsData {
-   foreach ($file in 'tools/2026-01-01_00-00-00-0000000/host.sha256', 'primary/scratch0-old/Royder.Primary.exe',
-                     'primary/everyday-state-scratch0-old/cache.bin', 'primary/logs/primary-20260101-000000-000.log',
-                     'primary/settings.before-scratch0-old-20260101-000000-000.json') {
+   foreach ($file in 'tools/2026-01-01_00-00-00-0000000/host.sha256', 'primary/s0-old/Royder.Primary.exe',
+                     'primary/everyday-state-s0-old/cache.bin', 'primary/logs/primary-20260101-000000-000.log',
+                     'primary/settings.before-s0-old-20260101-000000-000.json') {
       New-Item -ItemType File -Force -Path (Join-Path $before $file) -Value 'seed' | Out-Null
    }
    Set-Content -LiteralPath (Join-Path ([IO.Directory]::CreateDirectory((Join-Path $before calls)).FullName) calls.jsonl) -Value '{"seed":"everyday"}'
@@ -118,19 +119,26 @@ function Wait-ForServing([string]$Package) {
    $false
 }
 
-# Opens the repository's solution in the private Rider: a call on its file, sent again while the primary answers that
-# the solution is still opening, as an agent would.
-function Open-TheProject([string]$Repository) {
+# Opens the repository's solution in the private Rider of the primary that runs from $Package: a call on its file, sent
+# again while the primary answers that the solution is still opening, as an agent would. Then checks that its profile
+# is where the update looks for it: where the settings name it, or else in the user's temporary folder.
+function Open-TheProject([string]$Repository, [string]$Package) {
    $call = @{ jsonrpc = '2.0'; id = 1; method = 'tools/call'
-              params = @{ name = 'list_symbols_in_file'; arguments = @{ filePath = Join-Path $Repository Library/Class1.cs } } } | ConvertTo-Json -Depth 5
+              params = @{ name = 'list_symbols_in_file'; arguments = @{ filePath = Join-Path $Repository Library\Class1.cs } } } | ConvertTo-Json -Depth 5
    $until = [datetime]::UtcNow.AddMinutes(10)
    while ($true) {
       $answer = Invoke-RestMethod "http://127.0.0.1:$port/" -Method Post -ContentType 'application/json' -Body $call -NoProxy -TimeoutSec 90
       $text = $answer.result.content[0].text
-      if (!($answer.result.isError -and $text -match 'still opening')) { return $text }
-      if ([datetime]::UtcNow -gt $until) { throw "The scratch solution didn't open in 10 minutes: $text" }
+      if (!($answer.result.isError -and $text -match 'still opening')) { break }
+      if ([datetime]::UtcNow -gt $until) { break }
       Start-Sleep -Seconds 5
    }
+   Test-That "$(Split-Path -Leaf $Package)'s private Rider opens the solution: $text" (!$answer.result.isError)
+   $settingsFile = Join-Path $royder primary\settings.json
+   if (!(Test-Path -LiteralPath $settingsFile)) { $settingsFile = Join-Path $before primary\settings.json }
+   $named = (Get-Content -Raw -LiteralPath $settingsFile | ConvertFrom-Json).rider.PSObject.Properties['profileDirectory']
+   $profile = if ($named) { $named.Value } else { Get-PrivateRiderProfile (Split-Path -Leaf $Package) }
+   Test-That "its profile is where the update looks for it, $profile" (Test-Path -LiteralPath (Join-Path $profile current.json))
 }
 
 function Invoke-Update([string]$Package) {
@@ -146,7 +154,7 @@ function Test-TheMove {
    Test-That 'its tools builds are in Royder''s folder' (Test-Path (Join-Path $royder tools/2026-01-01_00-00-00-0000000/host.sha256))
    Test-That 'its call records are in Royder''s folder' ((Get-Content -Raw (Join-Path $royder calls/calls.jsonl)) -match '"everyday"')
    Test-That 'its logs are in Royder''s folder' (Test-Path (Join-Path $royder primary/logs/primary-20260101-000000-000.log))
-   Test-That 'its other package is gone, with its profile and settings backup' (!(Get-ChildItem $royder -Recurse -Force -Filter '*scratch0-old*'))
+   Test-That 'its other package is gone, with its profile and settings backup' (!(Get-ChildItem $royder -Recurse -Force -Filter '*s0-old*'))
    Test-That 'nothing of it is left aside' (!(Get-Item -Path "$before.moving-*" -Force -ErrorAction SilentlyContinue))
    Test-That 'the old sandbox folders are gone' (!(Test-Path (Join-Path $local DotNetAnalysisAndRefactoringMcpSandbox)) -and !(Test-Path (Join-Path $local DotNetAnalysisAndRefactoringMcpSandboxPeer)))
    $log = Get-Content -LiteralPath (Join-Path $royder sandbox/specification-runs.log)
@@ -197,7 +205,7 @@ try {
    Test-That "$(Split-Path -Leaf $first) serves" (Wait-ForServing $first)
    $deleted = @()
    for ($index = 1; $index -lt $Packages.Count; $index++) {
-      if ($OpenAProject) { Write-Host "Opened: $(Open-TheProject $repository)" }
+      if ($OpenAProject) { Open-TheProject $repository $copies[$index - 1] }
       $package = Copy-Package $index
       Write-Host "Updating to $(Split-Path -Leaf $package)"
       Invoke-Update $package
@@ -205,6 +213,7 @@ try {
       if ($index -ge 2) { $deleted += Split-Path -Leaf $copies[$index - 2] }
       Test-TheUpdate $package $copies[$index - 1] $deleted
    }
+   if ($OpenAProject) { Open-TheProject $repository $copies[-1] }
 } finally {
    if (!$Keep) {
       Stop-TheScratchPrimary

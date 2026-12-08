@@ -55,6 +55,10 @@ primary the sign-in task runs. The private Rider builds it anew, with a cold sta
 temporary folder is safe. `rider.profileDirectory` names another, as the checks and the catalog capture do, each with
 a profile of its own. A package from before 2026-12-08 needs it named: its manifest lacks
 `profileInTheTemporaryFolder`, and the update names the folder the primary would have taken.
+Keep a profile's path short: in `verify_update.ps1`'s first layout, a profile at 124 characters made the private
+Rider's first open fail within 5 seconds of its start, "Private Rider stop failed: Cleanup verification failed", and
+the same package opened at 96 (2026-12-08). Most likely one of its own paths, deeper in the profile, passed Windows'
+260 characters: the cause wasn't recorded. The everyday profile's path is 62 characters long, and 85 until then.
 
 `toolsFolder` is optional. It names a folder of tools builds, here the one `everyday deploy` deploys to: the private
 Rider serves its newest build for the packaged host, and swaps to a newer one between calls, as the desktop Riders
