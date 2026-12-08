@@ -319,6 +319,16 @@ main thread while `close_worktree` closes the worktree opened first, whose backe
 python -B tests/headless/verify_on_demand.py --primary C:/Royder/packages/current-build/Royder.Primary.dll --assets C:/Royder/packages/current-build/RiderHost --check-replacement --check-idle
 ~~~
 
+**After a change to the update, `tests/headless/verify_update.ps1`** installs a scratch primary from a package beside
+the everyday one, with a sign-in task of its own, `RoyderPrimaryScratch`, and ports of its own, updates it to each
+further package given, and checks which primary serves, its settings and task, the packages and profiles kept. With
+`-OpenAProject` the private Rider has a project open at each update, which the update closes; `-OldLayout` starts from an
+installation as it was before 2026-12-08 and checks the move into Royder's folder. A package given twice is a rollback.
+
+~~~powershell
+pwsh tests/headless/verify_update.ps1 -Packages <old package>, <new package>, <new package>, <old package> -OldLayout -OpenAProject
+~~~
+
 The ordinary Rider regression suite is `dotnet test tests/DotNetAnalysisAndRefactoringMcp.Specifications`.
 With an ordinary Rider running, `tests/headless/verify_ordinary_routing.py` compares the two endpoints'
 solution lists and JSON declarations for a specified solution and symbol. `tests/headless/verify_source_generator_readiness.py`
