@@ -2,25 +2,29 @@
 """Time a small rename sent right after a git checkout that changes thousands of files of the open solution.
 
 On 2026-12-03 at 06:06 UTC an agent's batch of renames right after a fast-forward of 2,519 files first had no time to
-start a rename, and sent again, its first rename, of a class used in 3 files, took 62.6 s of work. This switches the
-sandbox's fixture copy between its commit and a commit that changes its Compze's C# files (and optionally adds files
-and changes sprojs), renames `DateTimeNowTimeSource`, used in 3 files and among those changed, at once after each
-switch, and renames it back. It prints each call's steps from the sandbox's call records, and how long Rider took to
-take in the switch by `/health`: indexing, and the changes the watcher holds.
+start a rename, and sent again, its first rename, of a class used in 3 files, took 62.6 s of work. This switches a
+checkout of a solution of real size between its commit and a commit that changes its C# files (and optionally adds
+files and changes sprojs), renames a type used in a few files at once after each switch, and renames it back. It
+prints each call's steps from the sandbox's call records, and how long Rider took to take in the switch by `/health`:
+indexing, and the changes the watcher holds.
 
-Run it against the sandbox Rider with the fixture solution open, holding the sandbox turn throughout:
+Run it on a clone of its own, such as of Compze, never on a checkout anyone works in: it checks out other commits. With
+the sandbox Rider, holding the sandbox turn throughout:
 
-    dotnet run --project tools/DotNetAnalysisAndRefactoringMcp.DevelopmentTools -- sandbox run <fixture .slnx> \\
-        python tests/live_edit_after_large_change.py --solution <fixture .slnx>
+    git clone C:\\Dev\\Compze %TEMP%\\large-change
+    dotnet run --project tools/DotNetAnalysisAndRefactoringMcp.DevelopmentTools -- sandbox run %TEMP%\\large-change\\Compze.AllProjects.slnx \\
+        python tests/live_edit_after_large_change.py --solution %TEMP%\\large-change\\Compze.AllProjects.slnx --symbol <a type's qualified name>
 
-The large change is made with git's plumbing, as a commit beside the copy's, without touching the working tree. The
-copy ends on its own commit again, and the commit of the large change is deleted.
+The large change is made with git's plumbing, as a commit beside the checkout's, without touching the working tree.
+The checkout ends on its own commit again, and the commit of the large change is deleted. Until 2026-12-08 it ran on
+the fixture solution's copy, which held a frozen Compze then.
 """
 import argparse
 import datetime
 import json
 import os
 import pathlib
+import posixpath
 import subprocess
 import tempfile
 import threading
@@ -28,35 +32,34 @@ import time
 import urllib.request
 
 BRANCH = 'live-large-change'
-TARGET = 'Compze.Abstractions.Time.DateTimeNowTimeSource'
-RENAMED = 'SystemClockTimeSource'
 CALLS = pathlib.Path(os.environ['LOCALAPPDATA']) / 'Royder' / 'sandbox' / 'calls' / 'calls.jsonl'
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--url', default='http://127.0.0.1:23841/', help='The sandbox Rider by default')
-    parser.add_argument('--solution', required=True, help='Absolute path of the open fixture solution')
-    parser.add_argument('--cs', type=int, default=2108, help="How many of Compze's C# files the large change changes")
-    parser.add_argument('--new', type=int, default=0, help='How many new C# files it adds')
-    parser.add_argument('--projects', type=int, default=0, help="How many of Compze's sprojs it changes")
+    parser.add_argument('--solution', required=True, help="Absolute path of the open solution, at its checkout's root")
+    parser.add_argument('--cs', type=int, default=2108, help="How many of the checkout's C# files the large change changes")
+    parser.add_argument('--new', type=int, default=0, help="How many new C# files it adds, in the folder of the checkout's first sproj")
+    parser.add_argument('--projects', type=int, default=0, help="How many of the checkout's sprojs it changes")
     parser.add_argument('--rounds', type=int, default=2,
                         help='Switches there and back count as one each. With 0, only the warm-up renames run: the first '
                              'rename since Rider started, as with `sandbox run --without-caches` for a new profile')
     parser.add_argument('--no-warm-up', action='store_true', help="Don't rename once before the first switch")
     parser.add_argument('--deadline', type=float, help="The caller's deadline in seconds, as the standalone primary gives it")
-    parser.add_argument('--symbol', default=TARGET, help='The qualified name of the type to rename, and rename back')
-    parser.add_argument('--new-name', default=RENAMED, help='The name it is renamed to')
-    parser.add_argument('--read-file', default='Shapes/Circle.cs', help='A file, relative to the solution, that is read to take in pending changes')
+    parser.add_argument('--symbol', required=True, help='The qualified name of the type to rename, and rename back: one used in a few files')
+    parser.add_argument('--new-name', help='The name it is renamed to: its name and "Renamed", unless given')
+    parser.add_argument('--read-file', help="A file, relative to the solution, that is read to take in pending changes: the checkout's first C# file, unless given")
     args = parser.parse_args()
 
     copy = pathlib.Path(args.solution).parent
     git = Git(copy)
+    if git('status', '--porcelain'):
+        raise SystemExit(f'{copy} has changes of its own, which the switches would lose: run this on a clone of its own.')
+    args.new_name = args.new_name or args.symbol.rsplit('.', 1)[-1] + 'Renamed'
+    args.read_file = args.read_file or next(it for it in git('ls-files').splitlines() if it.endswith('.cs'))
     original = git('rev-parse', 'HEAD')
     branch = git('symbolic-ref', '--short', 'HEAD')
-    # What the last run of the specifications changed, as they restore it at their start.
-    git('reset', '--hard', '--quiet')
-    git('clean', '-d', '--force', '--quiet')
 
     started = time.monotonic()
     if args.rounds > 0:
@@ -93,9 +96,11 @@ def clock():
 
 def make_the_large_change(git, args):
     """A commit on BRANCH, child of HEAD, with the change, written with git's plumbing: the working tree isn't touched."""
-    files = git('ls-files', 'Compze').splitlines()
+    files = git('ls-files').splitlines()
     sources = [it for it in files if it.endswith('.cs')][:args.cs]
-    projects = [it for it in files if it.endswith('.csproj')][:args.projects]
+    all_projects = [it for it in files if it.endswith('.csproj')]
+    projects = all_projects[:args.projects]
+    added_folder = posixpath.join(posixpath.dirname(all_projects[0]), 'LargeChange')
     index = pathlib.Path(tempfile.mkdtemp()) / 'index'
     environment = dict(os.environ, GIT_INDEX_FILE=str(index))
     git('read-tree', 'HEAD', environment=environment)
@@ -108,8 +113,8 @@ def make_the_large_change(git, args):
         for path in projects:
             changed.append((path, contents[path] + b'\n<!-- Changed by a large change. -->\n'))
         for number in range(args.new):
-            namespace = f'Compze.LargeChange.Added{number // 100}'
-            changed.append((f'Compze/src/Compze.Abstractions/LargeChange/Added{number}.cs',
+            namespace = f'LargeChange.Added{number // 100}'
+            changed.append((f'{added_folder}/Added{number}.cs',
                             f'namespace {namespace};\n\npublic static class Added{number}\n{{\n   public static int Value => {number};\n}}\n'.encode()))
         listed = pathlib.Path(scratch) / 'list'
         written = []

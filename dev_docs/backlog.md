@@ -228,7 +228,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   the files an edit saved count as changes on disk for the next call's sync.
   **Reproduced in the sandbox** on 2026-12-03 at 08:13 UTC, in a full run of the specifications on
   edits-after-large-changes (`backend.2026-12-03_0906.119276.log`): after
-  `When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_straight_after`'s rename of 583 files, the sandbox's
+  `When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_straight_after`'s rename of 583 files (a
+  specification removed on 2026-12-08 with the fixture's Compze), the sandbox's
   frontend logged almost nothing for 12 minutes, and answered no rescan. The type rename right after was cancelled at
   50 s, "Rider was still taking in 549 files changed on disk: it hadn't answered a request to rescan them", and that
   specification failed. A later `move_type_to_namespace`, whose disk sync had asked the frontend nothing, began and hung

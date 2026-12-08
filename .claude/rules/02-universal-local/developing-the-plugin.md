@@ -36,9 +36,11 @@ the sandbox Rider first: a second Rider, with folders of its own, its own tools 
 - `dotnet test tests/DotNetAnalysisAndRefactoringMcp.Specifications` is the test: it puts the working tree's build in
   the sandbox, opens its copy of `tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution` there, restored with git to
   the fixture as it is, and checks the tools' answers over HTTP, and that swapped-out tools builds are freed. The
-  fixture holds a frozen Compze, so that every specification runs at a real codebase's size, and `AtRealSize` times
-  calls there. A run takes about 11 minutes, besides any wait for the sandbox turn: 3 before the fixture held Compze
-  (2026-12-03). `%LOCALAPPDATA%\Royder\sandbox\specification-runs.log` times each step of each run; the sandbox
+  fixture is small on purpose. Slowness at a real codebase's size shows in the call records of real use (`calls`,
+  CLAUDE.md's "Call records"), and by hand in `tests/live_edit_after_large_change.py`, against a clone of Compze. A
+  frozen Compze in the fixture, from 2026-12-03 to 2026-12-08, made each run several times longer and heavier on the
+  machine, which every aigent shares, so Magnus had it taken out.
+  `%LOCALAPPDATA%\Royder\sandbox\specification-runs.log` times each step of each run; the sandbox
   Riders' own folders are in `Royder` in the temporary folder of whoever starts them. NCrunch is told
   to ignore the project. A known bug gets a skipped specification that names it, so that fixing it means removing the
   `Skip`.

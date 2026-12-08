@@ -423,9 +423,9 @@ what Rider would otherwise do or wait for there, where nothing stops it:
 An edit waits until it must begin, 5 s before its caller's deadline, as it does for Rider's main thread. Not ready by
 then, it is cancelled before it began (`UnfinishedEdit`, `CancelledBeforeItBegan`), and the answer says what Rider was
 still doing. `When_ReSharper_is_still_computing_its_module_references_as_an_edit_must_begin` holds the
-computing with a fault for specifications (`FaultsForSpecifications`). `tests/live_edit_after_large_change.py` times a
-rename right after a git checkout of thousands of files, or, with `sandbox run --without-caches`, the first rename in a
-solution opened as in a new profile.
+computing with a fault for specifications (`FaultsForSpecifications`). `tests/live_edit_after_large_change.py`, run by
+hand against a clone of Compze, times a rename right after a git checkout of thousands of files, or, with
+`sandbox run --without-caches`, the first rename in a solution opened as in a new profile.
 
 ### Getting PSI files
 `IPsiSourceFile.GetPrimaryPsiFile()` does not exist. For language-agnostic access:
@@ -710,7 +710,6 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
 tools/                                 # development tools: the sandbox Rider, deploying (see .claude/rules)
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/ToolCallRecords/  # the call records read, and summed per tool (ToolCallTimings)
   DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
-  DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/FixtureSolution/ # `fixture take-compze`: the fixture's frozen Compze taken from a clone
 src/Royder.Primary/                    # the standalone primary: dev_docs/headless-royder/standalone-primary.md
 tools/Test-RoyderPrimaryWithoutRider.ps1  # the primary's checks that need no Rider, which every primary package runs first
 tools/RoyderFolders.ps1                # Royder's folders for the install scripts: the installed settings, the sign-in task's temporary folder
@@ -718,9 +717,7 @@ tools/Move-RoyderOutOfItsOldFolder.ps1 # the move out of %LOCALAPPDATA%\DotNetAn
 tests/Royder.Primary.Specifications/   # the primary wired as it serves, with stand-ins for the Riders (Harness/): no Rider, seconds
 tests/headless/                        # the primary run as a process: with stand-ins for Rider, or with a Rider, by hand
 tests/DotNetAnalysisAndRefactoringMcp.Specifications/  # the tools checked in the sandbox Rider; each run's steps timed in the sandbox's specification-runs.log
-  AtRealSize/                          # calls timed on the fixture at a real codebase's size: renames, a large namespace rename and the edit after it, get_file_errors
-tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there; its copy is a git repository of one commit, restored with git each run
-  Compze/                              # Compze at one commit, 2,100 files of C# in 129 sprojs, so that every specification runs at real size (its README.md)
+tests/DotNetAnalysisAndRefactoringMcp.FixtureSolution/  # the solution the specifications open there, small on purpose; its copy is a git repository of one commit, restored with git each run
 tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator/  # its Shapes project's source generator, built with the specifications, put in each copy
 ```
 

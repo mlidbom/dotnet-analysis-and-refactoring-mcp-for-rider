@@ -1,6 +1,5 @@
 using System.Text.Json.Nodes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
-using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.FixtureSolution;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -58,10 +57,6 @@ static class Program
                                                       total time, and the median of each step's. The everyday Riders' calls,
                                                       or the sandbox's; <time> such as 10:00, 2026-12-03T10:00, or a while
                                                       ago: 30m, 2h, 1d
-                          fixture take-compze <clone> [<commit>]
-                                                      Replaces the fixture solution's frozen copy of Compze with Compze's
-                                                      source at the commit, main if none is given, from a clone of it, and
-                                                      lists its sprojs in the fixture's solution file
 
                         The commands that start, stop or install a sandbox wait for the sandbox turn, which a run of the
                         specifications, this repository's or the symbol linker's, holds while it runs, and another
@@ -136,12 +131,6 @@ static class Program
             if(CallsCommand.Run(everyday, sandbox, options)) break;
             Console.Error.WriteLine(Usage);
             return 1;
-         case ["fixture", "take-compze", var clone]:
-            TakeCompze(clone, "main");
-            break;
-         case ["fixture", "take-compze", var clone, var commit]:
-            TakeCompze(clone, commit);
-            break;
          default:
             Console.Error.WriteLine(Usage);
             return 1;
@@ -210,16 +199,6 @@ static class Program
       var answer = new SandboxMcpServer(SandboxRider.McpPort).CallTool(tool, JsonNode.Parse(toolArguments)!);
       Console.WriteLine(answer);
       Console.Error.WriteLine($"--- {answer.Split('\n').Length} lines, {answer.Length} characters");
-   }
-
-   static void TakeCompze(string clone, string commit)
-   {
-      var taken = CompzeInTheFixtureSolution.TakeFrom(Path.GetFullPath(clone), commit);
-      Console.WriteLine($"Took Compze's {taken.Commit} into {CompzeInTheFixtureSolution.Folder}, and listed its sprojs in the fixture's solution file. " +
-                        "Run the specifications: those that time calls on Compze's code name its types and namespaces.");
-      if(taken.FilesThisRepositoryIgnores.Count > 0)
-         Console.WriteLine($"WARNING: this repository's .gitignore leaves out {taken.FilesThisRepositoryIgnores.Count} of its files, which a commit would lack. " +
-                           $"Add exceptions for them to .gitignore:\n  {string.Join("\n  ", taken.FilesThisRepositoryIgnores)}");
    }
 
    /// <remarks>

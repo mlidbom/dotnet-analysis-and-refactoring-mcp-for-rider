@@ -154,8 +154,8 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    public string PathOf(string pathInTheSolution) => Path.GetFullPath(Path.Combine(_solutionFolder, pathInTheSolution));
 
    /// <summary>
-   ///   Waits until a file of the hand-written sprojs and one of the fixture's Compze, each of which uses other sprojs,
-   ///   NuGet packages and the framework, have no errors: only then are the sprojs loaded and restored.
+   ///   Waits until a file that uses the other sproj and the framework has no errors: only then are the sprojs loaded and
+   ///   restored.
    /// </summary>
    /// <remarks>
    ///   The sandbox reports the solution indexed before Rider's NuGet restore of a fresh copy has finished. The first run
@@ -163,15 +163,13 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
    /// </remarks>
    void WaitUntilTheSolutionResolves()
    {
-      var deadline = DateTime.UtcNow.AddMinutes(5);
-      foreach(var file in new[] { "Shapes.Drawing/Drawing.cs", "Compze/samples/AccountManagement/src/AccountManagement.Server/AccountManagementDomainEndpointDeclaration.cs" }.Select(PathOf))
+      var deadline = DateTime.UtcNow.AddMinutes(2);
+      var drawing = PathOf("Shapes.Drawing/Drawing.cs");
+      string answer;
+      while(!(answer = McpServer.CallTool("get_file_errors", new { filePath = drawing })).Contains("0 diagnostics"))
       {
-         string answer;
-         while(!(answer = McpServer.CallTool("get_file_errors", new { filePath = file })).Contains("0 diagnostics"))
-         {
-            if(DateTime.UtcNow > deadline) throw new TimeoutException($"The fixture solution still doesn't resolve after five minutes. get_file_errors answers: {answer}");
-            Thread.Sleep(500);
-         }
+         if(DateTime.UtcNow > deadline) throw new TimeoutException($"The fixture solution still doesn't resolve after two minutes. get_file_errors answers: {answer}");
+         Thread.Sleep(500);
       }
    }
 
