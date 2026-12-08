@@ -294,6 +294,19 @@ before any of the following changes, so it can add a specification first (2026-1
   `dotnet run --file tests/verify_sandbox_turn.cs` checks the queue, a killed waiter, the keeper handoff and
   the 20-minute patience. It takes the real turn without starting Rider.
 
+### What the machine stall recorder relies on
+
+The machine stall recorder (`C:\Dev\MachineStalls`, raigent `stallrecorder-owner-rep`) counts Royder's processes as
+a session of their own, "Royder", by their command lines (`TheProcessOfASession` there). Tell it before changing
+either marker, such as at the product's rename (agreed 2026-12-08):
+
+- **The private Rider's `java`, whose descendants are its Rider backends:** its command line holds
+  `\Royder\private-rider\`, the folder of its profile, whose `runs\<id>\host.args` it is started with (`java @…`). An
+  installed primary's settings name no `rider.profileDirectory`, so that it stays there. The headless checks name one
+  of their own, and so don't match.
+- **Royder's own processes:** the program `Royder.Primary`, which runs git and the PowerShell that starts its private
+  Rider, and the `powershell` that runs `Royder\primary\Run-RoyderPrimary.ps1` and starts it.
+
 > `complete_at` is logically read-only but implements `IMcpSelfTransactingWriteTool` solely to obtain main-thread dispatch (the completion engine asserts the R# main thread); it performs no writes.
 
 ### Symbol resolution
