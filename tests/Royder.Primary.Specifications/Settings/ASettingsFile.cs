@@ -19,7 +19,7 @@ public abstract class ASettingsFile : IDisposable
          ["catalogFile"] = InTheFolder("catalog.json"),
          ["rider"] = new JsonObject
          {
-            ["profileDirectory"] = InTheFolder("profile"), ["riderHome"] = InTheFolder("rider"), ["assetsDirectory"] = InTheFolder("assets"),
+            ["riderHome"] = InTheFolder("rider"), ["assetsDirectory"] = InTheFolder("assets"),
             ["toolsBuild"] = TheToolsBuild, ["remoteDevPort"] = 24931, ["backendMcpPort"] = 24941
          }
       };

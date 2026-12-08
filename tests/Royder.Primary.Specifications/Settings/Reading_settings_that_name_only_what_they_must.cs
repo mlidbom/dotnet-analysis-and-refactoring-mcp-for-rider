@@ -24,4 +24,7 @@ public class Reading_settings_that_name_only_what_they_must : ASettingsFile
    [XF] public void the_private_Rider_s_heap_is_2048_MiB() => _settings.Rider.HeapMiB.Must().Be(2048);
 
    [XF] public void the_private_Rider_serves_only_the_pinned_tools_build() => _settings.Rider.ToolsFolder.Must().BeNull();
+
+   [XF] public void the_private_Rider_s_profile_is_in_the_temporary_folder_in_a_folder_named_after_the_one_the_primary_runs_from() =>
+      _settings.Rider.ProfileDirectory.Must().Be(Path.Combine(Path.GetTempPath(), "Royder", "private-rider", new DirectoryInfo(AppContext.BaseDirectory).Name));
 }
