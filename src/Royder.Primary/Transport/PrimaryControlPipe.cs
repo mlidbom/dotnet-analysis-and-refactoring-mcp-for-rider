@@ -52,9 +52,7 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
    {
       while(!cancel.IsCancellationRequested && !port.HasBeenHandedOver)
       {
-#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
          using var pipe = await Opened(cancel).caf();
-#pragma warning restore CA2000
          await pipe.WaitForConnectionAsync(cancel).caf();
          try { await Answer(pipe, cancel).caf(); }
          catch(IOException error) { log.LogWarning("Could not deliver the local control result: {Reason}", error.Message); }

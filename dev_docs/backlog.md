@@ -1363,9 +1363,9 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   in `DiskSync`, say `ConfigureAwait(false)`, as their other awaits do: nothing after them needs the thread they began
   on. The tooling's `~/.claude/tools/AwaitThroughCaf.cs` made the `caf()` fix from the build's CA2007 lines; by hand:
   Program.cs's `await using` names its disposal `appDisposal`, since a `_` declared in a top-level statement takes
-  every other file's discards. CA2000 can't follow a disposable through `caf()` into a `using` declaration where
-  `ConfigureAwait(false)` lets it: 4 `#pragma`s marked `todo:compze:`, until Compze.Threading's suppressor takes that
-  shape too (topic 788220def3ec445fb49b0caeae412500).
+  every other file's discards. CA2000 couldn't follow a disposable through `caf()` into a `using` declaration, where it
+  follows `ConfigureAwait(false)`: 4 `#pragma`s, until Compze.Threading 0.24.1-alpha's suppressor took that shape too
+  (topic 788220def3ec445fb49b0caeae412500).
 - **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
   the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
   ones.

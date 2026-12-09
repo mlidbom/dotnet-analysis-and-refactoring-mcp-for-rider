@@ -36,9 +36,7 @@ internal sealed class SharedRiderHost : IPrivateRider
       if(!File.Exists(solution)) throw new FileNotFoundException("The solution to open does not exist.",solution);
       await new FirstRestore(solution).RunIfNeeded(waitsFor,cancellation).caf();
       waitsFor("Rider to open the solution");
-#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
       using var operation = await Acquire(cancellation).caf();
-#pragma warning restore CA2000
       var generation = await RiderGeneration.Current(settings,cancellation).caf();
       var newlyLaunched = generation == null;
       if(generation == null)
@@ -87,9 +85,7 @@ internal sealed class SharedRiderHost : IPrivateRider
    public async Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation)
    {
       var solution = SolutionFile(solutionPath);
-#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
       using var operation = await Acquire(cancellation).caf();
-#pragma warning restore CA2000
       var generation = await RiderGeneration.Current(settings,cancellation).caf();
       if(generation == null) return; // No live JVM or job members remain in the persisted generation.
       generation.Adopt(settings);
@@ -163,9 +159,7 @@ internal sealed class SharedRiderHost : IPrivateRider
 
    public async Task StopAsync(CancellationToken cancellation)
    {
-#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
       using var operation = await Acquire(cancellation).caf();
-#pragma warning restore CA2000
       var generation = await RiderGeneration.Current(settings,cancellation).caf();
       if(generation != null)
       {
