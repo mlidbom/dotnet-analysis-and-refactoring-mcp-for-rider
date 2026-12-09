@@ -160,11 +160,13 @@ sealed class ToolCallRecord
       {
          ToolCallRecordFile.Append(Json());
       }
+#pragma warning disable CA1031 //review: the guard around a call's record, which Records appends in a finally: a failure must take neither the call's answer nor its exception, and nothing waits for the record, so the failure goes to the log.
       catch(Exception exception)
       {
          // As text: an exception kept keeps loaded every tools build its stack trace runs through.
          Log.Warn($"DotNetAnalysisAndRefactoringMcp: the record of a call of '{_tool}' wasn't appended: {exception}");
       }
+#pragma warning restore CA1031
    }
 
    /// <summary>The record as one line of JSON: the shape the development tools' <c>ToolCallRecord</c> reads.</summary>
