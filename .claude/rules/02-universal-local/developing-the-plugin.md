@@ -53,9 +53,10 @@ the sandbox Rider first: a second Rider, with folders of its own, its own tools 
   checkouts' runs and commands wait for it; your checkout's commands run within it, and your checkout's run of the
   specifications ends it. `sandbox status` says who holds the turn, which `dotnet test` doesn't show while a run waits
   for it.
-- The sandbox runs on a Windows desktop that nobody sees, one per sandbox Rider and not a virtual desktop, so its
-  windows never show or take the foreground (since 2026-11-26). Nobody can look at it there: `sandbox status` lists
-  its windows by title.
+- The sandbox runs on a Windows desktop that nobody sees, not a virtual desktop, so its windows never show or take the
+  foreground (since 2026-11-26). Nobody can look at it there: `sandbox status` lists its windows by title. Its peer
+  runs there too, and a keeper process, a Windows PowerShell, holds it until the machine restarts: each desktop Windows
+  creates leaks objects that slow Magnus's screen until then (`HiddenDesktop.HeldUntilTheMachineRestarts`).
 
 ## Deploying to the everyday Riders: the tools at once, the host at a restart
 

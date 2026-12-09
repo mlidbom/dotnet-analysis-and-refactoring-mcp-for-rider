@@ -8,7 +8,7 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
 /// <summary>
 ///   A second Rider, with settings, caches, plugins and logs of its own and the plugin's MCP server on a port of its
-///   own, <see cref="McpPort"/>, on a <see cref="HiddenDesktop"/> of its own, where nobody sees its windows. Claude
+///   own, <see cref="McpPort"/>, on a <see cref="HiddenDesktop"/>, where nobody sees its windows. Claude
 ///   starts it, tests builds in it and stops it, without touching the <see cref="EverydayRider"/> that Magnus and every
 ///   session work in.
 /// </summary>
@@ -49,28 +49,25 @@ public sealed class SandboxRider
 
    readonly RiderInstallation _rider;
    readonly string _root;
-   readonly string _desktopName;
+   public SandboxRider(RiderInstallation rider) : this(rider, FolderName, "The sandbox Rider") {}
 
-   public SandboxRider(RiderInstallation rider) : this(rider, FolderName, "RoyderSandbox", "The sandbox Rider") {}
-
-   SandboxRider(RiderInstallation rider, string folderName, string desktopName, string name)
+   SandboxRider(RiderInstallation rider, string folderName, string name)
    {
       _rider = rider;
       Name = name;
-      _desktopName = desktopName;
       _root = Path.Combine(RoyderFolder.InTheTemporaryFolder, folderName);
    }
 
    /// <summary>
    ///   A second sandbox, with folders of its own beside the first's, which runs as the first one's peer: its MCP server
    ///   takes the next free port after <see cref="McpPort"/> and registers its solutions with the first's, which
-   ///   forwards their calls. It serves the first sandbox's <see cref="Tools"/>, and runs on a hidden desktop of its own.
+   ///   forwards their calls. It serves the first sandbox's <see cref="Tools"/>, and runs on the first one's hidden desktop.
    /// </summary>
    /// <remarks>
    ///   Beside the first sandbox's folder, not in it: a solution in the first sandbox is then picked out by a segment of
    ///   its path, <c>sandbox</c>, that the peer's path doesn't have.
    /// </remarks>
-   public static SandboxRider ThePeer(RiderInstallation rider) => new(rider, FolderName + "-peer", "RoyderSandboxPeer", "The peer sandbox Rider");
+   public static SandboxRider ThePeer(RiderInstallation rider) => new(rider, FolderName + "-peer", "The peer sandbox Rider");
 
    /// <summary>Which sandbox it is, as its messages name it, at the start of a sentence.</summary>
    public string Name { get; }
@@ -255,8 +252,12 @@ public sealed class SandboxRider
       ];
    }
 
-   /// <summary>The sandbox's <see cref="HiddenDesktop"/>, created unless it exists.</summary>
-   HiddenDesktop TheDesktop() => HiddenDesktop.Named(_desktopName);
+   /// <summary>
+   ///   The <see cref="HiddenDesktop"/> both sandboxes run on, created unless it exists, and held until the machine
+   ///   restarts: one for both, as their windows are told apart by their processes, and each desktop held is a keeper's
+   ///   process more.
+   /// </summary>
+   static HiddenDesktop TheDesktop() => HiddenDesktop.HeldUntilTheMachineRestarts("RoyderSandbox");
 
    /// <remarks>
    ///   The environment variables are set on this process, whose environment the started one inherits.
