@@ -60,23 +60,20 @@ dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging: 
 #OFF ONLY UNTIL FIXED. Each rule below still has warnings in Royder, counted on 2026-12-09 outside the host, and is off only
 #so that `everyday deploy`, which refuses any warning, lets work go on (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings).
 #A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
-#`warnings --rule <rule>` tells them, once the line is gone. The disposal rules first: CA2000, CA2213, CA1001. A rule that
-#should stay off instead is Magnus's decision, with its reason, in a section above. dev_docs/backlog.md, "Warnings".
+#`warnings --rule <rule>` tells them, once the line is gone. A rule that should stay off instead is Magnus's decision,
+#with its reason, in a section above. dev_docs/backlog.md, "Warnings".
 dotnet_diagnostic.CA2007.severity = none # 178 warnings: Consider calling ConfigureAwait on the awaited task
 dotnet_diagnostic.CA1307.severity = none # 107 warnings: Specify StringComparison for clarity
 dotnet_diagnostic.CA1310.severity = none # 66 warnings: Specify StringComparison for correctness
 dotnet_diagnostic.CA1002.severity = none # 32 warnings: Do not expose generic lists
 dotnet_diagnostic.CS1573.severity = none # 27 warnings: Parameter has no matching param tag in the XML comment, but other parameters do
-dotnet_diagnostic.CA2000.severity = none # 21 warnings: Dispose objects before losing scope
 dotnet_diagnostic.CA1308.severity = none # 19 warnings: Normalize strings to uppercase
 dotnet_diagnostic.CA1031.severity = none # 13 warnings: Do not catch general exception types
 dotnet_diagnostic.CA1305.severity = none # 12 warnings: Specify IFormatProvider
 dotnet_diagnostic.CA1834.severity = none # 10 warnings: Use StringBuilder.Append(char) for single character strings
-dotnet_diagnostic.CA1849.severity = none # 7 warnings: Call async methods when in an async method
 dotnet_diagnostic.CS1587.severity = none # 6 warnings: XML comment is not placed on a valid language element
 dotnet_diagnostic.CA2227.severity = none # 5 warnings: Collection properties should be read only
 dotnet_diagnostic.CA1830.severity = none # 4 warnings: Prefer strongly-typed Append and Insert method overloads on StringBuilder
-dotnet_diagnostic.CA2213.severity = none # 4 warnings: Disposable fields should be disposed
 dotnet_diagnostic.CA5392.severity = none # 4 warnings: Use DefaultDllImportSearchPaths attribute for P/Invokes
 dotnet_diagnostic.CA1051.severity = none # 3 warnings: Do not declare visible instance fields
 dotnet_diagnostic.CA1724.severity = none # 3 warnings: Type names should not match namespaces
@@ -87,14 +84,10 @@ dotnet_diagnostic.CA1720.severity = none # 2 warnings: Identifier contains type 
 dotnet_diagnostic.CA1725.severity = none # 2 warnings: Parameter names should match base declaration
 dotnet_diagnostic.CA1820.severity = none # 2 warnings: Test for empty strings using string length
 dotnet_diagnostic.CA1851.severity = none # 2 warnings: Possible multiple enumerations of IEnumerable collection
-dotnet_diagnostic.CA2016.severity = none # 2 warnings: Forward the 'CancellationToken' parameter to methods
-dotnet_diagnostic.CA1001.severity = none # 1 warning: Types that own disposable fields should be disposable
 dotnet_diagnostic.CA1065.severity = none # 1 warning: Do not raise exceptions in unexpected locations
-dotnet_diagnostic.CA1068.severity = none # 1 warning: CancellationToken parameters must come last
 dotnet_diagnostic.CA1819.severity = none # 1 warning: Properties should not return arrays
 dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
 dotnet_diagnostic.CA1829.severity = none # 1 warning: Use Length/Count property instead of Count() when available
-dotnet_diagnostic.CA2027.severity = none # 1 warning: Cancel Task.Delay after Task.WhenAny completes
 dotnet_diagnostic.CA2249.severity = none # 1 warning: Consider using String.Contains instead of String.IndexOf
 dotnet_diagnostic.CA5394.severity = none # 1 warning: Do not use insecure randomness
 

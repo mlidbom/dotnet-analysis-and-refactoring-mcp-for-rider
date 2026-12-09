@@ -1338,9 +1338,11 @@ Royder builds at `latest-all` since 2026-12-09 (CLAUDE.md, "Warnings"). The rule
 38 rules, are off in `.editorconfig`'s list headed OFF ONLY UNTIL FIXED, each with its count. A haigent at a time, on a
 place machine-manager gives, fixes one rule, or a few small ones, deletes their lines, and leaves `warnings` at 0.
 
-- **The disposal rules first:** CA2000, CA2213, CA1001. As the tooling learned: no `dispose_ownership_transfer_*`
-  settings, the analyzer doesn't see a disposal inside a lambda, and CA1001's `excluded_type_names_with_derived_types`
-  filters by the field's type, not by its owner's.
+- **Done on 2026-12-09, outside the host: the disposal and async rules,** CA2000, CA2213, CA1001, CA2016, CA2027,
+  CA1849 and CA1068. For the host's batch: no `dispose_ownership_transfer_*` settings, the analyzer doesn't see a
+  disposal inside a lambda, and CA1001's `excluded_type_names_with_derived_types` filters by the field's type, not by
+  its owner's. A local handed to a constructor or a method is a warning unless it is set to null right after, in a
+  `try` whose `finally` disposes of it: `SandboxTurn.TryToTake` does so; a suppression says why where that can't be.
 - **CA2007, 178:** 164 in the standalone primary, with Compze's `caf()`; 14 in the plugin's tools, which can't reference
   Compze and use `ConfigureAwait` already in 66 of their 87 awaits.
 - **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
