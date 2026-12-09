@@ -1,4 +1,6 @@
 #nullable enable
+using System;
+using System.Linq;
 using JetBrains.ReSharper.Feature.Services.Daemon;
 
 namespace DotNetAnalysisAndRefactoringMcp;
@@ -6,17 +8,12 @@ namespace DotNetAnalysisAndRefactoringMcp;
 /// <summary>Inspection severities as the tools take and print them: "error", "warning", "suggestion", "hint", "info".</summary>
 public static class Severities
 {
-   /// <summary>Nothing for an empty or unknown name.</summary>
+   /// <summary>The severities a tool takes by their <see cref="Name"/>, as its <c>minSeverity</c>.</summary>
+   static readonly Severity[] Parseable = { Severity.ERROR, Severity.WARNING, Severity.SUGGESTION, Severity.HINT, Severity.INFO };
+
+   /// <summary>The severity whose <see cref="Name"/> <paramref name="name"/> is, in any case; nothing for an empty or unknown name.</summary>
    public static Severity? Parse(string? name) =>
-      name?.Trim().ToLowerInvariant() switch
-      {
-         "error"      => Severity.ERROR,
-         "warning"    => Severity.WARNING,
-         "suggestion" => Severity.SUGGESTION,
-         "hint"       => Severity.HINT,
-         "info"       => Severity.INFO,
-         _            => null
-      };
+      Parseable.Where(it => Name(it).Equals(name?.Trim(), StringComparison.OrdinalIgnoreCase)).Select(it => (Severity?)it).FirstOrDefault();
 
    public static string Name(Severity severity) =>
       severity switch

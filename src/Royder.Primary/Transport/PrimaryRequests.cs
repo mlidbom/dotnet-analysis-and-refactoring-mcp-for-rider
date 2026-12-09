@@ -375,5 +375,6 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    }
 
    static string? AbsoluteSolution(string? value) =>
-      value != null && Path.IsPathFullyQualified(value) && (Path.GetExtension(value).ToLowerInvariant() is ".sln" or ".slnx") ? Path.GetFullPath(value) : null;
+      //refactor: SharedRiderHost.IsSolutionFilename checks the same two endings. One check, where both can reach it.
+      value != null && Path.IsPathFullyQualified(value) && (value.EndsWithOrdinalIgnoreCase(".sln") || value.EndsWithOrdinalIgnoreCase(".slnx")) ? Path.GetFullPath(value) : null;
 }

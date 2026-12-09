@@ -39,13 +39,13 @@ public class GetTypeHierarchyTool : IMcpTool
 
    public object Execute(JObject arguments)
    {
-      var direction = arguments["direction"]?.ToString();
-      if(string.IsNullOrEmpty(direction))
+      var givenDirection = arguments["direction"]?.ToString();
+      if(string.IsNullOrEmpty(givenDirection))
          return new { error = "Provide 'direction': either 'supertypes' or 'subtypes'." };
 
-      direction = direction.ToLowerInvariant();
-      if(direction != "supertypes" && direction != "subtypes")
-         return new { error = $"Invalid direction '{direction}'. Use 'supertypes' or 'subtypes'." };
+      var direction = EnumArgument.ValueOf(givenDirection, "supertypes", "subtypes");
+      if(direction == null)
+         return new { error = $"Invalid direction '{givenDirection}'. Use 'supertypes' or 'subtypes'." };
 
       var maxDepth = arguments["maxDepth"]?.Value<int>() ?? 3;
       if(maxDepth < 1) maxDepth = 1;

@@ -64,7 +64,7 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
          return new { error = "Could not get PSI tree for file" };
 
       var kindSet = !string.IsNullOrEmpty(kindsFilter)
-                       ? new HashSet<string>(kindsFilter.Split(',').Select(k => k.Trim().ToLowerInvariant()))
+                       ? new HashSet<string>(kindsFilter.Split(',').Select(k => k.Trim()), StringComparer.OrdinalIgnoreCase)
                        : null;
 
       // Collect property/event names to filter compiler-generated accessors

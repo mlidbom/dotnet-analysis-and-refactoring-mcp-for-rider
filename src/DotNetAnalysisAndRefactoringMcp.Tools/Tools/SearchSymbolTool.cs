@@ -161,37 +161,36 @@ public class SearchSymbolTool : IMcpTool
                   Skipped.Guard(type, () => Add(type));
             }
 
-            var containingType = query.Substring(0, dotIndex).ToLowerInvariant();
-            var memberName = query.Substring(dotIndex + 1).ToLowerInvariant();
+            var containingType = query.Substring(0, dotIndex);
+            var memberName = query.Substring(dotIndex + 1);
             var containingShortName = containingType.Substring(containingType.LastIndexOf('.') + 1);
             SearchMembers(scope,
-                          typeName => typeName.Contains(containingShortName),
+                          typeName => typeName.IndexOf(containingShortName, StringComparison.OrdinalIgnoreCase) >= 0,
                           memberName,
                           containingType.Contains('.')
-                             ? type => type.GetClrName().FullName.ToLowerInvariant().EndsWith(containingType, StringComparison.Ordinal)
+                             ? type => type.GetClrName().FullName.EndsWith(containingType, StringComparison.OrdinalIgnoreCase)
                              : null);
             return;
          }
 
-         var queryLower = query.ToLowerInvariant();
          var wantTypes = _kinds == null || _kinds.Contains("type") || _kinds.Contains("namespace");
          var wantMembers = _kinds == null || _kinds.Contains("method") || _kinds.Contains("property")
                         || _kinds.Contains("field") || _kinds.Contains("event");
 
          if(wantTypes)
-            SearchTypes(scope, queryLower);
+            SearchTypes(scope, query);
 
          if(wantMembers && scanMembers)
-            SearchMembers(scope, _ => true, queryLower);
+            SearchMembers(scope, _ => true, query);
       }
 
-      void SearchTypes(ISymbolScope scope, string queryLower)
+      void SearchTypes(ISymbolScope scope, string query)
       {
          foreach(var shortName in scope.GetAllShortNames())
          {
             Interruption.Current.CheckAndThrow();
             if(IsFull) break;
-            if(!shortName.ToLowerInvariant().Contains(queryLower)) continue;
+            if(shortName.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0) continue;
 
             Skipped.Guard(shortName,
                           () =>
@@ -216,14 +215,14 @@ public class SearchSymbolTool : IMcpTool
       /// <param name="typeMatches">For a qualified type name, whether a type found by its short name is the one.</param>
       void SearchMembers(ISymbolScope scope,
                          System.Func<string, bool> typeNameMatches,
-                         string memberLower,
+                         string wantedMember,
                          System.Func<ITypeElement, bool> typeMatches = null)
       {
          foreach(var shortName in scope.GetAllShortNames())
          {
             Interruption.Current.CheckAndThrow();
             if(IsFull) break;
-            if(!typeNameMatches(shortName.ToLowerInvariant())) continue;
+            if(!typeNameMatches(shortName)) continue;
 
             Skipped.Guard(shortName,
                           () =>
@@ -232,13 +231,13 @@ public class SearchSymbolTool : IMcpTool
                              {
                                 if(IsFull) break;
                                 if(element is ITypeElement typeElement && (typeMatches == null || typeMatches(typeElement)))
-                                   Skipped.Guard(typeElement, () => AddMembers(typeElement, memberLower));
+                                   Skipped.Guard(typeElement, () => AddMembers(typeElement, wantedMember));
                              }
                           });
          }
       }
 
-      void AddMembers(ITypeElement typeElement, string memberLower)
+      void AddMembers(ITypeElement typeElement, string wantedMember)
       {
          foreach(var member in typeElement.GetMembers())
          {
@@ -246,7 +245,7 @@ public class SearchSymbolTool : IMcpTool
 
             var memberName = member.ShortName;
             if(memberName == null) continue;
-            if(!memberName.ToLowerInvariant().Contains(memberLower)) continue;
+            if(memberName.IndexOf(wantedMember, StringComparison.OrdinalIgnoreCase) < 0) continue;
             if(_kinds != null && !MatchesKindFilter(member, _kinds)) continue;
 
             Add(member);
@@ -290,8 +289,7 @@ public class SearchSymbolTool : IMcpTool
    static HashSet<string> ParseKinds(string kindsFilter)
    {
       if(string.IsNullOrEmpty(kindsFilter)) return null;
-      return new HashSet<string>(
-         kindsFilter.Split(',').Select(k => k.Trim().ToLowerInvariant()));
+      return new HashSet<string>(kindsFilter.Split(',').Select(k => k.Trim()), StringComparer.OrdinalIgnoreCase);
    }
 
    static bool MatchesKindFilter(IDeclaredElement element, HashSet<string> kindSet)
