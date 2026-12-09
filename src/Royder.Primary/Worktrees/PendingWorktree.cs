@@ -9,17 +9,21 @@ sealed class PendingWorktree
 {
    readonly CancellationTokenSource _closed = new();
    readonly Lazy<Task<ManagedWorktree>> _ready;
+   bool _closedItsProject;
 
    public string Solution { get; }
 
    /// <summary>How far it has come, for a call that comes before it is done.</summary>
    public WarmUp WarmUp { get; }
 
-   public PendingWorktree(string solution, TimeProvider clock, Func<WarmUp, CancellationToken, Task<ManagedWorktree>> start)
+   /// <param name="solution">The solution it opens.</param>
+   /// <param name="clock">What its <see cref="WarmUp"/> times it by.</param>
+   /// <param name="start">Starts it, given itself and the token its <see cref="Cancel"/> cancels: at the first <see cref="Ready"/>.</param>
+   public PendingWorktree(string solution, TimeProvider clock, Func<PendingWorktree, CancellationToken, Task<ManagedWorktree>> start)
    {
       Solution = solution;
       WarmUp = new WarmUp(clock);
-      _ready = new(() => start(WarmUp, _closed.Token));
+      _ready = new(() => start(this, _closed.Token));
    }
 
    public Task<ManagedWorktree> Ready => _ready.Value;
@@ -31,4 +35,22 @@ sealed class PendingWorktree
    public async Task WaitUntilFinished() => await ((Task)Ready).caf(ConfigureAwaitOptions.SuppressThrowing);
 
    public void Cancel() => _closed.Cancel();
+
+   /// <summary>Records that its cleanup closed the project it had opened in the private Rider, as it failed or was cancelled.</summary>
+   public void ClosedTheProjectItOpened() => _closedItsProject = true;
+
+   /// <summary>
+   ///   Cancels it, as a close of its worktree does, and waits until it has finished, its cleanup included: whether its
+   ///   cleanup closed a project it had opened in the private Rider.
+   /// </summary>
+   /// <remarks>
+   ///   Until 2026-12-10 a close cancelled it and then looked for a project open: when the cleanup had closed it first,
+   ///   <c>close_worktree</c> answered "Nothing to close", though it had closed the project.
+   /// </remarks>
+   public async Task<bool> CancelledForAClose(CancellationToken wait)
+   {
+      Cancel();
+      await WaitUntilFinished().WaitAsync(wait).caf();
+      return _closedItsProject;
+   }
 }

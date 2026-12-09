@@ -185,10 +185,19 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 
 - A cold `tools/list` works immediately. File tools open a trusted main checkout or linked worktree on first use: of
   the solutions Git lists there, the one that fits the files best, as for open solutions (`SolutionFit`, in CLAUDE.md's
-  routing). The private Rider serves one solution per worktree, so once one is open, the worktree's calls go to it.
-  Use an absolute `.sln` or `.slnx` in `solutionName` when solution discovery is ambiguous. Use `warm_worktree` with
-  `solutionPath` to start it explicitly. Concurrent callers share one open. Tool calls, including edits, are
-  dispatched once.
+  routing). Use an absolute `.sln` or `.slnx` in `solutionName` when solution discovery is ambiguous. Use
+  `warm_worktree` with `solutionPath` to start it explicitly. Concurrent callers share one open. Tool calls, including
+  edits, are dispatched once.
+- **The private Rider serves one solution per worktree** (`OpenOrOpeningSolution`). A call naming files and no solution
+  goes to the one the worktree has open or opening when that one lists the projects of the files, before
+  `.royder.json` and the rest of `SolutionFit`'s ranking (`ManagedWorktrees.SolutionFor`). A call for another of the
+  worktree's solutions, named or chosen, is refused at once, saying which solution the worktree serves, or is opening,
+  and to pass that one as `solutionName`, or to `close_worktree` it first to open the other. Switching would have a main
+  checkout whose agents name different solutions, such as Compze's 20, open them one after the other again and again.
+  Until 2026-12-10 a call for another solution closed the one open whenever Rider hadn't made it ready and opened its
+  own, and otherwise waited for the open and was refused with "This worktree already serves …": on 2026-12-09 a call
+  for a file of a cfproj of `~/.claude` replaced its worktree's opening `ClaudeTooling.slnx` with the cfproj's own
+  solution, whose folder holds the file more closely, and the calls naming `ClaudeTooling.slnx` were refused.
 - Every tool call is answered within `answerWithinSeconds`, 55 by default, since Claude Code gives up on an MCP call
   after 60 seconds and then tells the agent only "The operation timed out.". A cold open still running by then answers
   that the solution is still opening, how long the warm-up has run and what it waits for, such as Rider indexing it,
@@ -263,6 +272,9 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   `Still closing` instead, and the close goes on; a second call answers once it is done. Unused agent projects close after 30 minutes (`idleSeconds`), and the private Rider with the last of them: an agent calling every 10 to 20 minutes otherwise met a cold start nearly every time.
   ClaudeTooling's `worktree remove` calls it and tells its answers apart by how they begin, `Closed:`, `Still closing`
   and `Nothing to close`, so a rewording breaks the removal until the answer carries its state as structured content.
+  A close of a worktree still opening cancels the open, waits until it has ended, and answers `Closed:` when its cleanup
+  closed the project it had opened (`PendingWorktree.CancelledForAClose`). Until 2026-12-10 it then looked for a
+  project open, and answered `Nothing to close` when the cleanup had closed it first.
   A solution open in a desktop Rider it never closes: it answers an error, `This solution belongs to an ordinary
   Rider.`, after closing the private Rider's copy of that worktree if it had one. Another solution of a trusted worktree
   in which a desktop Rider has a solution open gets `An ordinary Rider owns this worktree: <root>`.

@@ -14,11 +14,16 @@ static class StandInPort
 
    /// <summary>
    ///   A port that no stand-in takes and that is free now, which the primary takes as the base port of the private
-   ///   Rider's backends: from a range of its own, so that a stand-in can't take it before the primary does.
+   ///   Rider's backends: from a range of its own, so that a stand-in can't take it before the primary does, and below
+   ///   Windows' dynamic ports, from 49152, which any process's outgoing connection can take before the primary does.
    /// </summary>
+   /// <remarks>
+   ///   Until 2026-12-10 the range reached 49999: on 2026-12-10 a run's port, 49870, was taken in between, the primary
+   ///   waited for it until its deadline, and the specification found nothing listening there.
+   /// </remarks>
    public static int AFreeOneForTheBaseOfThePrivateRider()
    {
-      using var free = Bind(40000, 50000);
+      using var free = Bind(40000, 49152);
       return ((IPEndPoint)free.LocalEndPoint!).Port;
    }
 

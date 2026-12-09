@@ -126,7 +126,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          }
          if(selector == null && absolutePaths.Any(path => worktrees.Registration(path) != worktree))
             return Rpc.ToolResult(call.Id, "The files belong to different worktrees. Send one worktree per call.", true);
-         var solutionPath = chosen?.FilePath ?? await worktree.SolutionFor(absolutePaths, explicitPath, call.Cancel).caf();
+         var solutionPath = chosen?.FilePath ?? await worktrees.SolutionFor(worktree, absolutePaths, explicitPath, call.Cancel).caf();
          if(selector == null)
          {
             var candidate = new ServingSolution(Path.GetFileNameWithoutExtension(solutionPath), solutionPath, 0, desktopRiders: null);

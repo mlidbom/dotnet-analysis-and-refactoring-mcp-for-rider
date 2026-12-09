@@ -87,6 +87,11 @@ Component breakdown:
   files' projects, then one that lists them (`ProjectFolder`: the nearest folder with a project file), then the
   deepest folder holding them all, then the most projects. Compze, with 20 `.slnx` files side by side, needs it. A
   `.royder.json` naming no existing solution is a refusal that says so.
+- The standalone primary's private Rider serves one solution per worktree (`OpenOrOpeningSolution`). A call naming
+  files and no solution goes to the one the worktree has open or opening there when that one lists the files'
+  projects (`PathsToRoute.AreTheirProjectsListedBy`), before `.royder.json` and the rest of `SolutionFit`'s ranking
+  (`ManagedWorktrees.SolutionFor`). A call for another of its solutions is refused, saying which to name, or to
+  `close_worktree` it first: a worktree never switches solutions on a call's behalf.
 - The specifications in `Serving/WithAPeer` run a second sandbox Rider as the first one's peer (`peer start|stop|status`
   in the development tools).
 

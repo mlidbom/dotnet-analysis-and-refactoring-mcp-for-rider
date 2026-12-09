@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using Royder.Primary.Hosting;
 using Royder.Primary.Transport;
 using Compze.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
 
 namespace Royder.Primary.Worktrees;
 
@@ -41,11 +42,44 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    /// </remarks>
    static readonly TimeSpan HowLongWarmingUpMayTake = TimeSpan.FromMinutes(15);
 
+   /// <summary>
+   ///   The solution of <paramref name="worktree"/> that the private Rider is opening, or else has open: null when it has
+   ///   neither.
+   /// </summary>
+   public OpenOrOpeningSolution? OpenOrOpeningSolutionOf(RegisteredWorktree worktree) =>
+      _starting.TryGetValue(worktree, out var starting) ? new OpenOrOpeningSolution(starting.Solution, Opening: true)
+      : _open.TryGetValue(worktree.Root, out var open) && open.Registration == worktree ? new OpenOrOpeningSolution(open.SolutionPath, Opening: false)
+      : null;
+
+   /// <summary>
+   ///   The solution of <paramref name="worktree"/> that a call for <paramref name="absolutePaths"/> goes to: the
+   ///   <paramref name="explicitSolution"/> it names, if any; else the one open or opening, when it lists the projects of
+   ///   the paths; else the one that fits them best (<see cref="RegisteredWorktree.SolutionFor"/>).
+   /// </summary>
+   /// <remarks>
+   ///   The one open or opening comes first, before the one the repository names and the ranking of
+   ///   <see cref="SolutionFit"/>: a call for another solution is refused while the worktree has one open or opening
+   ///   (<see cref="OpenOrOpeningSolution"/>). On 2026-12-09 a call for a file of a cfproj, while its worktree's
+   ///   <c>ClaudeTooling.slnx</c> was opening, chose the cfproj's own solution, whose folder holds the file more closely.
+   /// </remarks>
+   public async Task<string> SolutionFor(RegisteredWorktree worktree, IReadOnlyList<string> absolutePaths, string? explicitSolution, CancellationToken cancel) =>
+      explicitSolution == null && OpenOrOpeningSolutionOf(worktree) is { } served && File.Exists(served.Path)
+      && new PathsToRoute(absolutePaths).AreTheirProjectsListedBy(SolutionFile.Read(served.Path))
+         ? served.Path
+         : await worktree.SolutionFor(absolutePaths, explicitSolution, cancel).caf();
+
+   /// <summary>
+   ///   A lease of <paramref name="solution"/> of <paramref name="registration"/> open in the private Rider, opened for it
+   ///   unless it is: refused while the worktree has another solution open or opening (<see cref="OpenOrOpeningSolution"/>).
+   /// </summary>
    public async Task<ManagedWorktree.Lease> Use(RegisteredWorktree registration, string solution, AnswerDeadline deadline, CancellationToken wait)
    {
+      if(OpenOrOpeningSolutionOf(registration) is { } served && !RegisteredWorktree.SamePath(served.Path, solution)) throw served.RefusalOf(solution);
       if(_open.TryGetValue(registration.Root, out var existing) && existing.Registration == registration &&
-         RegisteredWorktree.SamePath(existing.SolutionPath, solution) && !existing.NeedsReopening && existing.TryUse() is { } lease) return lease;
-      var start = _starting.GetOrAdd(registration, _ => new PendingWorktree(solution, clock, (warmUp, cancel) => Start(registration, solution, warmUp, cancel)));
+         !existing.NeedsReopening && existing.TryUse() is { } lease) return lease;
+      var start = _starting.GetOrAdd(registration, _ => new PendingWorktree(solution, clock, (pending, cancel) => Start(registration, pending, cancel)));
+      // Another call may have begun opening another solution since.
+      if(!RegisteredWorktree.SamePath(start.Solution, solution)) throw new OpenOrOpeningSolution(start.Solution, Opening: true).RefusalOf(solution);
       var ready = start.Ready;
       ManagedWorktree opened;
       try { opened = await deadline.Awaited(ready, wait).caf(); }
@@ -53,24 +87,24 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       {
          throw new InvalidOperationException($"'{start.Solution}' is still opening, which takes about a minute from a cold start: {start.WarmUp}. Only the warm-up continues: retry the tool call in half a minute.");
       }
-      if(!RegisteredWorktree.SamePath(opened.SolutionPath, solution)) throw new InvalidOperationException($"This worktree already serves '{opened.SolutionPath}'.");
       if(Registration(registration.Root) != registration) throw new InvalidOperationException("The worktree changed during startup.");
       return opened.TryUse() ?? throw new InvalidOperationException("This worktree is closing.");
    }
 
-   async Task<ManagedWorktree> Start(RegisteredWorktree registration, string solution, WarmUp warmUp, CancellationToken stop)
+   async Task<ManagedWorktree> Start(RegisteredWorktree registration, PendingWorktree pending, CancellationToken stop)
    {
       using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stop, lifetime.ApplicationStopping);
       try
       {
-         return await OpenProject(registration, solution, warmUp, stopping.Token).caf();
+         return await OpenProject(registration, pending, stopping.Token).caf();
       }
-      catch(Exception ex) { log.LogWarning("Opening {Solution}, {WarmUp}: {Reason}", solution, warmUp, ex.Message); throw; }
+      catch(Exception ex) { log.LogWarning("Opening {Solution}, {WarmUp}: {Reason}", pending.Solution, pending.WarmUp, ex.Message); throw; }
       finally { _starting.TryRemove(registration, out _); }
    }
 
-   async Task<ManagedWorktree> OpenProject(RegisteredWorktree registration, string solution, WarmUp warmUp, CancellationToken cancel)
+   async Task<ManagedWorktree> OpenProject(RegisteredWorktree registration, PendingWorktree pending, CancellationToken cancel)
    {
+      var (solution, warmUp) = (pending.Solution, pending.WarmUp);
       ManagedWorktree? opened = null;
       try
       {
@@ -85,6 +119,9 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
          {
             if(Registration(registration.Root) != registration) throw new InvalidOperationException("The requested Git registration changed.");
             _open.TryGetValue(registration.Root, out var existing);
+            // Use refuses another solution before it starts an open, but outside this lock: another call's open can come between.
+            if(existing != null && existing.Registration == registration && !RegisteredWorktree.SamePath(existing.SolutionPath, solution))
+               throw new OpenOrOpeningSolution(existing.SolutionPath, Opening: false).RefusalOf(solution);
             if(existing != null && existing.Registration == registration && existing.Ready && !existing.NeedsReopening) return existing;
             warmUp.WaitsFor("Rider to open the solution");
             project = await Within(HowLongOpeningMayTake, "Opening the solution in Rider", async opening =>
@@ -126,7 +163,10 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             try
             {
                if(_open.TryGetValue(registration.Root, out var same) && same == opened)
+               {
                   await Close(opened, Registration(registration.Root) != registration, CancellationToken.None).caf();
+                  pending.ClosedTheProjectItOpened();
+               }
             }
             catch(Exception closeFailure) { throw new AggregateException("The project failed to open and cleanup also failed.", openingFailure, closeFailure); }
             finally { _changes.Release(); }
@@ -158,7 +198,8 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
 
    /// <summary>
    ///   Closes the project open for <paramref name="solutionPath"/> in a worktree Git no longer lists, such as one
-   ///   <c>git worktree remove</c> unregistered while Rider's backend held its folder. Whether one was open.
+   ///   <c>git worktree remove</c> unregistered while Rider's backend held its folder. Whether it closed one, a start's
+   ///   included (<see cref="PendingWorktree.CancelledForAClose"/>).
    /// </summary>
    /// <remarks>
    ///   The maintenance loop closes such a project by itself once it is idle, and a call that comes while it does waits
@@ -167,32 +208,33 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    /// </remarks>
    public async Task<bool> CloseUnregistered(string solutionPath, CancellationToken cancel)
    {
-      foreach(var starting in _starting.Where(it => RegisteredWorktree.SamePath(it.Value.Solution, solutionPath)))
-         starting.Value.Cancel();
+      var closedAsTheirStartsEnded = await Task.WhenAll(_starting.Values.Where(it => RegisteredWorktree.SamePath(it.Solution, solutionPath))
+                                                                 .Select(it => it.CancelledForAClose(cancel))).caf();
       await _changes.WaitAsync(cancel).caf();
       try
       {
          var opened = _open.Values.FirstOrDefault(it => RegisteredWorktree.SamePath(it.SolutionPath, solutionPath));
-         if(opened == null) return false;
-         await Close(opened, true, cancel).caf();
-         return true;
+         if(opened != null) await Close(opened, true, cancel).caf();
+         return opened != null || closedAsTheirStartsEnded.Contains(true);
       }
       finally { _changes.Release(); }
    }
 
    /// <summary>
    ///   Closes the project open for the worktree <paramref name="expected"/>, as <c>close_worktree</c> asks, and removes the
-   ///   worktree when <paramref name="remove"/>. Whether a project was open. A close returns once Rider's backend for it and
-   ///   the processes that backend started have exited.
+   ///   worktree when <paramref name="remove"/>. Whether it closed one, a start's included
+   ///   (<see cref="PendingWorktree.CancelledForAClose"/>). A close returns once Rider's backend for it and the processes
+   ///   that backend started have exited.
    /// </summary>
    public async Task<bool> CloseRequested(RegisteredWorktree expected, string path, bool remove, CancellationToken cancel)
    {
       if(remove) expected.RequireLinkedForRemoval();
+      var closedAsItsStartEnded = false;
       if(_starting.TryGetValue(expected, out var starting))
       {
          if(!remove && !RegisteredWorktree.SamePath(starting.Solution, path))
             throw new InvalidOperationException($"The worktree is opening '{starting.Solution}'.");
-         starting.Cancel();
+         closedAsItsStartEnded = await starting.CancelledForAClose(cancel).caf();
       }
       await _changes.WaitAsync(cancel).caf();
       try
@@ -204,7 +246,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             throw new InvalidOperationException($"The worktree serves '{selected.SolutionPath}'.");
          if(_open.TryGetValue(current.Root, out var opened)) await Close(opened, opened.Registration != current, cancel).caf();
          if(remove) await current.Remove(settings.Trusted).caf();
-         return opened != null;
+         return opened != null || closedAsItsStartEnded;
       }
       finally { _changes.Release(); }
    }

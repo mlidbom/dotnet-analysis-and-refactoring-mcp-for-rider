@@ -78,6 +78,14 @@ plugin is a fork of.
 
 ### Fixed
 
+- The standalone primary keeps the solution its private Rider has open, or is opening, for a worktree. A call naming
+  files and no solution goes to that solution when it lists the files' projects, though another solution of the
+  worktree fits the files more closely by where it lies. A call for another of the worktree's solutions is refused at
+  once, saying which solution the worktree serves, or is opening, and to pass that one as `solutionName`, or to
+  `close_worktree` it first. Such a call closed a solution Rider was still opening and opened its own, after which the
+  calls naming the first were refused; once the solution was ready, it waited and was refused with "This worktree
+  already serves", saying nothing of what to do. `close_worktree` for a worktree still opening answers `Closed:` once the
+  open it cancelled has closed its project, where it could answer `Nothing to close`.
 - The standalone primary's private Rider no longer restores NuGet packages itself. It restored a solution as it opened
   it, and again whenever a build's restore changed the restore files, rewriting each project's `project.assets.json`
   and `*.nuget.g.props` while the checkout's own build read them: a build failed so, having read one project's
