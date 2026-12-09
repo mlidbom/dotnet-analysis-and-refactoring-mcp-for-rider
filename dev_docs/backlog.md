@@ -102,6 +102,11 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **Possibly: a call that times out leaves ReSharper's search running** (royder-disposal-warnings, 2026-12-09). Every
+  search in the tools gets a `NullProgressIndicator`, which nothing cancels. `NullProgressIndicator.CreateCancellable(lifetime)`
+  with the call's lifetime might stop it. Unchecked: whether `McpToolExecution`'s interruption of a read already stops it.
+  Alike, `InspectCodeTool` and `ReloadProjectsTool` race their wait with a `Task.Delay` on the call's lifetime, whose
+  timer runs until that lifetime ends.
 - **Possibly: the private Rider takes in no edit of a project file by itself** (2026-12-08, found while checking that it
   restores nothing). In `verify_on_demand.py` a `PackageReference` added to a worktree's `.csproj` made Rider reload
   nothing within 90 seconds, with no call meanwhile: its backend log had no "Start reloading session" after the edit.
