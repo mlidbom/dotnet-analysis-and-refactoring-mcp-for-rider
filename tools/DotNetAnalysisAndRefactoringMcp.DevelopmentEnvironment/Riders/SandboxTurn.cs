@@ -76,7 +76,11 @@ public sealed class SandboxTurn : IDisposable
       while(true)
       {
          var position = waiter.Position;
-         if(position == 1 && TryToTake(whatItIsFor, forHowLongAtMost) is {} turn) return turn;
+         if(position == 1)
+         {
+            var turn = TryToTake(whatItIsFor, forHowLongAtMost);
+            if(turn != null) return turn;
+         }
 
          wait.StillWaiting(position, WhoHoldsIt());
          Thread.Sleep(HowOftenToTry);
@@ -116,27 +120,36 @@ public sealed class SandboxTurn : IDisposable
 
    static SandboxTurn? TryToTake(string whatItIsFor, TimeSpan? forHowLongAtMost)
    {
-      FileStream file;
-      try
-      {
-         file = new FileStream(TheFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
-      }
-      catch(IOException exception) when(exception.HResult == SharingViolation)
-      {
-         return null;
-      }
-
+      var file = TheFileOpenedForAHolder();
+      if(file == null) return null;
       try
       {
          var now = DateTime.Now;
          var holder = new SandboxTurnHolder(whatItIsFor, Environment.ProcessId, now, now + forHowLongAtMost);
          Write(file, holder);
-         return new SandboxTurn(file, holder);
+         var turn = new SandboxTurn(file, holder);
+         file = null; // The turn holds it now.
+         return turn;
       }
-      catch
+      finally
       {
-         file.Dispose();
-         throw;
+         file?.Dispose();
+      }
+   }
+
+   /// <summary>
+   ///   <see cref="TheFile"/>, opened as a holder of the turn holds it: for writing, shared only for reading. Null while
+   ///   another process holds it.
+   /// </summary>
+   static FileStream? TheFileOpenedForAHolder()
+   {
+      try
+      {
+         return new FileStream(TheFile, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
+      }
+      catch(IOException exception) when(exception.HResult == SharingViolation)
+      {
+         return null;
       }
    }
 
