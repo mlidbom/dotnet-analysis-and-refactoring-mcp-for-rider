@@ -11,10 +11,13 @@ sealed class OtherMcpServer(int port)
 {
    public int Port { get; } = port;
 
+   /// <summary>The HTTP address at which it answers JSON-RPC requests.</summary>
+   readonly Uri _address = new($"http://127.0.0.1:{port}/");
+
    /// <summary>Its answer to <paramref name="request"/>, as JSON text; a <see cref="WebException"/> when it doesn't answer.</summary>
    public string Send(JsonRpcRequest request, TimeSpan timeout)
    {
-      var webRequest = (HttpWebRequest)WebRequest.Create($"http://127.0.0.1:{Port}/");
+      var webRequest = (HttpWebRequest)WebRequest.Create(_address);
       webRequest.Method = "POST";
       webRequest.ContentType = "application/json";
       webRequest.Timeout = (int)timeout.TotalMilliseconds;

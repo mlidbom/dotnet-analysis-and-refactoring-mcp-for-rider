@@ -20,6 +20,9 @@ public class The_base_port_of_the_private_Rider_s_backends : APrimaryWithStandIn
 
    string TheSolution => GitRepositories.SolutionOf(Repositories.Named);
 
+   /// <summary>The HTTP address of the base port, at which a backend asks the cluster's primary.</summary>
+   Uri TheBasePortsAddress => new($"http://127.0.0.1:{PrivateRider.BasePort}/");
+
    public override async ValueTask InitializeAsync()
    {
       await base.InitializeAsync();
@@ -32,7 +35,7 @@ public class The_base_port_of_the_private_Rider_s_backends : APrimaryWithStandIn
       using var http = new HttpClient();
       var request = new JObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters ?? [] };
       using var content = new StringContent(request.ToString(), Encoding.UTF8, "application/json");
-      using var response = await http.PostAsync($"http://127.0.0.1:{PrivateRider.BasePort}/", content);
+      using var response = await http.PostAsync(TheBasePortsAddress, content);
       return JObject.Parse(await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync());
    }
 
@@ -43,7 +46,7 @@ public class The_base_port_of_the_private_Rider_s_backends : APrimaryWithStandIn
    int? TheRefusalOfABackendsServer()
    {
       using var listener = new HttpListener();
-      listener.Prefixes.Add($"http://127.0.0.1:{PrivateRider.BasePort}/");
+      listener.Prefixes.Add(TheBasePortsAddress.AbsoluteUri);
       try { listener.Start(); }
       catch(HttpListenerException refused) { return refused.ErrorCode; }
       return null;
@@ -71,7 +74,7 @@ public class The_base_port_of_the_private_Rider_s_backends : APrimaryWithStandIn
    public class when_a_backend_registers_its_solution : The_base_port_of_the_private_Rider_s_backends
    {
       JObject _registered = null!;
-      protected JObject Status = null!;
+      protected JObject Status { get; private set; } = null!;
 
       public override async ValueTask InitializeAsync()
       {

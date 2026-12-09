@@ -89,6 +89,9 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    /// <param name="Text">The renamed file's text as the batch left it, before the nested context sends renames again.</param>
    sealed record Observed(string Answer, AMethodOfManyParameters Method, IReadOnlyList<string> Sections, string Text)
    {
+      /// <summary>How a rename to send again is read from its section: its property names in any case.</summary>
+      static readonly JsonSerializerOptions PropertyNamesInAnyCase = new() { PropertyNameCaseInsensitive = true };
+
       /// <summary>How many renames the batch started: the class's, then those of the first parameters.</summary>
       public int Started => Sections.Count(it => it.StartsWithOrdinal("Renamed "));
       public int ParametersRenamed => Started - 1;
@@ -100,7 +103,7 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
          Sections.Where(it => it.StartsWithOrdinal(NotAttempted)).Select(it => JsonNode.Parse(it[(it.IndexOfOrdinal("Send it again as ") + "Send it again as ".Length)..])!).ToList();
 
       public IReadOnlyList<SentAgainAtAPosition> SentAgain =>
-         SentAgainAsGiven.Select(it => it.Deserialize<SentAgainAtAPosition>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!).ToList();
+         SentAgainAsGiven.Select(it => it.Deserialize<SentAgainAtAPosition>(PropertyNamesInAnyCase)!).ToList();
 
       /// <summary>The rename not attempted that renames to <paramref name="newName"/>, as its section says to send it again.</summary>
       public SentAgainAtAPosition SentAgainAs(string newName) => SentAgain.Single(it => it.NewName == newName);
