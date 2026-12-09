@@ -1342,7 +1342,11 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   settings, the analyzer doesn't see a disposal inside a lambda, and CA1001's `excluded_type_names_with_derived_types`
   filters by the field's type, not by its owner's.
 - **CA2007, 178:** 164 in the standalone primary, with Compze's `caf()`; 14 in the plugin's tools, which can't reference
-  Compze and use `ConfigureAwait` already in 66 of their 87 awaits.
+  Compze and use `ConfigureAwait` already in 66 of their 87 awaits. The tooling's `~/.claude/tools/AwaitThroughCaf.cs`
+  (`dotnet run`, syntax only) makes the `caf()` fix from a build's CA2007 lines and reports what it can't. Its notes: an
+  `await using` declares its disposable apart (`var it = …; await using var _ = it.caf();`); `await foreach` keeps
+  `ConfigureAwait(false)` until `caf()` has a form for it; and `~/.claude/src/BannedSymbols.ConfigureAwaitThatCafReplaces.txt`
+  with RS0030 keeps the replaced `ConfigureAwait`s from coming back.
 - **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
   the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
   ones.
