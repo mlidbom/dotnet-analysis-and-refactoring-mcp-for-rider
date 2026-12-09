@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using Royder.Primary.Hosting;
 using Royder.Primary.Transport;
 using Compze.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
 
 namespace Royder.Primary.Worktrees;
 
@@ -49,6 +50,23 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       _starting.TryGetValue(worktree, out var starting) ? new OpenOrOpeningSolution(starting.Solution, Opening: true)
       : _open.TryGetValue(worktree.Root, out var open) && open.Registration == worktree ? new OpenOrOpeningSolution(open.SolutionPath, Opening: false)
       : null;
+
+   /// <summary>
+   ///   The solution of <paramref name="worktree"/> that a call for <paramref name="absolutePaths"/> goes to: the
+   ///   <paramref name="explicitSolution"/> it names, if any; else the one open or opening, when it lists the projects of
+   ///   the paths; else the one that fits them best (<see cref="RegisteredWorktree.SolutionFor"/>).
+   /// </summary>
+   /// <remarks>
+   ///   The one open or opening comes first, before the one the repository names and the ranking of
+   ///   <see cref="SolutionFit"/>: a call for another solution is refused while the worktree has one open or opening
+   ///   (<see cref="OpenOrOpeningSolution"/>). On 2026-12-09 a call for a file of a cfproj, while its worktree's
+   ///   <c>ClaudeTooling.slnx</c> was opening, chose the cfproj's own solution, whose folder holds the file more closely.
+   /// </remarks>
+   public async Task<string> SolutionFor(RegisteredWorktree worktree, IReadOnlyList<string> absolutePaths, string? explicitSolution, CancellationToken cancel) =>
+      explicitSolution == null && OpenOrOpeningSolutionOf(worktree) is { } served && File.Exists(served.Path)
+      && new PathsToRoute(absolutePaths).AreTheirProjectsListedBy(SolutionFile.Read(served.Path))
+         ? served.Path
+         : await worktree.SolutionFor(absolutePaths, explicitSolution, cancel).caf();
 
    /// <summary>
    ///   A lease of <paramref name="solution"/> of <paramref name="registration"/> open in the private Rider, opened for it
