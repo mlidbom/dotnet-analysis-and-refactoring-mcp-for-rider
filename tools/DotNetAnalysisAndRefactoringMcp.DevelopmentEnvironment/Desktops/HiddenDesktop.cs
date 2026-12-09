@@ -122,10 +122,12 @@ sealed class HiddenDesktop : IDisposable
             if(!SetThreadDesktop(_desktop)) throw new Win32Exception(Marshal.GetLastPInvokeError(), $"Could not put a thread on the desktop {Name}.");
             outcome.SetResult(work());
          }
-         catch(Exception exception) // Handed to the calling thread, which rethrows it below.
+#pragma warning disable CA1031 //review: the entry point of the thread on the desktop: its failure is handed to the calling thread, which rethrows it below.
+         catch(Exception exception)
          {
             outcome.SetException(exception);
          }
+#pragma warning restore CA1031
       });
       thread.Start();
       thread.Join();
