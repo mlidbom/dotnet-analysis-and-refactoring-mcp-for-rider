@@ -53,6 +53,10 @@ dotnet_diagnostic.CA1822.severity = none # Mark members as static: static is a d
 dotnet_diagnostic.CA1716.severity = none # Identifiers should not match keywords: only C# consumes Royder's code.
 dotnet_diagnostic.CA1303.severity = none # Do not pass literals as localized parameters: nothing is localized.
 
+#Off by Magnus's decision for Royder (2026-12-09, topic af736f0aad084f69a4f84bfacd553e37)
+dotnet_diagnostic.CA1848.severity = none # Use the LoggerMessage delegates: a micro-optimization of logging, which the standalone primary does far too rarely for it to matter.
+dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging: the same, for the work of a log message's arguments while its level is off.
+
 #OFF ONLY UNTIL FIXED. Each rule below still has warnings in Royder, counted on 2026-12-09 outside the host, and is off only
 #so that `everyday deploy`, which refuses any warning, lets work go on (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings).
 #A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
@@ -65,12 +69,10 @@ dotnet_diagnostic.CA1002.severity = none # 32 warnings: Do not expose generic li
 dotnet_diagnostic.CS1573.severity = none # 27 warnings: Parameter has no matching param tag in the XML comment, but other parameters do
 dotnet_diagnostic.CA2000.severity = none # 21 warnings: Dispose objects before losing scope
 dotnet_diagnostic.CA1308.severity = none # 19 warnings: Normalize strings to uppercase
-dotnet_diagnostic.CA1848.severity = none # 19 warnings: Use the LoggerMessage delegates
 dotnet_diagnostic.CA1031.severity = none # 13 warnings: Do not catch general exception types
 dotnet_diagnostic.CA1305.severity = none # 12 warnings: Specify IFormatProvider
 dotnet_diagnostic.CA1834.severity = none # 10 warnings: Use StringBuilder.Append(char) for single character strings
 dotnet_diagnostic.CA1849.severity = none # 7 warnings: Call async methods when in an async method
-dotnet_diagnostic.CA1873.severity = none # 7 warnings: Avoid potentially expensive logging
 dotnet_diagnostic.CS1587.severity = none # 6 warnings: XML comment is not placed on a valid language element
 dotnet_diagnostic.CA2227.severity = none # 5 warnings: Collection properties should be read only
 dotnet_diagnostic.CA1830.severity = none # 4 warnings: Prefer strongly-typed Append and Insert method overloads on StringBuilder
