@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -15,5 +16,5 @@ public class When_inspecting_a_file(TheSandboxWithTheFixtureSolution sandbox)
       _answer.Must().StartWith("Shapes.Drawing\\Exporting.cs — 1 issue at hint or above\n");
 
    [XF] public void it_writes_each_issue_on_a_line_of_its_own_from_its_position_and_severity_to_a_mark_when_a_quick_fix_is_available() =>
-      _answer.Split('\n').Must().Satisfy(lines => lines.Any(it => it.StartsWith("  9:9 warning ") && it.Contains("neverRead") && it.EndsWith("  (quick-fix)")));
+      _answer.Split('\n').Must().Satisfy(lines => lines.Any(it => it.StartsWithOrdinal("  9:9 warning ") && it.ContainsOrdinal("neverRead") && it.EndsWithOrdinal("  (quick-fix)")));
 }

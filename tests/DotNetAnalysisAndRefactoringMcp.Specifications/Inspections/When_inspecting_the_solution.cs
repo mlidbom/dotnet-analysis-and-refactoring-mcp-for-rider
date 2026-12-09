@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -33,7 +34,7 @@ public class When_inspecting_the_solution(TheSandboxWithTheFixtureSolution sandb
       while(true)
       {
          var answer = inspect();
-         if(answer.Contains("With solution-wide analysis") || DateTime.UtcNow > deadline) return answer;
+         if(answer.ContainsOrdinal("With solution-wide analysis") || DateTime.UtcNow > deadline) return answer;
          Thread.Sleep(1000);
       }
    }

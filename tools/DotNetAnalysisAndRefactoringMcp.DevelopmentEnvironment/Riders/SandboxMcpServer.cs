@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Compze.Internals.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -20,7 +21,7 @@ public sealed class SandboxMcpServer
    /// </summary>
    public JsonElement ToolsOf(string solution) =>
       Health().GetProperty("solutions").EnumerateArray()
-              .Single(it => string.Equals(it.GetProperty("path").GetString(), solution, StringComparison.OrdinalIgnoreCase))
+              .Single(it => it.GetProperty("path").GetString().EqualsOrdinalIgnoreCase(solution))
               .GetProperty("tools");
 
    /// <summary>What the <c>/health</c> endpoint answers: the open solutions, whether any is indexing, the tools builds.</summary>
@@ -111,7 +112,7 @@ public sealed class SandboxMcpServer
    /// <summary>The path segment <c>list_solutions</c> gives the solution at <paramref name="solutionPath"/>, to name it by.</summary>
    public string UniquePathSegmentOf(string solutionPath) =>
       ListSolutions().GetProperty("solutions").EnumerateArray()
-                     .Single(it => string.Equals(it.GetProperty("path").GetString(), solutionPath, StringComparison.OrdinalIgnoreCase))
+                     .Single(it => it.GetProperty("path").GetString().EqualsOrdinalIgnoreCase(solutionPath))
                      .GetProperty("uniquePathSegment").GetString()!;
 
    /// <summary>The tools <c>tools/list</c> lists, as their definitions.</summary>

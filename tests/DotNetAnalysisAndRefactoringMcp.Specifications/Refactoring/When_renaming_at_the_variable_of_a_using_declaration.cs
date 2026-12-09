@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -19,8 +20,8 @@ public class When_renaming_at_the_variable_of_a_using_declaration(TheSandboxWith
    {
       var path = sandbox.PathOf(file);
       var lines = File.ReadAllLines(path);
-      var line = Array.FindIndex(lines, it => it.Contains(lineText));
-      var column = lines[line].IndexOf(word, lines[line].IndexOf(lineText, StringComparison.Ordinal), StringComparison.Ordinal);
+      var line = Array.FindIndex(lines, it => it.ContainsOrdinal(lineText));
+      var column = lines[line].IndexOf(word, lines[line].IndexOfOrdinal(lineText), StringComparison.Ordinal);
       return sandbox.McpServer.CallTool("rename_symbol", new { filePath = path, line = line + 1, column = column + 1, newName = "memory", dryRun = true });
    }
 }

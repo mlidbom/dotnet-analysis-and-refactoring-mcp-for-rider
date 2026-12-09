@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Xunit;
@@ -16,7 +17,7 @@ public class When_asking_for_the_health(TheSandboxWithTheFixtureSolution sandbox
 
    JsonElement ThePeersSolution =>
       _health.GetProperty("solutions").EnumerateArray()
-             .Single(it => string.Equals(it.GetProperty("path").GetString(), _peersSolution, StringComparison.OrdinalIgnoreCase));
+             .Single(it => it.GetProperty("path").GetString().EqualsOrdinalIgnoreCase(_peersSolution));
 
    /// <summary>
    ///   Whether it is, not that it isn't: the peer may index again right after it started, as after a new host

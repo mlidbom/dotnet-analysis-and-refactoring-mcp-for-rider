@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -16,7 +17,7 @@ public class When_calling_a_tool_on_a_file_just_edited_on_disk(TheSandboxWithThe
 
    readonly List<string> _answers = EditAndCall(sandbox);
 
-   [XF] public void no_answer_says_the_index_is_still_building() => _answers.Must().Satisfy(it => it.All(answer => !answer.Contains("index still building")));
+   [XF] public void no_answer_says_the_index_is_still_building() => _answers.Must().Satisfy(it => it.All(answer => !answer.ContainsOrdinal("index still building")));
 
    static List<string> EditAndCall(TheSandboxWithTheFixtureSolution sandbox)
    {

@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -29,14 +30,14 @@ public class When_moving_a_type_that_a_source_generator_writes_part_of_to_anothe
 
    [XF] public void a_move_that_failed_says_that_nothing_was_changed_and_how_to_move_the_type_by_hand() =>
       _the.Must().Satisfy(it => it.MovedWhole
-                             || it.Answer.Contains("nothing was changed") && it.Answer.Contains("change its namespace by hand"));
+                             || it.Answer.ContainsOrdinal("nothing was changed") && it.Answer.ContainsOrdinal("change its namespace by hand"));
 
    sealed record Observed(string Answer, string DeclarationBefore, string UserBefore, string? DeclarationAtItsOldPlace, string? DeclarationAtItsNewPlace, string User)
    {
-      public bool MovedWhole => Answer.StartsWith("Moved OpenedProcess", StringComparison.Ordinal)
+      public bool MovedWhole => Answer.StartsWithOrdinal("Moved OpenedProcess")
                              && DeclarationAtItsOldPlace == null
-                             && DeclarationAtItsNewPlace?.Contains("namespace Shapes.Drawing.Moving.Natives.Moved;") == true
-                             && User.Contains("using Shapes.Drawing.Moving.Natives.Moved;");
+                             && DeclarationAtItsNewPlace?.ContainsOrdinal("namespace Shapes.Drawing.Moving.Natives.Moved;") == true
+                             && User.ContainsOrdinal("using Shapes.Drawing.Moving.Natives.Moved;");
 
       public bool NothingChanged => DeclarationAtItsOldPlace == DeclarationBefore && DeclarationAtItsNewPlace == null && User == UserBefore;
    }

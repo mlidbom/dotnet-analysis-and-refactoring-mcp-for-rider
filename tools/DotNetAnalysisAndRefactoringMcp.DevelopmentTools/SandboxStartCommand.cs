@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -30,7 +31,7 @@ static class SandboxStartCommand
             case "--for" when at + 1 < options.Count && Durations.Of(options[++at]) is {} given:
                length = given;
                break;
-            case var option when solution is null && !option.StartsWith("--"):
+            case var option when solution is null && !option.StartsWithOrdinal("--"):
                solution = Path.GetFullPath(option);
                break;
             default:

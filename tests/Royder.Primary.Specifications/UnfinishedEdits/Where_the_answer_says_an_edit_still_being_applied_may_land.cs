@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
@@ -25,7 +26,7 @@ public abstract class Where_the_answer_says_an_edit_still_being_applied_may_land
    protected abstract string TheTool { get; }
    protected abstract JObject TheEdit { get; }
 
-   string WhereItMayLand => _answer.Text[(_answer.Text.IndexOf("It may still land, ", StringComparison.Ordinal) + "It may still land, ".Length)..];
+   string WhereItMayLand => _answer.Text[(_answer.Text.IndexOfOrdinal("It may still land, ") + "It may still land, ".Length)..];
 
    public override async ValueTask InitializeAsync()
    {

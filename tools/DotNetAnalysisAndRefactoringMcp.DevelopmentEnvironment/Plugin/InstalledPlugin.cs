@@ -1,4 +1,5 @@
 using System.Globalization;
+using Compze.Internals.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 
@@ -109,7 +110,7 @@ public sealed class InstalledPlugin
    /// </summary>
    public void PutBackTheBuildItReplaced()
    {
-      var lastReplaced = Directory.GetDirectories(_replacedBuildsFolder).Where(it => !it.EndsWith("_rolled-back", StringComparison.Ordinal)).Max()
+      var lastReplaced = Directory.GetDirectories(_replacedBuildsFolder).Where(it => !it.EndsWithOrdinal("_rolled-back")).Max()
                       ?? throw new InvalidOperationException($"No replaced build in {_replacedBuildsFolder} to put back.");
       MoveTheInstalledBuildInto(Path.Combine(_replacedBuildsFolder, DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture) + "_rolled-back"));
       MoveEveryFile(from: lastReplaced, to: _pluginFolder);

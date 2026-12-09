@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -16,11 +17,11 @@ public class When_finding_the_usages_of_an_overloaded_method(TheSandboxWithTheFi
    readonly string _atTheThreeColorOverload = sandbox.McpServer.CallTool("find_usages", new { filePath = sandbox.PathOf("Shapes/Palette.Mixing.cs"), line = 7, column = 17 });
 
    [XF] public void by_name_it_covers_every_overload() =>
-      _byName.Must().Satisfy(it => it.Contains("(all 2 overloads)") && it.Contains("Palette.Mixing.cs:5") && it.Contains("Palette.Mixing.cs:7"));
+      _byName.Must().Satisfy(it => it.ContainsOrdinal("(all 2 overloads)") && it.ContainsOrdinal("Palette.Mixing.cs:5") && it.ContainsOrdinal("Palette.Mixing.cs:7"));
 
    [XF] public void by_name_it_finds_the_call_one_overload_makes_to_the_other() =>
       _byName.Must().Contain("Mix(Mix(first, second), third)");
 
    [XF] public void at_a_position_it_covers_the_overload_there() =>
-      _atTheThreeColorOverload.Must().Satisfy(it => !it.Contains("overloads") && it.Contains("0 usages"));
+      _atTheThreeColorOverload.Must().Satisfy(it => !it.ContainsOrdinal("overloads") && it.ContainsOrdinal("0 usages"));
 }

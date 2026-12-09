@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -26,7 +27,7 @@ public class When_a_batch_of_renames_comes_with_little_of_its_callers_deadline_l
    readonly (ToolAnswer Answer, TimeSpan AnsweredAfter, string Kettle) _the = Once.Result(() => Rename(sandbox));
 
    [XF] public void it_is_answered_as_cancelled_with_none_of_its_edits_attempted() =>
-      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Cancelled: none of this batch's edits was attempted, and nothing was changed."));
+      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal("Cancelled: none of this batch's edits was attempted, and nothing was changed."));
 
    [XF] public void the_answers_meta_says_it_was_cancelled_before_it_began() =>
       _the.Answer.MetaOf("dev.magnus.royder/unfinishedEdit").Must().Be("cancelledBeforeItBegan");
@@ -38,7 +39,7 @@ public class When_a_batch_of_renames_comes_with_little_of_its_callers_deadline_l
 
    [XF] public void it_answers_within_a_second() => _the.AnsweredAfter.Must().BeLessThan(TimeSpan.FromSeconds(1));
 
-   [XF] public void neither_lands() => _the.Kettle.Must().Satisfy(it => it.Contains("public sealed class Kettle") && it.Contains("public int Boil()"));
+   [XF] public void neither_lands() => _the.Kettle.Must().Satisfy(it => it.ContainsOrdinal("public sealed class Kettle") && it.ContainsOrdinal("public int Boil()"));
 
    static (ToolAnswer, TimeSpan, string) Rename(TheSandboxWithTheFixtureSolution sandbox)
    {

@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
@@ -29,7 +30,7 @@ public class A_call_for_a_worktree_the_private_Rider_opens : APrimaryWithStandIn
 
    /// <summary>Whether an answer says the solution is still opening and the warm-up waits for <paramref name="what"/>.</summary>
    static Func<ToolAnswer, bool> StillOpeningAndWaitingFor(string what) =>
-      it => it.IsError && it.Text.Contains("is still opening") && it.Text.Contains($" waits for {what}. Only the warm-up continues");
+      it => it.IsError && it.Text.ContainsOrdinal("is still opening") && it.Text.ContainsOrdinal($" waits for {what}. Only the warm-up continues");
 
    [XF] public void is_answered_by_the_private_Rider_once_its_health_says_the_solution_is_indexed_served_by_the_staged_tools_and_generated() =>
       _answer.Must().Be(new ToolAnswer($"The private Rider answered find_usages for {TheSolution}", IsError: false));

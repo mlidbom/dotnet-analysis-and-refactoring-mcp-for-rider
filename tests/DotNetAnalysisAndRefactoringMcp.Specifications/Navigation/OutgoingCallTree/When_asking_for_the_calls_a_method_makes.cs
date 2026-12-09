@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -57,8 +58,8 @@ public class When_asking_for_the_calls_a_method_makes(TheSandboxWithTheFixtureSo
                           + "    Shapes.Drawing.Sketch.Draw.Nesting  Shapes.Drawing\\Sketch.cs:24  (recursive)\n");
 
    [XF] public void a_nameof_a_cref_and_an_auto_property_call_nothing() =>
-      _calls.Must().Satisfy(it => !it.Contains("TryMeasure") && !it.Contains("Pick") && !it.Contains("Title"));
+      _calls.Must().Satisfy(it => !it.ContainsOrdinal("TryMeasure") && !it.ContainsOrdinal("Pick") && !it.ContainsOrdinal("Title"));
 
    [XF] public void calls_into_compiled_code_are_not_shown_but_counted_by_assembly() =>
-      _calls.Must().Satisfy(it => !it.Contains("Enumerable") && it.Contains("calls into compiled code, in System.Linq (2)"));
+      _calls.Must().Satisfy(it => !it.ContainsOrdinal("Enumerable") && it.ContainsOrdinal("calls into compiled code, in System.Linq (2)"));
 }

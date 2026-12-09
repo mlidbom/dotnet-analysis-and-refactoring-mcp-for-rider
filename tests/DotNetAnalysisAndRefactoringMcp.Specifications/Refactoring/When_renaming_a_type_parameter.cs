@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -23,8 +24,8 @@ public class When_renaming_a_type_parameter(TheSandboxWithTheFixtureSolution san
    readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_rename_is_applied() => _the.Answer.Must().StartWith("Renamed type parameter Shapes.Drawing.Renaming.Stacking.TShape to TPiece.\nChanged 1 file:\n  Shapes.Drawing\\Renaming\\Stacking.cs");
-   [XF] public void its_uses_in_code_are_renamed() => _the.Text.Must().Satisfy(it => it.Contains("where TPiece : class, IShape") && it.Contains("Put(TPiece shape)"));
-   [XF] public void the_typeparamref_tags_to_it_are_renamed() => _the.Text.Must().Satisfy(it => !it.Contains("\"TShape\"") && it.Contains("<typeparamref name=\"TPiece\"/>"));
+   [XF] public void its_uses_in_code_are_renamed() => _the.Text.Must().Satisfy(it => it.ContainsOrdinal("where TPiece : class, IShape") && it.ContainsOrdinal("Put(TPiece shape)"));
+   [XF] public void the_typeparamref_tags_to_it_are_renamed() => _the.Text.Must().Satisfy(it => !it.ContainsOrdinal("\"TShape\"") && it.ContainsOrdinal("<typeparamref name=\"TPiece\"/>"));
 
    sealed record Observed(string Answer, string Text);
 

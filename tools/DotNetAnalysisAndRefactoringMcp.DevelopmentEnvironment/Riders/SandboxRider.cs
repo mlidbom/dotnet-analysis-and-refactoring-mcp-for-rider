@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Desktops;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords;
@@ -307,7 +308,7 @@ public sealed class SandboxRider
       using var document = JsonDocument.Parse(health);
       // A peer that doesn't answer is listed without "indexing", as unreachable.
       return document.RootElement.GetProperty("solutions").EnumerateArray()
-                     .Any(it => string.Equals(it.GetProperty("path").GetString(), solution, StringComparison.OrdinalIgnoreCase)
+                     .Any(it => it.GetProperty("path").GetString().EqualsOrdinalIgnoreCase(solution)
                              && it.TryGetProperty("indexing", out var indexing) && !indexing.GetBoolean());
    }
 

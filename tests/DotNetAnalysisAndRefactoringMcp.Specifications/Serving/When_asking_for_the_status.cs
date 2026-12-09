@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -24,5 +25,5 @@ public class When_asking_for_the_status(TheSandboxWithTheFixtureSolution sandbox
    [XF] public void it_lists_the_fixture_solution_with_its_path_as_a_local_one() =>
       _status.GetProperty("solutions").EnumerateArray()
              .Select(it => new { Path = it.GetProperty("path").GetString()!, Local = it.GetProperty("local").GetBoolean() }).ToList()
-             .Must().Satisfy(rows => rows.Any(row => row.Local && row.Path.EndsWith(TheSandboxWithTheFixtureSolution.SolutionFile)));
+             .Must().Satisfy(rows => rows.Any(row => row.Local && row.Path.EndsWithOrdinal(TheSandboxWithTheFixtureSolution.SolutionFile)));
 }

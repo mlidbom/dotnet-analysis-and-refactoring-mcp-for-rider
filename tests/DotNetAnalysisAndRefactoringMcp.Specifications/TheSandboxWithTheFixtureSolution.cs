@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -166,7 +167,7 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
       var deadline = DateTime.UtcNow.AddMinutes(2);
       var drawing = PathOf("Shapes.Drawing/Drawing.cs");
       string answer;
-      while(!(answer = McpServer.CallTool("get_file_errors", new { filePath = drawing })).Contains("0 diagnostics"))
+      while(!(answer = McpServer.CallTool("get_file_errors", new { filePath = drawing })).ContainsOrdinal("0 diagnostics"))
       {
          if(DateTime.UtcNow > deadline) throw new TimeoutException($"The fixture solution still doesn't resolve after two minutes. get_file_errors answers: {answer}");
          Thread.Sleep(500);

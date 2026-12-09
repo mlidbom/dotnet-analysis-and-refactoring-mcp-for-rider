@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -48,7 +49,7 @@ public class When_renaming_the_parameters_of_a_method_a_call_each(TheSandboxWith
             newName = method.NewNames[index]
          });
          var read = ReadRightAway(method.File);
-         if(answer.Contains("WARNING")) answersThatWarn.Add($"rename {index + 1}: {answer}");
+         if(answer.ContainsOrdinal("WARNING")) answersThatWarn.Add($"rename {index + 1}: {answer}");
          if(read != method.Source(method.Type, renamed: index + 1)) readsWithoutTheirRename.Add($"rename {index + 1}: {WhatItFound(read, method, index)}");
       }
 

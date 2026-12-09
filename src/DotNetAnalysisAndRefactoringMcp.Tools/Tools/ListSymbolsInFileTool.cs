@@ -104,10 +104,10 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
                           if(element is IMethod accessorMethod)
                           {
                              var name = accessorMethod.ShortName;
-                             if((name.StartsWith("get_") || name.StartsWith("set_")) &&
+                             if((name.StartsWith("get_", StringComparison.Ordinal) || name.StartsWith("set_", StringComparison.Ordinal)) &&
                                 propertyNames.Contains(name.Substring(4)))
                                 return;
-                             if((name.StartsWith("add_") || name.StartsWith("remove_")) &&
+                             if((name.StartsWith("add_", StringComparison.Ordinal) || name.StartsWith("remove_", StringComparison.Ordinal)) &&
                                 eventNames.Contains(name.Substring(name.IndexOf('_') + 1)))
                                 return;
                           }

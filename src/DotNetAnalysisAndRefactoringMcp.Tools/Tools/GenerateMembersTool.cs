@@ -463,7 +463,7 @@ public class GenerateMembersTool : IMcpWriteTool, IMcpEditTool
       if(string.IsNullOrEmpty(memberName)) return "p" + index;
 
       var name = memberName;
-      if(name.StartsWith("m_") && name.Length > 2) name = name.Substring(2);
+      if(name.StartsWith("m_", StringComparison.Ordinal) && name.Length > 2) name = name.Substring(2);
       name = name.TrimStart('_');
       if(name.Length == 0) return "p" + index;
 

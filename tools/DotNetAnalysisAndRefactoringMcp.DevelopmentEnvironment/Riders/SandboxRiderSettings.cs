@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using Compze.Internals.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -34,7 +35,7 @@ sealed class SandboxRiderSettings
                       .Descendants("option")
                       .Select(it => (string?)it.Attribute("value"))
                       .OfType<string>()
-                      .Any(folder => fullPath.StartsWith(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+                      .Any(folder => fullPath.StartsWithOrdinalIgnoreCase(Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar));
    }
 
    const string TrustedPathsFile = "trusted-paths.xml";

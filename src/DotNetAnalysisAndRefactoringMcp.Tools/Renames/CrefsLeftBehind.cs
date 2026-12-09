@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -108,7 +109,7 @@ sealed class CrefsLeftBehind
    static bool IsOnADocCommentLine(string text, int index)
    {
       var lineStart = text.LastIndexOf('\n', index) + 1;
-      return text.Substring(lineStart, index - lineStart).TrimStart().StartsWith("///");
+      return text.Substring(lineStart, index - lineStart).TrimStart().StartsWith("///", StringComparison.Ordinal);
    }
 
    static bool Names(string cref, string name) => Name.Matches(cref).Cast<Match>().Any(it => it.Value == name);

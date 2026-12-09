@@ -186,14 +186,14 @@ public class BrowseNamespaceTool : IMcpTool
 
    static bool IsGeneratedFile(string fileName)
    {
-      return fileName.EndsWith(".g.cs") ||
-             fileName.EndsWith(".g.fs") ||
-             fileName.EndsWith(".generated.cs") ||
+      return fileName.EndsWith(".g.cs", StringComparison.Ordinal) ||
+             fileName.EndsWith(".g.fs", StringComparison.Ordinal) ||
+             fileName.EndsWith(".generated.cs", StringComparison.Ordinal) ||
              fileName.EndsWith(".designer.cs", System.StringComparison.OrdinalIgnoreCase) ||
-             fileName.EndsWith(".g.i.cs") ||
+             fileName.EndsWith(".g.i.cs", StringComparison.Ordinal) ||
              fileName == "AssemblyInfo.cs" ||
              fileName == "AssemblyAttributes.cs" ||
-             fileName.EndsWith(".razor.g.cs");
+             fileName.EndsWith(".razor.g.cs", StringComparison.Ordinal);
    }
 
    static INamespace FindNamespace(ISymbolScope symbolScope, string qualifiedName)

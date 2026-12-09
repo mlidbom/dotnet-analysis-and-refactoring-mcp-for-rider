@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -29,7 +30,7 @@ public class When_going_to_a_definition_in_the_JSON_form(TheSandboxWithTheFixtur
 
    [XF] public void a_member_by_its_type_and_name_too() => _member.Must().Satisfy(it => it.SequenceEqual(["method Area Shapes.Circle.Area Circle.cs:6:17"]));
 
-   [XF] public void an_ambiguous_name_is_every_declaration_of_it() => _ambiguous.Must().Satisfy(it => it.Count > 1 && it.All(declaration => declaration.StartsWith("method Area ")));
+   [XF] public void an_ambiguous_name_is_every_declaration_of_it() => _ambiguous.Must().Satisfy(it => it.Count > 1 && it.All(declaration => declaration.StartsWithOrdinal("method Area ")));
 
    [XF] public void a_name_nothing_has_is_none() => _unknown.Must().Satisfy(it => it.Count == 0);
 
@@ -63,7 +64,7 @@ public class When_going_to_a_definition_in_the_JSON_form(TheSandboxWithTheFixtur
       ((string?)_theThreeColorOverload["signature"]).Must().Be("method Mix(first:string, second:string, third:string) : string");
 
    [XF] public void a_compiled_type_is_in_its_assembly_with_no_file() =>
-      _compiled.Must().Satisfy(it => it["file"] == null && ((string?)it["assembly"])!.EndsWith(".dll") && (string?)it["kind"] == "class");
+      _compiled.Must().Satisfy(it => it["file"] == null && ((string?)it["assembly"])!.EndsWithOrdinal(".dll") && (string?)it["kind"] == "class");
 
    static JsonNode Answer(TheSandboxWithTheFixtureSolution sandbox, string symbolName) =>
       sandbox.McpServer.Json("go_to_definition", new { symbolName, format = "json" });

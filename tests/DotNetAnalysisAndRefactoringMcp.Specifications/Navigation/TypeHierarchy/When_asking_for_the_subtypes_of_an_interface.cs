@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -17,5 +18,5 @@ public class When_asking_for_the_subtypes_of_an_interface(TheSandboxWithTheFixtu
                            + "    sealed class Shapes.Drawing.Renaming.StraightSegment  Shapes.Drawing\\Renaming\\StraightSegment.cs:4");
 
    [XF] public void it_lists_the_type_that_inherits_through_another_only_under_that_one() =>
-      _answer.Must().Satisfy(it => !it.Contains("\n  sealed class Shapes.Drawing.Renaming.StraightSegment"));
+      _answer.Must().Satisfy(it => !it.ContainsOrdinal("\n  sealed class Shapes.Drawing.Renaming.StraightSegment"));
 }

@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
@@ -41,7 +42,7 @@ public class When_another_worktree_closes_while_a_call_is_in_flight : APrimaryWi
       _next = await CallNamingAFileIn(Repositories.Named);
    }
 
-   [XF] public void the_close_is_answered_Closed() => _close.Must().Satisfy(it => !it.IsError && it.Text.StartsWith($"Closed: {TheClosedSolution}."));
+   [XF] public void the_close_is_answered_Closed() => _close.Must().Satisfy(it => !it.IsError && it.Text.StartsWithOrdinal($"Closed: {TheClosedSolution}."));
 
    [XF] public void the_closed_worktree_s_backend_has_ended() => PrivateRider.HasABackendFor(TheClosedSolution).Must().BeFalse();
 

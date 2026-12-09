@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
 using System.Globalization;
 using System.Net.Sockets;
@@ -237,7 +238,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          JObject answer;
          try { answer = await answering().caf(); }
          catch(Exception ex) when(!cancel.IsCancellationRequested) { answer = Rpc.ToolResult(id, ex.GetBaseException().Message, true); }
-         return string.Equals((string?)arguments["format"], "json", StringComparison.OrdinalIgnoreCase) ? answer : outcomes.AddedTo(answer, workTree);
+         return ((string?)arguments["format"]).EqualsOrdinalIgnoreCase("json") ? answer : outcomes.AddedTo(answer, workTree);
       }
 
       /// <summary>

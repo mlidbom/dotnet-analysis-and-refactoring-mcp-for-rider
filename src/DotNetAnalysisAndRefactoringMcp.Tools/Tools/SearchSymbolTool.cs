@@ -168,7 +168,7 @@ public class SearchSymbolTool : IMcpTool
                           typeName => typeName.Contains(containingShortName),
                           memberName,
                           containingType.Contains('.')
-                             ? type => type.GetClrName().FullName.ToLowerInvariant().EndsWith(containingType)
+                             ? type => type.GetClrName().FullName.ToLowerInvariant().EndsWith(containingType, StringComparison.Ordinal)
                              : null);
             return;
          }

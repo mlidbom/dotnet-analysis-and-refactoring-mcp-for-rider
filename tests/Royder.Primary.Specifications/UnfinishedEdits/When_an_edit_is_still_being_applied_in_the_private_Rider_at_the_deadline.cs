@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.Tools;
@@ -35,8 +36,8 @@ public class When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_dea
    }
 
    [XF] public void the_answer_says_Rider_began_it_and_it_may_still_land_in_the_file_it_names_and_in_any_other_it_changes_such_as_those_that_use_the_symbol() =>
-      _answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Rider began this edit and is still applying it")
-                                && it.Text.Contains("It may still land, in Program.cs, and in any other file it changes, such as those that declare or use the symbol at Program.cs:1:1"));
+      _answer.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal("Rider began this edit and is still applying it")
+                                && it.Text.ContainsOrdinal("It may still land, in Program.cs, and in any other file it changes, such as those that declare or use the symbol at Program.cs:1:1"));
 
    [XF] public void the_answer_says_Royder_ends_its_private_Rider_if_Rider_is_still_applying_it_then_so_that_none_of_it_can_land_later() =>
       _answer.Text.Must().Contain("if Rider is still applying it then, Royder ends its private Rider, and the edit with it, so that none of it can land later");
@@ -78,10 +79,10 @@ public class When_an_edit_is_still_being_applied_in_the_private_Rider_at_the_dea
 
       [XF] public void the_next_answer_for_the_worktree_tells_in_a_block_of_its_own_that_the_edit_was_cancelled_with_the_private_Rider_and_none_of_it_landed() =>
          _nextAnswer.Must().Satisfy(it => it.Length == 2
-                                       && it[1].StartsWith("What became of the rename_symbol call that Royder answered at ")
-                                       && it[1].Contains("Cancelled: Rider was still applying this edit")
-                                       && it[1].Contains("so Royder ended its private Rider, and the edit with it")
-                                       && it[1].Contains("No file in the worktree was written since the edit was sent: none of it landed."));
+                                       && it[1].StartsWithOrdinal("What became of the rename_symbol call that Royder answered at ")
+                                       && it[1].ContainsOrdinal("Cancelled: Rider was still applying this edit")
+                                       && it[1].ContainsOrdinal("so Royder ended its private Rider, and the edit with it")
+                                       && it[1].ContainsOrdinal("No file in the worktree was written since the edit was sent: none of it landed."));
 
       [XF] public void the_worktree_is_opened_again_in_the_private_Rider() => PrivateRider.Opened.Must().SequenceEqual([TheSolution, TheSolution]);
 

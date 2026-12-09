@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -55,6 +56,6 @@ public class When_applying_a_batch_of_renames(TheSandboxWithTheFixtureSolution s
       return new Observed(answer, File.ReadAllText(renamed), Directory.GetFiles(Path.GetDirectoryName(renamed)!).Select(it => Path.GetFileName(it)).ToArray());
 
       object At(int line, string oldName, string newName) =>
-         new { filePath = file, line, column = lines[line - 1].IndexOf(oldName, StringComparison.Ordinal) + 1, newName };
+         new { filePath = file, line, column = lines[line - 1].IndexOfOrdinal(oldName) + 1, newName };
    }
 }

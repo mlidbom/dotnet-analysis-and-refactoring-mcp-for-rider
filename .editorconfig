@@ -69,8 +69,6 @@ dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging: 
 #A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
 #`warnings --rule <rule>` tells them, once the line is gone. A rule that should stay off instead is Magnus's decision,
 #with its reason, in a section above. dev_docs/backlog.md, "Warnings".
-dotnet_diagnostic.CA1307.severity = none # 107 warnings: Specify StringComparison for clarity
-dotnet_diagnostic.CA1310.severity = none # 66 warnings: Specify StringComparison for correctness
 dotnet_diagnostic.CA1002.severity = none # 32 warnings: Do not expose generic lists
 dotnet_diagnostic.CS1573.severity = none # 27 warnings: Parameter has no matching param tag in the XML comment, but other parameters do
 dotnet_diagnostic.CA1308.severity = none # 19 warnings: Normalize strings to uppercase

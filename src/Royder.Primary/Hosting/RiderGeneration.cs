@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Compze.Internals.SystemCE;
 using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
@@ -35,7 +36,7 @@ internal sealed class RiderGeneration
       if(!File.Exists(pointer)) return null;
       var run = RiderSupervisor.Read<string>(pointer);
       var parent = Path.GetDirectoryName(run);
-      if(!string.Equals(parent, Path.Combine(settings.ProfileDirectory, "runs"), StringComparison.OrdinalIgnoreCase) ||
+      if(!parent.EqualsOrdinalIgnoreCase(Path.Combine(settings.ProfileDirectory, "runs")) ||
          !Guid.TryParseExact(Path.GetFileName(run), "N", out _))
          throw new InvalidDataException("Invalid private Rider generation directory.");
       var plan = RiderSupervisor.Read<Plan>(Path.Combine(run, "plan.json"));
@@ -121,9 +122,9 @@ internal sealed class RiderGeneration
 
    /// <summary>The live Rider backend processes of this generation's job, whether or not they serve a solution yet.</summary>
    public IReadOnlyList<RiderProcessIdentity> LiveBackendProcesses() =>
-      [.. State.Members.Where(it => it.Name.Equals("Rider.BackendHost", StringComparison.OrdinalIgnoreCase) && it.IsAlive())];
+      [.. State.Members.Where(it => it.Name.EqualsOrdinalIgnoreCase("Rider.BackendHost") && it.IsAlive())];
 
-   internal static bool Same(string? a,string? b) => string.Equals(a,b,StringComparison.OrdinalIgnoreCase);
+   internal static bool Same(string? a,string? b) => a.EqualsOrdinalIgnoreCase(b);
 
    string Key(string solution) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(solution.ToUpperInvariant())));
    public string Receipt(string solution) => Path.Combine(Launch.Run,"closing-" + Key(solution) + ".json");
@@ -194,7 +195,7 @@ internal sealed class RiderGeneration
          while(true)
          {
             if(current.SameProcess(target)) { yield return $"{live.Name} PID {live.Pid}"; break; }
-            if(state.HostProcess?.SameProcess(current) == true || current.Name.Equals("jetbrainsd",StringComparison.OrdinalIgnoreCase)) break;
+            if(state.HostProcess?.SameProcess(current) == true || current.Name.EqualsOrdinalIgnoreCase("jetbrainsd")) break;
             var parent = current.ParentPid is int id
                ? history[id].Where(it => it.Started < current.Started).MaxBy(it => it.Started) : null;
             if(parent == null) { yield return $"unverified ancestry of {live.Name} PID {live.Pid}"; break; }

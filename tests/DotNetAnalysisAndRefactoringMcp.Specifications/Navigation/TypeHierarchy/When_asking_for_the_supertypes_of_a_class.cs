@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -17,5 +18,5 @@ public class When_asking_for_the_supertypes_of_a_class(TheSandboxWithTheFixtureS
                            + "    interface Shapes.Drawing.Renaming.IMeasured  Shapes.Drawing\\Renaming\\IMeasured.cs:4");
 
    [XF] public void it_leaves_out_object_which_every_class_inherits_from() =>
-      _answer.Must().Satisfy(it => !it.Contains("System.Object"));
+      _answer.Must().Satisfy(it => !it.ContainsOrdinal("System.Object"));
 }

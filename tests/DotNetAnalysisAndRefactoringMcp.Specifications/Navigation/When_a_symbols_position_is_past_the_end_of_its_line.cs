@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -14,5 +15,5 @@ public class When_a_symbols_position_is_past_the_end_of_its_line(TheSandboxWithT
    readonly string _answer = sandbox.McpServer.CallTool("get_symbol_source", new { filePath = sandbox.PathOf("Shapes/Circle.cs"), line = 1, column = 60 });
 
    [XF] public void it_says_the_column_is_outside_the_line_and_quotes_the_line() =>
-      _answer.Must().Satisfy(it => it.Contains("Column 60 is outside line 1") && it.Contains("namespace Shapes"));
+      _answer.Must().Satisfy(it => it.ContainsOrdinal("Column 60 is outside line 1") && it.ContainsOrdinal("namespace Shapes"));
 }
