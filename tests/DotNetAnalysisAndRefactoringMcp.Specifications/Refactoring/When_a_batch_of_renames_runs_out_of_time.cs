@@ -86,6 +86,13 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    /// <summary>A rename not attempted, as its section says to send it again at a position.</summary>
    sealed record SentAgainAtAPosition(string FilePath, int Line, int Column, string NewName);
 
+   /// <summary>What the batch of renames left: its answer, and the text of the file it renamed.</summary>
+   /// <param name="Answer"><c>rename_symbol</c>'s answer to the batch, whole.</param>
+   /// <param name="Method">The class whose renames the batch holds, as the specification wrote it into the fixture solution's copy.</param>
+   /// <param name="Sections">
+   ///   The first line of each rename's section of <see cref="Answer"/>, in the batch's order: <c>Renamed</c> for each
+   ///   rename the batch started, then <see cref="NotAttempted"/> for each after them.
+   /// </param>
    /// <param name="Text">The renamed file's text as the batch left it, before the nested context sends renames again.</param>
    sealed record Observed(string Answer, AMethodOfManyParameters Method, IReadOnlyList<string> Sections, string Text)
    {

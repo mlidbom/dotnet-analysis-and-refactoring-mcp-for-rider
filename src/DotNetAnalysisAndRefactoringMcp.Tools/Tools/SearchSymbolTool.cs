@@ -212,7 +212,11 @@ public class SearchSymbolTool : IMcpTool
          }
       }
 
-      /// <param name="typeMatches">For a qualified type name, whether a type found by its short name is the one.</param>
+      /// <summary>
+      ///   Adds the members whose short names hold <paramref name="wantedMember"/>, in any case, of the types in
+      ///   <paramref name="scope"/> whose short names <paramref name="typeNameMatches"/> accepts. For a qualified type
+      ///   name, <paramref name="typeMatches"/> tells whether a type found by its short name is the one.
+      /// </summary>
       void SearchMembers(ISymbolScope scope,
                          System.Func<string, bool> typeNameMatches,
                          string wantedMember,

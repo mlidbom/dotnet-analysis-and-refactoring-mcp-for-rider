@@ -41,8 +41,11 @@ sealed class ToolCallRecord
    /// </summary>
    readonly IThreadShared<Measured> _measured = ThreadShared.New(new Measured());
 
-   /// <param name="batch">The record of the batch this is an edit of; null for a call.</param>
-   /// <param name="edit">Which of the batch's edits this is, from 1.</param>
+   /// <summary>
+   ///   The record of a call of the tool named <paramref name="tool"/> on the solution file <paramref name="solution"/>,
+   ///   which begins now. With <paramref name="batch"/>, the record of a batch of edits, it is the record of that batch's
+   ///   edit number <paramref name="edit"/>, from 1; with null, of a call that is no batch's edit.
+   /// </summary>
    ToolCallRecord(string solution, string tool, ToolCallRecord batch, int edit)
    {
       _solution = solution;
