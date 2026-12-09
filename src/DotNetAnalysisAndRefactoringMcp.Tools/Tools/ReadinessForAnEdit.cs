@@ -110,11 +110,8 @@ sealed class ReadinessForAnEdit
          return;
       }
 
-      var left = _waitsUntil - _call.SinceItBegan;
-      using var timer = new CancellationTokenSource();
-      if(waiting.IsCompleted || (left > TimeSpan.Zero && await Task.WhenAny(waiting, Task.Delay(left, timer.Token)).ConfigureAwait(false) == waiting))
+      if(await waiting.EndsWithin(_waitsUntil - _call.SinceItBegan).ConfigureAwait(false))
       {
-         timer.Cancel();
          await waiting.ConfigureAwait(false);
          return;
       }
