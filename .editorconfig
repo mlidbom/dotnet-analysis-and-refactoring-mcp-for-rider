@@ -77,9 +77,7 @@ dotnet_diagnostic.CA1003.severity = none # Use generic event handler instances: 
 dotnet_diagnostic.CS1573.severity = none # 27 warnings: Parameter has no matching param tag in the XML comment, but other parameters do
 dotnet_diagnostic.CS1587.severity = none # 6 warnings: XML comment is not placed on a valid language element
 dotnet_diagnostic.CA5392.severity = none # 4 warnings: Use DefaultDllImportSearchPaths attribute for P/Invokes
-dotnet_diagnostic.CA1065.severity = none # 1 warning: Do not raise exceptions in unexpected locations
 dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
-dotnet_diagnostic.CA5394.severity = none # 1 warning: Do not use insecure randomness
 
 
 #The standalone primary: its awaits go through Compze.Threading's caf(), never a ConfigureAwait that caf replaces, which
