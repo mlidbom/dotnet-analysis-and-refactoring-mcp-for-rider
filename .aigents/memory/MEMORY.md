@@ -1,0 +1,5 @@
+- [Keep the sandbox Riders off when idle](keep-the-sandbox-riders-off-when-idle.md) — stop the sandbox and peer as soon as you are done; they hold gigabytes
+- [Mention a restart only when one is needed](mention-a-restart-only-when-one-is-needed.md) — no restart talk when the tools already carry every change
+- [Royder's product decisions are mine](royder-product-decisions-are-mine.md) — Magnus is a customer with ideas; decide names, design and backlog order, report them
+- [His JetBrains license is ours to use](magnus-jetbrains-license-is-ours-to-use.md) — run JetBrains tools under it without asking; never bypass a license check
+- [The main checkout's session is royder-agent-rep](royder-agent-rep-standing-role.md) — only the session in C:\Dev\resharper-mcp itself, never one in a worktree: takes Royder reports, fixes in main, merges optimize-royder's branches

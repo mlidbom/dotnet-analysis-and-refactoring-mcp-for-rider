@@ -6,3 +6,6 @@
 .claude/rules/01-universal-shared symlink=dir
 # Every shared skill is linked as a folder, named shared-*: the glob covers one added later too.
 .claude/skills/shared-* symlink=dir
+
+# The index of the memory its aigents share: each line stands alone (~/.claude/dev_docs/raigents.md).
+/.aigents/memory/MEMORY.md merge=union
