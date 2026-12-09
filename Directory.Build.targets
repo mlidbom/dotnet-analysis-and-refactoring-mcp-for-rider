@@ -1,0 +1,13 @@
+<Project>
+   <!-- Each compile of a sproj writes the warnings it reported to a file beside the assembly it compiled:
+        obj\<configuration>\<target framework>\warnings-of-the-last-compile.sarif. MSBuild reports a sproj's warnings only in
+        a build that compiles it, so a build in which a sproj is up to date says nothing of the warnings its code holds:
+        the development tools read these files for the sprojs a build didn't compile
+        (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings). Every build writes them, Rider's too, so
+        each tells of the last compile, whoever ran it. In SARIF 1.0, which describes only the rules a compile reported:
+        2.1 describes every rule of every analyzer. Taken from the tooling's src/TheWarningsOfEachCompile.targets. In
+        .targets, where the intermediate output path is known. -->
+   <PropertyGroup Condition="'$(ErrorLog)' == '' And !$(MSBuildProjectDirectory.Contains('\FixtureSolution\')) And !$(MSBuildProjectDirectory.Contains('\experiments\'))">
+      <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'warnings-of-the-last-compile.sarif')),version=1</ErrorLog>
+   </PropertyGroup>
+</Project>

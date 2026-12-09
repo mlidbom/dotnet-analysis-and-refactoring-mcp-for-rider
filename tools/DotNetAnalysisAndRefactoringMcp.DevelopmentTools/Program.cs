@@ -46,7 +46,8 @@ static class Program
                           peer status                 Whether the peer runs, its windows on the desktop nobody sees
                           everyday deploy             Builds the working tree and deploys it to the everyday Riders: the
                                                       tools, which every one of them serves from its next call, and the
-                                                      plugin if it changed, which takes effect when they restart
+                                                      plugin if it changed, which takes effect when they restart. Refuses
+                                                      while the solution's build has any warning, as `warnings` tells them
                           everyday rollback           Removes the newest tools build, so the everyday Riders go back to the
                                                       one before it at their next call
                           everyday rollback-plugin    Puts back the plugin build that the last deploy installing the plugin
@@ -57,6 +58,13 @@ static class Program
                                                       total time, and the median of each step's. The everyday Riders' calls,
                                                       or the sandbox's; <time> such as 10:00, 2026-12-03T10:00, or a while
                                                       ago: 30m, 2h, 1d
+                          warnings [--rule <rules>] [--counts]
+                                                      Builds the solution in Release and tells the warnings in every sproj,
+                                                      whether the build compiled it or found it up to date: how many of each
+                                                      rule, most first, then each warning; with --rule only those of the
+                                                      rules it names, such as CA2000,CA2213; with --counts only the counts.
+                                                      Exits with 1 while there is any warning, which `everyday deploy`
+                                                      refuses
 
                         The commands that start, stop or install a sandbox wait for the sandbox turn, which a run of the
                         specifications, this repository's or the symbol linker's, holds while it runs, and another
@@ -118,6 +126,7 @@ static class Program
             foreach(var line in peer.Status()) Console.WriteLine(line);
             break;
          case ["everyday", "deploy"]:
+            if(WarningsCommand.RefuseTheDeploy()) return 1;
             Deploy(everyday, sandbox, PluginBuild.FromTheWorkingTree(rider));
             break;
          case ["everyday", "rollback"]:
@@ -129,6 +138,10 @@ static class Program
             break;
          case ["calls", .. var options]:
             if(CallsCommand.Run(everyday, sandbox, options)) break;
+            Console.Error.WriteLine(Usage);
+            return 1;
+         case ["warnings", .. var options]:
+            if(WarningsCommand.Run(options) is {} exitCode) return exitCode;
             Console.Error.WriteLine(Usage);
             return 1;
          default:
