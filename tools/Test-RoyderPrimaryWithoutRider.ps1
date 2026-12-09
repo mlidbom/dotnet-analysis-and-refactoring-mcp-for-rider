@@ -32,7 +32,7 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Settings = (Resolve-Path -LiteralPath $Settings).Path
 $logs = [IO.Directory]::CreateDirectory((Join-Path $env:TEMP "royder-primary-checks-$(Get-Date -Format yyyyMMdd-HHmmss-fff)")).FullName
 $specifications = Join-Path $root 'tests/Royder.Primary.Specifications'
-$primary = Join-Path $root 'src/Royder.Primary/bin/Release/net10.0/Royder.Primary.dll'
+$primary = Join-Path $root 'src/Royder.Primary/bin/Release/net11.0/Royder.Primary.dll'
 $headless = Join-Path $root 'tests/headless'
 
 function Invoke-Check([string]$Name, [scriptblock]$Check) {
