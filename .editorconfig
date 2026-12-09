@@ -68,13 +68,13 @@ dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging: 
 dotnet_diagnostic.CA1724.severity = none # Type names should not match namespaces: a word that other code or a framework already uses is no reason to rename ours (the code standard on the ubiquitous language), such as a namespace deep in JetBrains' SDK that Royder never uses.
 dotnet_diagnostic.CA1720.severity = none # Identifier contains type name: for code other .NET languages call, as CA1716 is; only C# consumes Royder's code.
 dotnet_diagnostic.CA1003.severity = none # Use generic event handler instances: the sender-and-arguments shape is a convention for public libraries and designers, which adds ceremony to our own events and tells nothing more.
+dotnet_diagnostic.CA1826.severity = none # Do not use Enumerable methods on indexable collections: as CA1860, a micro-optimization that reads worse, such as indexing a list instead of FirstOrDefault().
 
 #OFF ONLY UNTIL FIXED. Each rule below still has warnings in Royder, counted on 2026-12-09 outside the host, and is off only
 #so that `everyday deploy`, which refuses any warning, lets work go on (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings).
 #A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
 #`warnings --rule <rule>` tells them, once the line is gone. A rule that should stay off instead is Magnus's decision,
 #with its reason, in a section above. dev_docs/backlog.md, "Warnings".
-dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
 
 
 #The standalone primary: its awaits go through Compze.Threading's caf(), never a ConfigureAwait that caf replaces, which
