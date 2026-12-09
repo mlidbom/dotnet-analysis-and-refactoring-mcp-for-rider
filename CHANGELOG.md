@@ -72,6 +72,9 @@ plugin is a fork of.
 - `rename_symbol` refuses a rename for which ReSharper reports an error conflict, such as "Usage of ... cannot be updated correctly", and answers with the conflicts and the files it would change; `applyDespiteConflicts: true` applies it anyway, and warnings don't stop it. It applied the rename, as when a `cref` lost its type qualifier and the build warned CS1574
 - `rename_symbol`'s description says what a rename follows, as Rider's Rename does: a member's implementations and overrides, the `<see cref>`, `<paramref>` and `<typeparamref>` tags that name the symbol, a positional record's property with its parameter, and a type's file. It mentioned only the file
 - The guide a client gets on connecting is one sentence on which tools to use instead of a text search: `go_to_definition`, `get_symbol_source` and `find_usages` to look up C# symbols, and `list_symbols_in_file` before reading a big file, within the 250 characters Codex shows before it discovers the tools. The primary's adds that an absolute path opens its checkout. It was a heading that said only whose code intelligence it is, and ten usage notes
+- A word a tool doesn't know for an argument, such as `get_type_hierarchy`'s `direction` or `apply_suggestions`'
+  `scope`, is quoted in the error as the agent wrote it, where it was lower-cased. The words a tool knows are taken in
+  any case and with spaces around them, `generate_members`' `kind` and a symbol's `kind` filter too.
 
 ### Fixed
 

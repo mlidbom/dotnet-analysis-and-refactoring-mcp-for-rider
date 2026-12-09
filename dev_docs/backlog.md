@@ -1361,9 +1361,18 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   every other file's discards. CA2000 couldn't follow a disposable through `caf()` into a `using` declaration, where it
   follows `ConfigureAwait(false)`: 4 `#pragma`s, until Compze.Threading 0.24.1-alpha's suppressor took that shape too
   (topic 788220def3ec445fb49b0caeae412500).
-- **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
-  the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
-  ones.
+- **Done on 2026-12-09: string comparisons and culture, 207,** CA1307, CA1310, CA1308, CA1305, CA1820 and CA2249.
+  Comparisons are ordinal, ignoring case where the code meant to; numbers are formatted and parsed by the invariant
+  culture. The .NET 11 sprojs compare through Compze.Internals.SystemCE's helpers (`StartsWithOrdinal` and the like),
+  which the primary, the development environment and both specification sprojs reference directly; the plugin's tools,
+  on .NET Framework, write the comparison out. The tooling's `~/.claude/tools/SpecifyStringComparison.cs` spelled out
+  the flagged calls from the build's warnings, and `~/.claude/tools/UseSystemCEStringHelpers.cs` then shortened them to
+  the helpers. By hand: `using System;` in two of the tools' files, which have no implicit usings. CA1308's
+  `ToLowerInvariant`s were all for ignoring case: an agent's word for an argument goes through `EnumArgument.ValueOf`.
+  The one suppression: CA2249 in `SolutionLocation.HasPathSegment`, a file both the tools and the primary compile.
+  For the host's batch: its CA1305 is the same kind of fix.
+- **The rest by kind:** the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its
+  reason), then the small ones.
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
 
