@@ -18,11 +18,14 @@ sealed class PathsToRoute(IReadOnlyList<string> absolutePaths)
    public SolutionFit FitOf(string solutionFile, string workTree)
    {
       var solution = SolutionFile.Read(solutionFile);
-      var listsTheirProjects = _projects.All(solution.Lists);
+      var listsTheirProjects = AreTheirProjectsListedBy(solution);
       var isTheRepositorys = listsTheirProjects && RepositorySolutionOf(workTree) is {} named && FilePaths.Same(named, solutionFile);
       var projectsListed = listsTheirProjects && _projects.Count > 0 ? solution.ProjectCount : 0;
       return new SolutionFit(isTheRepositorys, listsTheirProjects, ClosenessOf(Path.GetDirectoryName(solutionFile)!), projectsListed);
    }
+
+   /// <summary>Whether <paramref name="solution"/> lists the projects they are in: those of them that are in a project (<see cref="ProjectFolder"/>).</summary>
+   public bool AreTheirProjectsListedBy(SolutionFile solution) => _projects.All(solution.Lists);
 
    /// <summary>How closely <paramref name="folder"/> holds them all: by the length of its path, so a deeper one more closely; not at all when one lies outside it.</summary>
    int ClosenessOf(string folder) => absolutePaths.All(it => FilePaths.IsUnder(it, folder)) ? folder.Length : 0;
