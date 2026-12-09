@@ -18,8 +18,13 @@ public sealed class TypeHierarchyNode
    /// </summary>
    public string Name { get; }
 
+   readonly List<TypeHierarchyNode> _typesUnderIt = [];
+
    /// <summary>The next level up or down, listed under it.</summary>
-   public List<TypeHierarchyNode> TypesUnderIt { get; } = [];
+   public IReadOnlyList<TypeHierarchyNode> TypesUnderIt => _typesUnderIt;
+
+   /// <summary>Lists <paramref name="type"/> under it, after the <see cref="TypesUnderIt"/> listed so far.</summary>
+   public void AddTypeUnderIt(TypeHierarchyNode type) => _typesUnderIt.Add(type);
 
    /// <summary>Whether it is listed above in the tree, the levels beyond it with it, which aren't listed again.</summary>
    public bool IsListedAbove { get; set; }

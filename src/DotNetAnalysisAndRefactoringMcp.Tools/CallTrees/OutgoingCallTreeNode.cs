@@ -17,11 +17,20 @@ public sealed class OutgoingCallTreeNode(Callee callee, HowReached reached)
 
    public Repetition Repetition { get; set; }
 
+   readonly List<OutgoingCallTreeNode> _calls = [];
+   readonly List<OutgoingCallTreeNode> _overriders = [];
+
    /// <summary>The calls its code makes, in the order written.</summary>
-   public List<OutgoingCallTreeNode> Calls { get; } = [];
+   public IReadOnlyList<OutgoingCallTreeNode> Calls => _calls;
 
    /// <summary>The members that implement or override it, which a call to it may run instead, at the same depth as it.</summary>
-   public List<OutgoingCallTreeNode> Overriders { get; } = [];
+   public IReadOnlyList<OutgoingCallTreeNode> Overriders => _overriders;
+
+   /// <summary>Lists <paramref name="call"/> under it, after the <see cref="Calls"/> listed so far.</summary>
+   public void AddCall(OutgoingCallTreeNode call) => _calls.Add(call);
+
+   /// <summary>Lists <paramref name="overrider"/> under it, after the <see cref="Overriders"/> listed so far.</summary>
+   public void AddOverrider(OutgoingCallTreeNode overrider) => _overriders.Add(overrider);
 
    /// <summary>How many more members implement or override it than <see cref="Overriders"/> lists.</summary>
    public int OverridersNotListed { get; set; }

@@ -39,7 +39,7 @@ sealed class McpRequest(IMcpServer server, JsonRpcRequest request)
       {
          "initialize"                => Initialize(),
          "notifications/initialized" => _request.Answer(new JObject()),
-         "tools/list"                => _request.Answer(new ToolsListResult { Tools = ToolList.Of(_solutions) }),
+         "tools/list"                => _request.Answer(new ToolsListResult(ToolList.Of(_solutions))),
          "tools/call"                => CallTool(),
          "internal/register"         => RegisterPeer(),
          "internal/deregister"       => DeregisterPeer(),

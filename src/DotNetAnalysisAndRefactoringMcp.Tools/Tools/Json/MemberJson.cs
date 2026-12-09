@@ -33,7 +33,7 @@ public sealed class MemberJson
    [JsonProperty("receiver", NullValueHandling = NullValueHandling.Ignore)] public ReceiverJson? Receiver { get; private set; }
 
    /// <summary>An extension block's members.</summary>
-   [JsonProperty("members", NullValueHandling = NullValueHandling.Ignore)] public List<MemberJson>? Members { get; private set; }
+   [JsonProperty("members", NullValueHandling = NullValueHandling.Ignore)] public IReadOnlyList<MemberJson>? Members { get; private set; }
 
    static MemberJson Of(ITypeMember member)
    {
@@ -52,6 +52,6 @@ public sealed class MemberJson
    }
 
    /// <summary>The members of <paramref name="type"/> that are not types: its nested types are <see cref="TypeJson.NestedTypes"/>.</summary>
-   public static List<MemberJson> OfTheMembersOf(ITypeElement type) =>
+   public static IReadOnlyList<MemberJson> OfTheMembersOf(ITypeElement type) =>
       [.. new MemberListing(type).Members.Where(it => it is ITypeExtension or not ITypeElement).Select(Of)];
 }

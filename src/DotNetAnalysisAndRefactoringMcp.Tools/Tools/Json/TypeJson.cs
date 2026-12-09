@@ -27,10 +27,10 @@ public sealed class TypeJson
    [JsonProperty("hintName", NullValueHandling = NullValueHandling.Ignore)] public string? HintName { get; private set; }
 
    /// <summary>Its declared members, when the call asked for them; left out otherwise.</summary>
-   [JsonProperty("members", NullValueHandling = NullValueHandling.Ignore)] public List<MemberJson>? Members { get; private set; }
+   [JsonProperty("members", NullValueHandling = NullValueHandling.Ignore)] public IReadOnlyList<MemberJson>? Members { get; private set; }
 
    /// <summary>The types declared in it, each with members of its own when the call asked for them.</summary>
-   [JsonProperty("nestedTypes")] public List<TypeJson> NestedTypes { get; private set; } = [];
+   [JsonProperty("nestedTypes")] public IReadOnlyList<TypeJson> NestedTypes { get; private set; } = [];
 
    public static TypeJson Of(ITypeElement type, bool withMembers)
    {

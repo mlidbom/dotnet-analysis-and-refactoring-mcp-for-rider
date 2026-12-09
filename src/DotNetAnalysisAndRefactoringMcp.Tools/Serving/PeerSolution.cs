@@ -40,12 +40,7 @@ sealed class PeerSolution(IMcpServer server, PeerRegistration peer) : OpenSoluti
 
    public override JsonRpcResponse Call(JsonRpcRequest request, string tool, JObject arguments)
    {
-      var forwarded = new JsonRpcRequest
-                      {
-                         Id = request.Id,
-                         Method = "tools/call",
-                         Params = new JObject { ["name"] = tool, ["arguments"] = arguments }
-                      };
+      var forwarded = new JsonRpcRequest(request.Id, "tools/call", new JObject { ["name"] = tool, ["arguments"] = arguments });
       // Such as the caller's deadline, which the peer's tools answer an edit by.
       if(request.Params?["_meta"] is JObject meta)
          forwarded.Params["_meta"] = meta;
@@ -87,7 +82,7 @@ sealed class PeerSolution(IMcpServer server, PeerRegistration peer) : OpenSoluti
       unreachable["reachable"] = false;
       try
       {
-         var status = JObject.Parse(_peersServer.Send(new JsonRpcRequest { Id = 0, Method = "internal/status", Params = new JObject() }, StatusTimeout));
+         var status = JObject.Parse(_peersServer.Send(new JsonRpcRequest(0, "internal/status", new JObject()), StatusTimeout));
          return status["result"]?["solutions"]?
                .OfType<JObject>()
                .FirstOrDefault(it => it["path"]?.ToString() == FilePath) ?? unreachable;

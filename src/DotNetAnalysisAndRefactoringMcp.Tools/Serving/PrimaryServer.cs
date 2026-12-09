@@ -42,5 +42,5 @@ sealed class PrimaryServer(IMcpServer peer)
       Log.Info($"Deregistered solution '{solution.Name}' from primary server on port {_primary.Port}");
    }
 
-   void Send(string method, JObject parameters) => _primary.Send(new JsonRpcRequest { Id = 1, Method = method, Params = parameters }, Timeout);
+   void Send(string method, JObject parameters) => _primary.Send(new JsonRpcRequest(1, method, parameters), Timeout);
 }

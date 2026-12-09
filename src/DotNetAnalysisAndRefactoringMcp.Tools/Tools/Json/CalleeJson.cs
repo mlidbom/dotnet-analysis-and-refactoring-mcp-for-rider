@@ -12,8 +12,8 @@ public sealed class CalleeJson(
    string? accessors,
    string? reachedAs,
    string? repetition,
-   List<CalleeJson>? calls,
-   List<CalleeJson>? overriders,
+   IReadOnlyList<CalleeJson>? calls,
+   IReadOnlyList<CalleeJson>? overriders,
    int? overridersNotListed)
 {
    [JsonProperty("member")] public DeclarationJson Member { get; } = member;
@@ -30,10 +30,10 @@ public sealed class CalleeJson(
    /// <summary>Why its calls aren't listed under it: "listed above", under an earlier node at least as deep, or "recursive".</summary>
    [JsonProperty("repetition", NullValueHandling = NullValueHandling.Ignore)] public string? Repetition { get; } = repetition;
 
-   [JsonProperty("calls", NullValueHandling = NullValueHandling.Ignore)] public List<CalleeJson>? Calls { get; } = calls;
+   [JsonProperty("calls", NullValueHandling = NullValueHandling.Ignore)] public IReadOnlyList<CalleeJson>? Calls { get; } = calls;
 
    /// <summary>The members that implement or override it, at the same depth: a call to it may run them instead.</summary>
-   [JsonProperty("overriders", NullValueHandling = NullValueHandling.Ignore)] public List<CalleeJson>? Overriders { get; } = overriders;
+   [JsonProperty("overriders", NullValueHandling = NullValueHandling.Ignore)] public IReadOnlyList<CalleeJson>? Overriders { get; } = overriders;
 
    [JsonProperty("overridersNotListed", NullValueHandling = NullValueHandling.Ignore)] public int? OverridersNotListed { get; } = overridersNotListed;
 

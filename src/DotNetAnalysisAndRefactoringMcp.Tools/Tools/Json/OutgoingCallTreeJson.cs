@@ -11,7 +11,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools.Json;
 public sealed class OutgoingCallTreeJson(
    int maxDepth,
    string scope,
-   List<CalleeJson> starts,
+   IReadOnlyList<CalleeJson> starts,
    IReadOnlyDictionary<string, int> callsIntoAssembliesNotShown,
    int callsOutsideTheNamespaces,
    bool truncated)
@@ -23,7 +23,7 @@ public sealed class OutgoingCallTreeJson(
    /// <summary>The code the calls were followed into, as the text form's heading says it.</summary>
    [JsonProperty("scope")] public string Scope { get; } = scope;
 
-   [JsonProperty("starts")] public List<CalleeJson> Starts { get; } = starts;
+   [JsonProperty("starts")] public IReadOnlyList<CalleeJson> Starts { get; } = starts;
 
    /// <summary>Calls into compiled assemblies outside the scope, by the assembly's name, which the 'assemblies' argument takes.</summary>
    [JsonProperty("callsIntoAssembliesNotShown")] public IReadOnlyDictionary<string, int> CallsIntoAssembliesNotShown { get; } = callsIntoAssembliesNotShown;

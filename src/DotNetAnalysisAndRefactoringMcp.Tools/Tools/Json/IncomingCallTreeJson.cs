@@ -11,7 +11,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools.Json;
 public sealed class IncomingCallTreeJson(
    int maxDepth,
    string? namespaces,
-   List<CallerJson> starts,
+   IReadOnlyList<CallerJson> starts,
    int callersOutsideTheNamespaces,
    bool truncated)
 {
@@ -22,7 +22,7 @@ public sealed class IncomingCallTreeJson(
    /// <summary>The namespaces the callers were narrowed to, as the 'namespaces' argument gave them; left out when it gave none.</summary>
    [JsonProperty("namespaces", NullValueHandling = NullValueHandling.Ignore)] public string? Namespaces { get; } = namespaces;
 
-   [JsonProperty("starts")] public List<CallerJson> Starts { get; } = starts;
+   [JsonProperty("starts")] public IReadOnlyList<CallerJson> Starts { get; } = starts;
 
    [JsonProperty("callersOutsideTheNamespaces")] public int CallersOutsideTheNamespaces { get; } = callersOutsideTheNamespaces;
 

@@ -9,9 +9,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools.Json;
 ///   one per overload of a member's name, in the order they are declared, several for an ambiguous name, none for a
 ///   name nothing matches.
 /// </summary>
-public sealed class DeclarationsJson(List<DeclarationJson> declarations, bool truncated)
+public sealed class DeclarationsJson(IReadOnlyList<DeclarationJson> declarations, bool truncated)
 {
-   [JsonProperty("declarations")] public List<DeclarationJson> Declarations { get; } = declarations;
+   [JsonProperty("declarations")] public IReadOnlyList<DeclarationJson> Declarations { get; } = declarations;
 
    /// <summary>True when a search for an unqualified member name stopped at its cap: there may be more.</summary>
    [JsonProperty("truncated", NullValueHandling = NullValueHandling.Ignore)] public bool? Truncated { get; } = truncated ? true : null;

@@ -136,15 +136,33 @@ public static class PsiHelpers
    /// </summary>
    public class SymbolResolveResult
    {
-      public IDeclaredElement Element { get; set; }
-      public List<SymbolCandidate> Candidates { get; set; }
-      public SkippedElements Skipped { get; set; }
+      SymbolResolveResult(IDeclaredElement element, IReadOnlyList<SymbolCandidate> candidates, SkippedElements skipped, bool truncated)
+      {
+         Element = element;
+         Candidates = candidates;
+         Skipped = skipped;
+         Truncated = truncated;
+      }
+
+      public IDeclaredElement Element { get; }
+      public IReadOnlyList<SymbolCandidate> Candidates { get; }
+      public SkippedElements Skipped { get; }
 
       /// <summary>Whether the scan of every type for an unqualified member name stopped at its cap, with more to find.</summary>
-      public bool Truncated { get; set; }
+      public bool Truncated { get; }
 
       public bool IsAmbiguous => Candidates != null && Candidates.Count > 1;
       public bool IsFound => Element != null;
+
+      /// <summary>No symbol of the name, with the elements that failed to be read in the search, if it searched.</summary>
+      public static SymbolResolveResult NotFound(SkippedElements skipped) => new(null, null, skipped, truncated: false);
+
+      /// <summary>The one symbol of the name, <paramref name="element"/>.</summary>
+      public static SymbolResolveResult Found(IDeclaredElement element, SkippedElements skipped) => new(element, null, skipped, truncated: false);
+
+      /// <summary>Several symbols of the name, <paramref name="candidates"/>, between which the caller must choose.</summary>
+      public static SymbolResolveResult Ambiguous(IReadOnlyList<SymbolCandidate> candidates, SkippedElements skipped, bool truncated) =>
+         new(null, candidates, skipped, truncated);
    }
 
    public class SymbolCandidate
@@ -171,7 +189,7 @@ public static class PsiHelpers
    {
       var name = SymbolName.Parse(symbolName);
       if(name == null)
-         return new SymbolResolveResult();
+         return SymbolResolveResult.NotFound(skipped: null);
 
       var symbols = solution.GetPsiServices().Symbols;
       var skipped = new SkippedElements();
@@ -201,17 +219,12 @@ public static class PsiHelpers
                                  out _);
 
       if(candidates.Count == 0)
-         return new SymbolResolveResult { Skipped = skipped };
+         return SymbolResolveResult.NotFound(skipped);
 
       if(candidates.Count == 1)
-         return new SymbolResolveResult { Element = candidates[0].element, Skipped = skipped };
+         return SymbolResolveResult.Found(candidates[0].element, skipped);
 
-      return new SymbolResolveResult
-             {
-                Candidates = candidates.Select(x => Candidate(x.element, x.fqn)).ToList(),
-                Skipped = skipped,
-                Truncated = truncated
-             };
+      return SymbolResolveResult.Ambiguous([.. candidates.Select(x => Candidate(x.element, x.fqn))], skipped, truncated);
    }
 
    static List<(IDeclaredElement element, string fqn)> Candidates(
@@ -310,8 +323,8 @@ public static class PsiHelpers
       void AddLocalFunctions()
       {
          var parts = name.Parts;
-         var typeName = parts.Length >= 3 ? parts[parts.Length - 3] : parts[parts.Length - 2];
-         var methodName = parts.Length >= 3 ? parts[parts.Length - 2] : null;
+         var typeName = parts.Count >= 3 ? parts[parts.Count - 3] : parts[parts.Count - 2];
+         var methodName = parts.Count >= 3 ? parts[parts.Count - 2] : null;
 
          foreach(var type in scope.GetElementsByShortName(typeName).OfType<ITypeElement>())
          {
@@ -384,7 +397,7 @@ public static class PsiHelpers
    /// "QualifiedName — location" lines: members of the named type for "Type.Member", otherwise types from
    /// sources and compiled references. Close means containing either way, or a few typos apart.
    /// </summary>
-   public static List<string> Suggestions(ISolution solution, SymbolName name, int count = 5)
+   public static IReadOnlyList<string> Suggestions(ISolution solution, SymbolName name, int count = 5)
    {
       var symbols = solution.GetPsiServices().Symbols;
       var sources = symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: false);
@@ -645,7 +658,7 @@ public static class PsiHelpers
    {
       var text = new StringBuilder($"Symbol not found: {symbolName}");
       var name = SymbolName.Parse(symbolName);
-      var suggestions = name == null ? new List<string>() : Suggestions(solution, name);
+      IReadOnlyList<string> suggestions = name == null ? [] : Suggestions(solution, name);
       if(suggestions.Count > 0)
       {
          text.Append("\ndid you mean:");

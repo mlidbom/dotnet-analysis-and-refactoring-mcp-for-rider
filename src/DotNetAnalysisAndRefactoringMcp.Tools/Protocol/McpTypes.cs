@@ -42,10 +42,10 @@ public class ServerInfo
    public string Version { get; set; } = "0.13.0";
 }
 
-public class ToolsListResult
+public class ToolsListResult(IReadOnlyList<ToolDefinition> tools)
 {
    [JsonProperty("tools")]
-   public List<ToolDefinition> Tools { get; set; } = new List<ToolDefinition>();
+   public IReadOnlyList<ToolDefinition> Tools { get; } = tools;
 }
 
 public class ToolDefinition
@@ -80,17 +80,31 @@ public class ToolDefinition
    }
 }
 
+/// <summary>The result of a <c>tools/call</c>: a tool's answer, or why no tool could answer, as one block of text.</summary>
 public class CallToolResult
 {
+   CallToolResult(string text, bool isError, JObject meta)
+   {
+      Content = [new ContentBlock { Text = text }];
+      IsError = isError;
+      Meta = meta;
+   }
+
    [JsonProperty("content")]
-   public List<ContentBlock> Content { get; set; } = new List<ContentBlock>();
+   public IReadOnlyList<ContentBlock> Content { get; }
 
    [JsonProperty("isError")]
-   public bool IsError { get; set; }
+   public bool IsError { get; }
 
    /// <summary>MCP's <c>_meta</c> of the result, such as <see cref="EditCall.UnfinishedKey"/>, which the standalone primary reads.</summary>
    [JsonProperty("_meta", NullValueHandling = NullValueHandling.Ignore)]
-   public JObject Meta { get; set; }
+   public JObject Meta { get; }
+
+   /// <summary>A tool's answer, <paramref name="text"/>.</summary>
+   public static CallToolResult Answer(string text) => new(text, isError: false, meta: null);
+
+   /// <summary>That no tool could answer, saying why in <paramref name="message"/>, with the result's <paramref name="meta"/>, if any.</summary>
+   public static CallToolResult Error(string message, JObject meta) => new(message, isError: true, meta);
 }
 
 public class ContentBlock
