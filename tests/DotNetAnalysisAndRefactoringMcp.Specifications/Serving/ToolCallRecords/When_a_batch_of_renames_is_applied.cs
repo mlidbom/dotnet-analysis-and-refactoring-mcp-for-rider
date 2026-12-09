@@ -10,6 +10,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving.ToolCallRecords
 public class When_a_batch_of_renames_is_applied(TheSandboxWithTheFixtureSolution sandbox)
 {
    static readonly RunOnce<IReadOnlyList<ToolCallRecord>> Once = new();
+
+   /// <summary>The steps an edit's record times: its disk sync, its work and its save.</summary>
+   static readonly string[] TheStepsOfAnEdit = ["diskSync", "work", "save"];
    readonly IReadOnlyList<ToolCallRecord> _records = Once.Result(() => Apply(sandbox));
 
    ToolCallRecord TheBatch => _records.Single(it => it.IsABatchOfEdits);
@@ -23,7 +26,7 @@ public class When_a_batch_of_renames_is_applied(TheSandboxWithTheFixtureSolution
    [XF] public void the_records_of_the_batch_and_its_edits_are_all_the_call_writes() => _records.Count.Must().Be(3);
 
    [XF] public void each_edits_record_times_its_disk_sync_its_work_and_its_save() =>
-      ItsEdits.Must().Satisfy(edits => edits.All(edit => new[] { "diskSync", "work", "save" }.All(edit.Steps.ContainsKey)));
+      ItsEdits.Must().Satisfy(edits => edits.All(edit => TheStepsOfAnEdit.All(edit.Steps.ContainsKey)));
 
    [XF] public void each_edits_record_names_the_rename_tool() => ItsEdits.Select(it => it.Tool).Must().SequenceEqual(["rename_symbol", "rename_symbol"]);
 

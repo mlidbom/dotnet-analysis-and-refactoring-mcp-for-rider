@@ -8,6 +8,10 @@ namespace Royder.Primary;
 /// <summary>The private Rider installation and the Git repositories whose main and linked worktrees this primary may open.</summary>
 sealed class PrimarySettings
 {
+   /// <summary>How the settings file is read: its property names in any case, and none it doesn't know.</summary>
+   static readonly JsonSerializerOptions HowTheSettingsFileIsRead =
+      new() { PropertyNameCaseInsensitive = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
+
    public required SharedRiderSettings Rider { get; init; }
    public required string[] Repositories { get; init; }
    /// <summary>Folders, such as <c>C:\Dev</c>, every main Git checkout directly in which is trusted as the repositories are.</summary>
@@ -29,8 +33,7 @@ sealed class PrimarySettings
 
    public static PrimarySettings Read(string path)
    {
-      var settings = JsonSerializer.Deserialize<PrimarySettings>(File.ReadAllText(path),
-         new JsonSerializerOptions { PropertyNameCaseInsensitive = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow })
+      var settings = JsonSerializer.Deserialize<PrimarySettings>(File.ReadAllText(path), HowTheSettingsFileIsRead)
          ?? throw new InvalidDataException("Missing primary settings.");
       var ports = Enumerable.Range(settings.Rider.BackendMcpPort, 10).Append(settings.Rider.RemoteDevPort).Append(settings.Port);
       if(settings.DesktopPort is { } desktop) ports = ports.Concat(Enumerable.Range(desktop, 10));

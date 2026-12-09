@@ -13,11 +13,11 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools.Json;
 public sealed class CallerJson(
    DeclarationJson member,
    string? accessors,
-   List<CallSiteJson>? callSites,
+   IReadOnlyList<CallSiteJson>? callSites,
    string? note,
    bool? callersNotFollowed,
    string? repetition,
-   List<CallerJson>? callers)
+   IReadOnlyList<CallerJson>? callers)
 {
    /// <summary>The member the calls are written in.</summary>
    [JsonProperty("member")] public DeclarationJson Member { get; } = member;
@@ -26,7 +26,7 @@ public sealed class CallerJson(
    [JsonProperty("accessors", NullValueHandling = NullValueHandling.Ignore)] public string? Accessors { get; } = accessors;
 
    /// <summary>The calls with which it calls the node above, in the order written; left out for the start.</summary>
-   [JsonProperty("callSites", NullValueHandling = NullValueHandling.Ignore)] public List<CallSiteJson>? CallSites { get; } = callSites;
+   [JsonProperty("callSites", NullValueHandling = NullValueHandling.Ignore)] public IReadOnlyList<CallSiteJson>? CallSites { get; } = callSites;
 
    /// <summary>For the start, the members it overrides or implements whose calls were searched too, and those that weren't.</summary>
    [JsonProperty("note", NullValueHandling = NullValueHandling.Ignore)] public string? Note { get; } = note;
@@ -37,7 +37,7 @@ public sealed class CallerJson(
    /// <summary>Why its callers aren't listed under it: "listed above", under an earlier node at least as deep, or "recursive".</summary>
    [JsonProperty("repetition", NullValueHandling = NullValueHandling.Ignore)] public string? Repetition { get; } = repetition;
 
-   [JsonProperty("callers", NullValueHandling = NullValueHandling.Ignore)] public List<CallerJson>? Callers { get; } = callers;
+   [JsonProperty("callers", NullValueHandling = NullValueHandling.Ignore)] public IReadOnlyList<CallerJson>? Callers { get; } = callers;
 
    public static CallerJson Of(IncomingCallTreeNode node) =>
       new(DeclarationJson.Of(node.Caller.Member),

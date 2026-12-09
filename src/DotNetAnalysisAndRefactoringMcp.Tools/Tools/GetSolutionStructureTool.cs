@@ -49,7 +49,7 @@ public class GetSolutionStructureTool : IMcpTool
       foreach(var project in projects)
       {
          sb.Append('\n');
-         sb.Append("[").Append(project.Name).Append("] ").Append(root.Relative(project.ProjectFileLocation.FullPath)).Append('\n');
+         sb.Append('[').Append(project.Name).Append("] ").Append(root.Relative(project.ProjectFileLocation.FullPath)).Append('\n');
 
          // Target frameworks
          var tfms = project.TargetFrameworkIds;

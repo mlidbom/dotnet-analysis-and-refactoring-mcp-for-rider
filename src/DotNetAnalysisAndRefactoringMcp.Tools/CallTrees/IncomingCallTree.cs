@@ -115,7 +115,7 @@ public sealed class IncomingCallTree(CallScope scope, int maxDepth, NodeBudget b
          if(!_budget.TryTake())
             break;
 
-         node.Callers.Add(IncomingCallTreeNode.Calling(caller, callSites));
+         node.AddCaller(IncomingCallTreeNode.Calling(caller, callSites));
       }
 
       foreach(var callerNode in node.Callers)

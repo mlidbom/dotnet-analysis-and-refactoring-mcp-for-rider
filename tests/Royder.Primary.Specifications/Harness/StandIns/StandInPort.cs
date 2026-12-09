@@ -24,7 +24,9 @@ static class StandInPort
 
    static Socket Bind(int first, int pastLast)
    {
+#pragma warning disable CA5394 //review: it picks where to start looking for a free port, so that runs side by side don't all try the same one first. Nothing secret depends on it.
       var firstTried = Random.Shared.Next(first, pastLast);
+#pragma warning restore CA5394
       for(var offset = 0; offset < pastLast - first; offset++)
       {
          var port = first + (firstTried - first + offset) % (pastLast - first);

@@ -11,7 +11,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving.WithASecondSolu
 [Collection(nameof(WithTheOutlinesSolutionInThePeer))]
 public class When_a_call_names_a_file_of_a_project_both_solutions_list(TheSandboxWithTheFixtureSolution sandbox)
 {
-   protected readonly TheSandboxWithTheFixtureSolution Sandbox = sandbox;
+   protected TheSandboxWithTheFixtureSolution Sandbox { get; } = sandbox;
 
    protected string UsagesOfCircle() => Sandbox.McpServer.CallTool("find_usages", CirclesDeclaration);
 

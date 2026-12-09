@@ -309,13 +309,13 @@ public class GenerateMembersTool : IMcpWriteTool, IMcpEditTool
                var n = members[i].Name;
                sb.Append("System.Collections.Generic.EqualityComparer<$")
                  .Append(i + 1)
-                 .Append(">.Default.Equals(this.").Append(n).Append(", other.").Append(n).Append(")");
+                 .Append(">.Default.Equals(this.").Append(n).Append(", other.").Append(n).Append(')');
             }
 
             sb.Append(";\n");
          }
 
-         sb.Append("}");
+         sb.Append('}');
 
          var args = new List<object> { selfType };
          foreach(var m in members) args.Add(m.Type);
@@ -358,7 +358,7 @@ public class GenerateMembersTool : IMcpWriteTool, IMcpEditTool
             sb.Append("}\n");
          }
 
-         sb.Append("}");
+         sb.Append('}');
 
          var member = factory.CreateTypeMemberDeclaration(sb.ToString());
          inserted.Add((IClassMemberDeclaration)classDecl.AddClassMemberDeclaration((IClassMemberDeclaration)member));

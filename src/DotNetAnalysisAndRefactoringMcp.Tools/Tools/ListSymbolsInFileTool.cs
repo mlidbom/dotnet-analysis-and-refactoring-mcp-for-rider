@@ -166,7 +166,7 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
             {
                // New containing type we haven't seen as a declaration
                sb.Append('\n');
-               sb.Append("(").Append(sym.ContainingType).Append(")").Append('\n');
+               sb.Append('(').Append(sym.ContainingType).Append(')').Append('\n');
                lastContainingType = sym.ContainingType;
             }
 

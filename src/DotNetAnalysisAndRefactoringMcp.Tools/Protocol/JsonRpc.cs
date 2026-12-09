@@ -10,22 +10,26 @@ namespace DotNetAnalysisAndRefactoringMcp.Protocol;
 ///   Read with <see cref="Parse"/> and written with <see cref="JsonOf"/>, never with Newtonsoft.Json's serializer:
 ///   it would keep this tools build loaded after it was swapped out (see <see cref="JsonOf"/>).
 /// </remarks>
-public class JsonRpcRequest
+public class JsonRpcRequest(object id, string method, JObject parameters)
 {
    [JsonProperty("jsonrpc")]
-   public string JsonRpc { get; set; } = "2.0";
+   public string JsonRpc => "2.0";
 
    /// <summary>The request's id, which its response repeats; <c>null</c> for a notification, which gets no response.</summary>
    [JsonProperty("id")]
-   public object Id { get; set; }
+   public object Id { get; } = id;
 
    [JsonProperty("method")]
-   public string Method { get; set; }
+   public string Method { get; } = method;
 
    [JsonProperty("params")]
-   public JObject Params { get; set; }
+   public JObject Params { get; } = parameters;
 
    /// <summary>Whether it is a notification: a request without an id, which is answered with no response.</summary>
+   /// <remarks>
+   ///   bug: public, so <see cref="JsonOf"/> writes it into each request sent to a peer or a primary,
+   ///   <c>"IsNotification": false</c>, which no JSON-RPC request has. The receiver ignores it. Internal, it would be left out.
+   /// </remarks>
    public bool IsNotification => Id == null && Method != null;
 
    /// <summary>The request <paramref name="json"/> is the text of.</summary>
@@ -33,12 +37,9 @@ public class JsonRpcRequest
    {
       var request = JObject.Parse(json);
 
-      return new JsonRpcRequest
-             {
-                Id = request["id"] is { Type: not JTokenType.Null } id ? id : null,
-                Method = request["method"]?.ToString(),
-                Params = request["params"] as JObject
-             };
+      return new JsonRpcRequest(request["id"] is { Type: not JTokenType.Null } id ? id : null,
+                                request["method"]?.ToString(),
+                                request["params"] as JObject);
    }
 
    /// <summary>The response that answers it with <paramref name="result"/>.</summary>
@@ -48,11 +49,10 @@ public class JsonRpcRequest
    public JsonRpcResponse Error(int code, string message) => new() { Id = Id, Error = new JsonRpcError { Code = code, Message = message } };
 
    /// <summary>The response to a <c>tools/call</c> that a tool answered with <paramref name="text"/>.</summary>
-   public JsonRpcResponse ToolAnswer(string text) => Answer(new CallToolResult { Content = { new ContentBlock { Text = text } } });
+   public JsonRpcResponse ToolAnswer(string text) => Answer(CallToolResult.Answer(text));
 
    /// <summary>The response to a <c>tools/call</c> that no tool could answer, saying why, with the result's <paramref name="meta"/>, if any.</summary>
-   public JsonRpcResponse ToolError(string message, JObject meta = null) =>
-      Answer(new CallToolResult { IsError = true, Content = { new ContentBlock { Text = message } }, Meta = meta });
+   public JsonRpcResponse ToolError(string message, JObject meta = null) => Answer(CallToolResult.Error(message, meta));
 }
 
 public class JsonRpcResponse

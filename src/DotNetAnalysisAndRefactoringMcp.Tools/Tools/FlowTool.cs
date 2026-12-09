@@ -251,7 +251,7 @@ public class FlowTool : IMcpTool
             var accBody = FindFirst<IBlock>(accessor);
             if(accBody != null)
             {
-               sb.Append(indent).Append("  ").Append(kind).Append(":").Append('\n');
+               sb.Append(indent).Append("  ").Append(kind).Append(':').Append('\n');
                WalkBlock(accBody, depth, includeErrorPaths, sb, indent + "    ", 0);
                described = true;
             } else

@@ -14,7 +14,7 @@ namespace Royder.Primary.Specifications.Trust;
 /// </summary>
 public class A_call_naming_a_file : APrimaryWithStandInRiders
 {
-   protected ToolAnswer Answer = null!;
+   protected ToolAnswer Answer { get; set; } = null!;
 
    private protected static ToolAnswer AnsweredByThePrivateRiderFor(string checkout) =>
       new($"The private Rider answered find_usages for {GitRepositories.SolutionOf(checkout)}", IsError: false);

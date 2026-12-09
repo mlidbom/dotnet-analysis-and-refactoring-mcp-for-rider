@@ -63,8 +63,10 @@ public abstract class APeerRiderWithASolutionOpen : IDisposable
       while(TheFirstSandboxListsTheSolution())
       {
          if(waiting.Elapsed > HowLongForgettingMayTake)
+#pragma warning disable CA1065 //review: the throw fails the run loudly, since every specification after it would find two solutions open; and the test framework reports a failed cleanup as a failure of its own, so it hides no other failure.
             throw new InvalidOperationException($"The first sandbox's MCP server still lists {SolutionPath} {HowLongForgettingMayTake} after the peer closed it: "
                                               + "the peer's deregistering failed, and the specifications after these find two solutions open.");
+#pragma warning restore CA1065
          Thread.Sleep(500);
       }
    }

@@ -25,8 +25,13 @@ public sealed class IncomingCallTreeNode
 
    public Repetition Repetition { get; set; }
 
+   readonly List<IncomingCallTreeNode> _callers = [];
+
    /// <summary>The callers of its code, in the order of their first call's file and line.</summary>
-   public List<IncomingCallTreeNode> Callers { get; } = [];
+   public IReadOnlyList<IncomingCallTreeNode> Callers => _callers;
+
+   /// <summary>Lists <paramref name="caller"/> under it, after the <see cref="Callers"/> listed so far.</summary>
+   public void AddCaller(IncomingCallTreeNode caller) => _callers.Add(caller);
 
    IncomingCallTreeNode(Caller caller, IReadOnlyList<CallSite> callSites, bool isTheStart)
    {

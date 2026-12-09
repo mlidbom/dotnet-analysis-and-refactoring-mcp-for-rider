@@ -46,6 +46,9 @@ public sealed class SandboxRider
 
    static readonly HttpClient HealthClient = new() { Timeout = TimeSpan.FromSeconds(5) };
 
+   /// <summary>The address of the plugin's <c>/health</c> endpoint, on <see cref="McpPort"/>.</summary>
+   static readonly Uri TheMcpServersHealthAddress = new($"http://127.0.0.1:{McpPort}/health");
+
    /// <summary>The first sandbox's folder, in <see cref="RoyderFolder.InTheTemporaryFolder"/>, and its history's, in <see cref="RoyderFolder.Path"/>.</summary>
    const string FolderName = "sandbox";
 
@@ -319,7 +322,7 @@ public sealed class SandboxRider
    {
       try
       {
-         return HealthClient.GetStringAsync($"http://127.0.0.1:{McpPort}/health").GetAwaiter().GetResult();
+         return HealthClient.GetStringAsync(TheMcpServersHealthAddress).GetAwaiter().GetResult();
       }
       catch(HttpRequestException exception) when(exception.HttpRequestError == HttpRequestError.ConnectionError)
       {

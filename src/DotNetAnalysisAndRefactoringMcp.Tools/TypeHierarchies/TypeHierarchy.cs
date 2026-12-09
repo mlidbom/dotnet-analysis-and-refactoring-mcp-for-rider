@@ -92,7 +92,7 @@ public abstract class TypeHierarchy
       {
          if(!TryTakeAType())
             break;
-         node.TypesUnderIt.Add(next);
+         node.AddTypeUnderIt(next);
       }
 
       foreach(var next in node.TypesUnderIt)

@@ -15,6 +15,9 @@ namespace Royder.Primary.Worktrees;
 /// </remarks>
 sealed class TrustedRepositories(string settingsFile)
 {
+   /// <summary>How the two lists are read from the settings file: their property names in any case, and the rest ignored.</summary>
+   static readonly JsonSerializerOptions HowTheTrustListsAreRead = new() { PropertyNameCaseInsensitive = true };
+
    /// <summary>
    ///   The <c>.git</c> directory of the main checkout that <paramref name="gitDirectory"/> names, spelled as the
    ///   settings or the disk spell it, when its repository is trusted; nothing when it isn't.
@@ -51,7 +54,7 @@ sealed class TrustedRepositories(string settingsFile)
 
    (string[] Repositories, string[] Folders) Read()
    {
-      var lists = JsonSerializer.Deserialize<TrustLists>(File.ReadAllText(settingsFile), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+      var lists = JsonSerializer.Deserialize<TrustLists>(File.ReadAllText(settingsFile), HowTheTrustListsAreRead)
                ?? throw new InvalidDataException("Missing primary settings.");
       return (lists.Repositories ?? [], lists.RepositoryFolders ?? []);
    }

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -14,24 +15,25 @@ public sealed class SymbolName
 {
    static readonly Regex Decorations = new Regex(@"<[^<>]*>|`\d+|\([^()]*\)$", RegexOptions.Compiled);
 
-   SymbolName(string[] parts, StringComparison comparison)
+   SymbolName(IReadOnlyList<string> parts, StringComparison comparison)
    {
       Parts = parts;
       Comparison = comparison;
    }
 
-   public string[] Parts { get; }
+   /// <summary>Its names between the dots, <c>Ns</c>, <c>Type</c> and <c>Member</c>, without generic arguments or parameters.</summary>
+   public IReadOnlyList<string> Parts { get; }
 
    public StringComparison Comparison { get; }
 
-   public string Short => Parts[Parts.Length - 1];
+   public string Short => Parts[Parts.Count - 1];
 
    /// <summary>
    ///   The type a member name is qualified with: <c>Type</c> in <c>Ns.Type.Member</c>.
    /// </summary>
-   public string? Container => Parts.Length > 1 ? Parts[Parts.Length - 2] : null;
+   public string? Container => Parts.Count > 1 ? Parts[Parts.Count - 2] : null;
 
-   public bool IsQualified => Parts.Length > 1;
+   public bool IsQualified => Parts.Count > 1;
 
    public string Text => string.Join(".", Parts);
 

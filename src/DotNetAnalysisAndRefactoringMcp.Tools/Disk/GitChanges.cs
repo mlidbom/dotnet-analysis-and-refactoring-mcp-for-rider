@@ -14,6 +14,9 @@ public static class GitChanges
 {
    static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
+   /// <summary>What ends a line of git's output, a path each: a line feed, or a carriage return before it.</summary>
+   static readonly char[] LineBreaks = ['\n', '\r'];
+
    /// <param name="workTree">The work tree's root folder: the paths git gives are relative to it.</param>
    /// <returns>Absolute paths of changed files that still exist.</returns>
    /// <exception cref="InvalidOperationException">
@@ -62,7 +65,7 @@ public static class GitChanges
          if(git.ExitCode != 0)
             throw new InvalidOperationException($"git {arguments[0]} failed: {error.Result.Trim()}");
 
-         return output.Result.Split(new[] { '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+         return output.Result.Split(LineBreaks, StringSplitOptions.RemoveEmptyEntries);
       }
       catch(System.ComponentModel.Win32Exception exception)
       {

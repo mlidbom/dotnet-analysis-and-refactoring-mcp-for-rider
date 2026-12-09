@@ -1386,7 +1386,28 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   `catch(Exception exception) when(exception is not OperationCanceledException)`, only those that name none: 0
   warnings doesn't mean every general catch was looked at. For the host's batch: `McpHttpServer.ListenLoop` already
   narrows its listener's close as `PrivateRiderBasePort.Answering` now does.
-- **Then:** the rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main,
+- **Done on 2026-12-09, outside the host: the collections and the small rules, 71,** CA1002, CA2227, CA1819, CA1851,
+  CA1834, CA1829, CA1725, CA1051, CA1861, CA2234, CA1869, CA1065, CA5394 and CA5392 (haigent
+  `royder-collections-and-small-rules`). What took judgment:
+  - **The lists the tools build piece by piece** (the call and type hierarchy trees' nodes) are a private `List<T>`,
+    exposed as `IReadOnlyList<T>`, with an `Add` method each (`AddCaller`, `AddCall`, `AddOverrider`,
+    `AddTypeUnderIt`). The JSON form's shapes take and expose `IReadOnlyList<T>`: `JsonOf` writes any `IEnumerable` as
+    an array, whatever its type, so their JSON is unchanged.
+  - **CA2227's protocol types** are set as they are made: `JsonRpcRequest` has a constructor, as do `ToolsListResult`
+    and `CallToolResult`, which `CallToolResult.Answer` and `.Error` make. Incoming JSON fills a request only through
+    `JsonRpcRequest.Parse`, never Newtonsoft's serializer, so nothing needed a setter. `SymbolResolveResult` is made
+    by `NotFound`, `Found` and `Ambiguous`.
+  - **CA1851:** `PsiHelpers.ResolveFile` went through every project file twice, by the path ignoring case and then by
+    the end of the path; `ProjectFileComparedIgnoringCase` does both in one pass, with the same result.
+  - **CA1725:** `Caller.Equals` and `Callee.Equals` take `obj`, by Magnus's word.
+  - **The suppressions, each a scoped `#pragma` with its `//review:` reason:** CA1065 in
+    `APeerRiderWithASolutionOpen.Dispose`, whose throw fails the run loudly, since every specification after it would
+    find two solutions open, and which the test framework reports as a failure of its own; CA5394 in
+    `StandInPort.Bind`, whose random start only keeps runs side by side from trying the same port first.
+  - **CA5392:** one `DefaultDllImportSearchPaths(DllImportSearchPath.System32)` for the whole primary, an
+    `AssemblyAttribute` in its csproj beside `SupportedOSPlatform`, which the rule accepts: its P/Invokes are all into
+    kernel32.
+- **Then:** the rest of the list (CS1573, CS1587 and CA1826), and the optimize-royder worktree merging main,
   which brings it the LF `.gitattributes` (619a704). After them, the general catches with a `when` filter that CA1031
   doesn't flag, about 15 outside the host, looked at by the same code standard: each a boundary that reports, or
   narrowed, or gone.
@@ -1396,10 +1417,7 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   were fixed, and is on. His go for the rest, as their topics say, with these of his: CA1725's two `Equals` take `obj`,
   as .NET's own does; CA1826 is put to him to turn off for good, a micro-optimization that reads worse. Queued at
   machine-manager, one after the other:
-  - **`royder-collections-and-small-rules`:** outside the host, CA1002, CA2227, CA1819, CA1051, CA1861, CA2234,
-    CA1869, CA1851, CA1834, CA1829, CA1725 (`obj`), CA1065 and CA5394 (a scoped suppression each, with its reason),
-    and CA5392 by one `[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]` in the primary
-    (tooling-with-magnus agrees it is right however the Windows code is isolated).
+  - **`royder-collections-and-small-rules`:** done, above.
   - **`royder-doc-comment-warnings`:** CS1573 and CS1587, as their topics say.
   - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
 - **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each

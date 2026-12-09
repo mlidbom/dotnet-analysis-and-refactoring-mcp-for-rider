@@ -118,7 +118,7 @@ public sealed class OutgoingCallTree(CallScope scope, int maxDepth, NodeBudget b
             return;
 
          var calleeNode = new OutgoingCallTreeNode(call.Callee, call.Reached);
-         node.Calls.Add(calleeNode);
+         node.AddCall(calleeNode);
          Fill(calleeNode, depth + 1, callers, mayListOverriders: !call.IsThroughBase);
       }
    }
@@ -138,7 +138,7 @@ public sealed class OutgoingCallTree(CallScope scope, int maxDepth, NodeBudget b
             break;
 
          var overriderNode = new OutgoingCallTreeNode(overrider, reached);
-         node.Overriders.Add(overriderNode);
+         node.AddOverrider(overriderNode);
          Fill(overriderNode, depth, callers, mayListOverriders: false);
       }
 
