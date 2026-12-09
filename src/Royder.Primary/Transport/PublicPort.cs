@@ -97,8 +97,8 @@ sealed class PublicPort
          try { return _listening.Accept(); }
          // A client that gave up before its connection was accepted: Kestrel's own socket transport goes on too.
          catch(SocketException reset) when(reset.SocketErrorCode == SocketError.ConnectionReset) { }
-         // Handing the port over or closing it ends the accept that waited, or the next one: what each throws was observed
-         // on .NET 11 (2026-12-09), the socket disposed of or DuplicateAndClose'd by another thread alike.
+         // Handing the port over or closing it ends the accept that waited, or the next one: what each throws, as
+         // experiments/WhatClosingThrows observed, the socket disposed of or DuplicateAndClose'd by another thread alike.
          catch(SocketException interrupted) when(interrupted.SocketErrorCode == SocketError.Interrupted && Volatile.Read(ref _state) != Listening) { return null; }
          catch(ObjectDisposedException) when(Volatile.Read(ref _state) != Listening) { return null; }
    }

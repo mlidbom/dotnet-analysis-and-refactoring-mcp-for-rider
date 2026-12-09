@@ -83,7 +83,7 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       {
          HttpListenerContext context;
          try { context = await listener.GetContextAsync().caf(); }
-         // Closed as the primary ends: what a waiting accept, and the next one, throw on .NET 11 (observed 2026-12-09).
+         // Closed as the primary ends: what a waiting accept, and the next one, throw, as experiments/WhatClosingThrows observed.
          catch(ObjectDisposedException) when(!listener.IsListening) { return; }
 #pragma warning disable CA1031 //review: the guard around accepting one request, in a loop whose next requests must go on being answered: the failure goes to the log.
          catch(Exception failure)
