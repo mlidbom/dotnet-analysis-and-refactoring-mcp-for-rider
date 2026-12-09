@@ -1387,7 +1387,9 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   warnings doesn't mean every general catch was looked at. For the host's batch: `McpHttpServer.ListenLoop` already
   narrows its listener's close as `PrivateRiderBasePort.Answering` now does.
 - **Then:** the rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main,
-  which brings it the LF `.gitattributes` (619a704).
+  which brings it the LF `.gitattributes` (619a704). After them, the general catches with a `when` filter that CA1031
+  doesn't flag, about 15 outside the host, looked at by the same code standard: each a boundary that reports, or
+  narrowed, or gone.
 - **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
   Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
   has to raise each one; `C-Get-CompzeUpgradeReport` recommends it too. With the next haigent that upgrades Compze.
