@@ -76,7 +76,6 @@ dotnet_diagnostic.CA1003.severity = none # Use generic event handler instances: 
 #with its reason, in a section above. dev_docs/backlog.md, "Warnings".
 dotnet_diagnostic.CS1573.severity = none # 27 warnings: Parameter has no matching param tag in the XML comment, but other parameters do
 dotnet_diagnostic.CS1587.severity = none # 6 warnings: XML comment is not placed on a valid language element
-dotnet_diagnostic.CA5392.severity = none # 4 warnings: Use DefaultDllImportSearchPaths attribute for P/Invokes
 dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
 
 
