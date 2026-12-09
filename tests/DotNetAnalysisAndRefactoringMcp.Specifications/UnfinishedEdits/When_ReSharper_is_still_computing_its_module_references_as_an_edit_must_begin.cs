@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -28,7 +29,7 @@ public class When_ReSharper_is_still_computing_its_module_references_as_an_edit_
    readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_edit_is_answered_as_cancelled_before_it_began() =>
-      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Cancelled: Rider wasn't ready to begin this call's edit"));
+      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal("Cancelled: Rider wasn't ready to begin this call's edit"));
 
    [XF] public void the_answer_says_that_nothing_was_changed() => _the.Answer.Text.Must().Contain("nothing was changed");
 

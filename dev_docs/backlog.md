@@ -110,11 +110,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   lifetime, so a cancelled call goes on polling until its next read fails or its 10 s pass (royder-await-warnings).
   Giving it the lifetime isn't enough by itself: a throw there, after `TakeSuspects`, would lose the changes it took
   before `Remember` keeps them.
-- **The solution's sprojs resolve Compze's packages at different versions** (royder-await-warnings, 2026-12-09). The
-  standalone primary has Compze.Threading 0.22.0-alpha and its specifications Compze.Must 0.14.0-alpha, but
-  `DevelopmentEnvironment` has Compze.Threading.Interprocess 0.7.0-alpha, which brings Compze.Threading 0.12.0-alpha, the
-  tools' specifications Compze.Must 0.9.0-alpha, and both specification sprojs Compze.xUnitBDD 0.7.0-beta. An upgrade of
-  its own, with the `upgrading-compze-packages` skill: it crosses Compze.Threading 0.16's breaking `where TShared : class`.
 - **Possibly: the private Rider takes in no edit of a project file by itself** (2026-12-08, found while checking that it
   restores nothing). In `verify_on_demand.py` a `PackageReference` added to a worktree's `.csproj` made Rider reload
   nothing within 90 seconds, with no call meanwhile: its backend log had no "Start reloading session" after the edit.
@@ -1366,12 +1361,16 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   every other file's discards. CA2000 couldn't follow a disposable through `caf()` into a `using` declaration, where it
   follows `ConfigureAwait(false)`: 4 `#pragma`s, until Compze.Threading 0.24.1-alpha's suppressor took that shape too
   (topic 788220def3ec445fb49b0caeae412500).
-- **Under way since 2026-12-09 14:15: string comparisons and culture** (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249,
-  about 210), haigent royder-string-warnings. Wherever a sproj can reference Compze, with Compze.Internals.SystemCE's
-  ordinal helpers, `StartsWithOrdinal` and the rest, as Magnus asked on the topic above; in the plugin's tools, on .NET
-  Framework, written out in full. After its merge, a primary package, which also carries the removal of the `caf()`
-  pragmas (04858b8). When the private Rider's projects never sit idle for the install's 30 minutes, install with
-  `Update-InstalledRoyderPrimary.ps1 -PackageDirectory <package> -CloseOpenProjects`.
+- **Done on 2026-12-09: string comparisons and culture, 207,** CA1307, CA1310, CA1308, CA1305, CA1820 and CA2249.
+  Comparisons are ordinal, ignoring case where the code meant to; numbers are formatted and parsed by the invariant
+  culture. The .NET 11 sprojs compare through Compze.Internals.SystemCE's helpers (`StartsWithOrdinal` and the like),
+  which the primary, the development environment and both specification sprojs reference directly; the plugin's tools,
+  on .NET Framework, write the comparison out. The tooling's `~/.claude/tools/SpecifyStringComparison.cs` spelled out
+  the flagged calls from the build's warnings, and `~/.claude/tools/UseSystemCEStringHelpers.cs` then shortened them to
+  the helpers. By hand: `using System;` in two of the tools' files, which have no implicit usings. CA1308's
+  `ToLowerInvariant`s were all for ignoring case: an agent's word for an argument goes through `EnumArgument.ValueOf`.
+  The one suppression: CA2249 in `SolutionLocation.HasPathSegment`, a file both the tools and the primary compile.
+  For the host's batch: its CA1305 is the same kind of fix.
 - **Then:** the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), the
   rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main, which brings it
   the LF `.gitattributes` (619a704).

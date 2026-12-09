@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -15,8 +16,8 @@ public class When_going_to_the_definition_of_an_overloaded_method(TheSandboxWith
    readonly string _atTheThreeColorOverload = sandbox.McpServer.CallTool("go_to_definition", new { filePath = sandbox.PathOf("Shapes/Palette.Mixing.cs"), line = 7, column = 17 });
 
    [XF] public void by_name_it_goes_to_every_overload() =>
-      _byName.Must().Satisfy(it => it.Contains("2 overloads of Shapes.Palette.Mix") && it.Contains("Palette.Mixing.cs:5:17") && it.Contains("Palette.Mixing.cs:7:17"));
+      _byName.Must().Satisfy(it => it.ContainsOrdinal("2 overloads of Shapes.Palette.Mix") && it.ContainsOrdinal("Palette.Mixing.cs:5:17") && it.ContainsOrdinal("Palette.Mixing.cs:7:17"));
 
    [XF] public void at_a_position_it_goes_to_the_overload_there() =>
-      _atTheThreeColorOverload.Must().Satisfy(it => !it.Contains("overloads") && it.Contains("Palette.Mixing.cs:7:17") && !it.Contains("Palette.Mixing.cs:5:"));
+      _atTheThreeColorOverload.Must().Satisfy(it => !it.ContainsOrdinal("overloads") && it.ContainsOrdinal("Palette.Mixing.cs:7:17") && !it.ContainsOrdinal("Palette.Mixing.cs:5:"));
 }

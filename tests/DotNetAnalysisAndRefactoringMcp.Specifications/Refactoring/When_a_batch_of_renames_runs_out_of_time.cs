@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -32,10 +33,10 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
 
    [XF] public void the_class_is_renamed_with_its_file() =>
       new { FirstSection = _the.Sections[0], OldFileExists = File.Exists(_the.Method.FileOf(OldType)) }.Must()
-         .Satisfy(it => it.FirstSection.StartsWith("Renamed ") && it.FirstSection.Contains($"{_the.Method.Namespace}.{OldType} to {NewType}") && !it.OldFileExists);
+         .Satisfy(it => it.FirstSection.StartsWithOrdinal("Renamed ") && it.FirstSection.ContainsOrdinal($"{_the.Method.Namespace}.{OldType} to {NewType}") && !it.OldFileExists);
 
    [XF] public void the_renames_it_started_come_first_and_every_one_after_them_was_not_attempted() =>
-      _the.Sections.Must().Satisfy(it => it.SkipWhile(section => section.StartsWith("Renamed ")).All(section => section.StartsWith(NotAttempted)));
+      _the.Sections.Must().Satisfy(it => it.SkipWhile(section => section.StartsWithOrdinal("Renamed ")).All(section => section.StartsWithOrdinal(NotAttempted)));
 
    [XF] public void it_starts_renames_of_parameters_and_stops_before_the_last_parameter() =>
       _the.Started.Must().BeGreaterThan(1).BeLessThan(_the.Method.OldNames.Length + 1);
@@ -89,14 +90,14 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    sealed record Observed(string Answer, AMethodOfManyParameters Method, IReadOnlyList<string> Sections, string Text)
    {
       /// <summary>How many renames the batch started: the class's, then those of the first parameters.</summary>
-      public int Started => Sections.Count(it => it.StartsWith("Renamed "));
+      public int Started => Sections.Count(it => it.StartsWithOrdinal("Renamed "));
       public int ParametersRenamed => Started - 1;
 
       /// <summary>The line of <see cref="Text"/> that declares the method and its parameters.</summary>
       public string ParameterLine => Text.Split('\n')[AMethodOfManyParameters.Line - 1];
 
       public IReadOnlyList<JsonNode> SentAgainAsGiven =>
-         Sections.Where(it => it.StartsWith(NotAttempted)).Select(it => JsonNode.Parse(it[(it.IndexOf("Send it again as ", StringComparison.Ordinal) + "Send it again as ".Length)..])!).ToList();
+         Sections.Where(it => it.StartsWithOrdinal(NotAttempted)).Select(it => JsonNode.Parse(it[(it.IndexOfOrdinal("Send it again as ") + "Send it again as ".Length)..])!).ToList();
 
       public IReadOnlyList<SentAgainAtAPosition> SentAgain =>
          SentAgainAsGiven.Select(it => it.Deserialize<SentAgainAtAPosition>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!).ToList();
@@ -108,8 +109,8 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
       public SentAgainAtAPosition InTheRenamedFileAt(string name, string newName)
       {
          var lines = Text.Split('\n');
-         var line = Array.FindIndex(lines, it => it.Contains(name));
-         return new SentAgainAtAPosition(Method.FileOf(NewType), line + 1, lines[line].IndexOf(name, StringComparison.Ordinal) + 1, newName);
+         var line = Array.FindIndex(lines, it => it.ContainsOrdinal(name));
+         return new SentAgainAtAPosition(Method.FileOf(NewType), line + 1, lines[line].IndexOfOrdinal(name) + 1, newName);
       }
    }
 
@@ -117,13 +118,13 @@ public class When_a_batch_of_renames_runs_out_of_time(TheSandboxWithTheFixtureSo
    {
       var method = new AMethodOfManyParameters(sandbox, OldType, count: 95, ATupleElement, APositionalRecord);
       var original = method.Source(OldType, renamed: 0).Split('\n');
-      var pair = Array.FindIndex(original, it => it.Contains(ATupleElement));
+      var pair = Array.FindIndex(original, it => it.ContainsOrdinal(ATupleElement));
       object[] renames =
       [
          new { symbolName = $"{method.Namespace}.{OldType}", newName = NewType },
          .. method.Renames(),
          new { symbolName = $"{method.Namespace}.{OldType}.Sum", newName = "Total" },
-         new { filePath = method.File, line = pair + 1, column = original[pair].IndexOf("Second", StringComparison.Ordinal) + 1, newName = "Later" },
+         new { filePath = method.File, line = pair + 1, column = original[pair].IndexOfOrdinal("Second") + 1, newName = "Later" },
          new { symbolName = $"{method.Namespace}.{OldType}.Corner.Across", kind = "property", newName = "Sideways" },
          new { symbolName = "System.Math", kind = "type", newName = "Arithmetic" }
       ];

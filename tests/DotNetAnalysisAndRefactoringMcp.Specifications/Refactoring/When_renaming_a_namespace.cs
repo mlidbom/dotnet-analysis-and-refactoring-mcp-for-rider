@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -26,7 +27,7 @@ public class When_renaming_a_namespace(TheSandboxWithTheFixtureSolution sandbox)
    [XF] public void the_using_directive_of_the_namespace_is_renamed() => _the.Reading.Must().StartWith("using Shapes.Drawing.Calendars;");
    [XF] public void and_that_of_the_namespace_nested_in_it() => _the.Reading.Must().Contain("using Shapes.Drawing.Calendars.Seasons;");
    [XF] public void and_the_qualified_name() => _the.Reading.Must().Contain("public static Shapes.Drawing.Calendars.Almanac Qualified()");
-   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.Contains("0 diagnostics")));
+   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.ContainsOrdinal("0 diagnostics")));
 
    sealed record Observed(string Answer, string Almanac, string Season, string Reading, List<string> Errors);
 

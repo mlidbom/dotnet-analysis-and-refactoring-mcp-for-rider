@@ -209,7 +209,7 @@ public class FlowTool : IMcpTool
       var declText = decl.GetText();
       if(declText != null)
       {
-         var arrowIdx = declText.IndexOf("=>");
+         var arrowIdx = declText.IndexOf("=>", StringComparison.Ordinal);
          if(arrowIdx >= 0)
          {
             var exprText = declText.Substring(arrowIdx + 2).TrimEnd(';', ' ', '\n', '\r', '\t').Trim();
@@ -244,8 +244,8 @@ public class FlowTool : IMcpTool
          {
             if(!(child is IAccessorDeclaration accessor)) continue;
             var accText = accessor.GetText()?.TrimStart() ?? "";
-            var kind = accText.StartsWith("set")    ? "set"
-                       : accText.StartsWith("init") ? "init"
+            var kind = accText.StartsWith("set", StringComparison.Ordinal)    ? "set"
+                       : accText.StartsWith("init", StringComparison.Ordinal) ? "init"
                                                       : "get";
 
             var accBody = FindFirst<IBlock>(accessor);
@@ -258,7 +258,7 @@ public class FlowTool : IMcpTool
             {
                // Expression-bodied accessor
                var accDeclText = accessor.GetText();
-               var arrowIdx = accDeclText?.IndexOf("=>") ?? -1;
+               var arrowIdx = accDeclText?.IndexOf("=>", StringComparison.Ordinal) ?? -1;
                if(arrowIdx >= 0)
                {
                   var exprText = accDeclText.Substring(arrowIdx + 2).TrimEnd(';', ' ', '\n', '\r', '\t').Trim();
@@ -273,7 +273,7 @@ public class FlowTool : IMcpTool
          if(!described)
          {
             var propText = decl.GetText();
-            var arrowIdx = propText?.IndexOf("=>") ?? -1;
+            var arrowIdx = propText?.IndexOf("=>", StringComparison.Ordinal) ?? -1;
             if(arrowIdx >= 0)
             {
                var exprText = propText.Substring(arrowIdx + 2).TrimEnd(';', ' ', '\n', '\r', '\t').Trim();
@@ -388,7 +388,7 @@ public class FlowTool : IMcpTool
             {
                if(child is ICSharpStatement) break; // past labels
                var txt = child.GetText()?.Trim();
-               if(txt != null && (txt.StartsWith("case ") || txt.StartsWith("default")))
+               if(txt != null && (txt.StartsWith("case ", StringComparison.Ordinal) || txt.StartsWith("default", StringComparison.Ordinal)))
                   labels.Add(txt.TrimEnd(':'));
             }
 
@@ -451,7 +451,7 @@ public class FlowTool : IMcpTool
          foreach(var child in tryStmt.Children())
          {
             var childText = child.GetText()?.TrimStart();
-            if(childText != null && childText.StartsWith("finally"))
+            if(childText != null && childText.StartsWith("finally", StringComparison.Ordinal))
             {
                sb.Append(indent).Append("   finally →").Append('\n');
                var finallyBody = FindFirst<IBlock>(child);
@@ -794,7 +794,7 @@ public class FlowTool : IMcpTool
             var lfdText = lfd.GetText();
             if(lfdText != null)
             {
-               var arrowIdx = lfdText.IndexOf("=>");
+               var arrowIdx = lfdText.IndexOf("=>", StringComparison.Ordinal);
                if(arrowIdx >= 0)
                {
                   var exprText = lfdText.Substring(arrowIdx + 2).TrimEnd(';', ' ', '\n', '\r', '\t').Trim();
@@ -839,7 +839,7 @@ public class FlowTool : IMcpTool
       var declText = decl.GetText();
       if(declText != null)
       {
-         var arrowIdx = declText.IndexOf("=>");
+         var arrowIdx = declText.IndexOf("=>", StringComparison.Ordinal);
          if(arrowIdx >= 0)
          {
             var exprText = declText.Substring(arrowIdx + 2).TrimEnd(';', ' ', '\n', '\r', '\t').Trim();
@@ -1101,9 +1101,9 @@ public class FlowTool : IMcpTool
    static bool IsCompilerGenerated(IMethod method)
    {
       var name = method.ShortName;
-      if(name.StartsWith("$") || name.StartsWith("<")) return true;
-      if(name.StartsWith("get_") || name.StartsWith("set_") ||
-         name.StartsWith("add_") || name.StartsWith("remove_")) return true;
+      if(name.StartsWith("$", StringComparison.Ordinal) || name.StartsWith("<", StringComparison.Ordinal)) return true;
+      if(name.StartsWith("get_", StringComparison.Ordinal) || name.StartsWith("set_", StringComparison.Ordinal) ||
+         name.StartsWith("add_", StringComparison.Ordinal) || name.StartsWith("remove_", StringComparison.Ordinal)) return true;
       if(name == "op_Equality" || name == "op_Inequality") return true;
       return false;
    }
@@ -1179,7 +1179,7 @@ public class FlowTool : IMcpTool
 
       // Fallback: parse from text — find word before "in"
       var text = foreachStmt.GetText() ?? "";
-      var inIdx = text.IndexOf(" in ");
+      var inIdx = text.IndexOf(" in ", StringComparison.Ordinal);
       if(inIdx > 0)
       {
          var before = text.Substring(0, inIdx).TrimEnd();

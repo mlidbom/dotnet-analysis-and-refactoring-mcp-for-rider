@@ -36,7 +36,7 @@ sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog)
       if(row["healthFailed"] != null) return "Rider to report the solution's state, which it failed to";
       if((bool?)row["indexing"] != false) return "Rider to finish indexing it";
       if((string?)row.SelectToken("tools.build") == null || (string?)row.SelectToken("tools.host") != catalog.HostHash) return "Rider to serve the staged tools";
-      var generators = row.Property("sourceGeneratorsReady");
+      var generators = row.Property("sourceGeneratorsReady", StringComparison.Ordinal);
       if(generators == null) throw new InvalidOperationException("This managed Rider build does not report source generator readiness.");
       return generators.Value.Type == JTokenType.Null || (bool?)generators.Value == true
                 ? null

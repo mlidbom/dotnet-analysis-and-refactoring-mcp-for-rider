@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -30,7 +31,7 @@ public class When_moving_the_types_of_a_file_one_after_the_other(TheSandboxWithT
    ///   One run on 2026-11-15 waited the full 10 s for Rider to save the file after the second move, and noted it unsaved;
    ///   it didn't recur by hand. The note says how the file differed, which is what tells why.
    /// </summary>
-   [XF] public void neither_answer_says_rider_hadnt_saved_the_file() => _the.Answers.Must().Satisfy(it => it.All(answer => !answer.Contains("hadn't saved")));
+   [XF] public void neither_answer_says_rider_hadnt_saved_the_file() => _the.Answers.Must().Satisfy(it => it.All(answer => !answer.ContainsOrdinal("hadn't saved")));
 
    sealed record Observed(List<string> Answers, string File, string Errors);
 

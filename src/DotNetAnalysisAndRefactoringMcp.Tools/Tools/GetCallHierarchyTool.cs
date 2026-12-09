@@ -53,8 +53,8 @@ public class GetCallHierarchyTool : IMcpTool
 
    public object Execute(JObject arguments)
    {
-      var direction = arguments["direction"]?.ToString()?.Trim().ToLowerInvariant();
-      if(direction != "incoming" && direction != "outgoing")
+      var direction = EnumArgument.ValueOf(arguments["direction"]?.ToString(), "incoming", "outgoing");
+      if(direction == null)
          return new { error = "Provide 'direction' as either 'incoming' or 'outgoing'." };
 
       var maxDepth = arguments["maxDepth"]?.Value<int>() ?? 2;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using JetBrains.ProjectModel;
@@ -63,7 +64,7 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
          return new { error = "Could not get PSI tree for file" };
 
       var kindSet = !string.IsNullOrEmpty(kindsFilter)
-                       ? new HashSet<string>(kindsFilter.Split(',').Select(k => k.Trim().ToLowerInvariant()))
+                       ? new HashSet<string>(kindsFilter.Split(',').Select(k => k.Trim()), StringComparer.OrdinalIgnoreCase)
                        : null;
 
       // Collect property/event names to filter compiler-generated accessors
@@ -104,10 +105,10 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
                           if(element is IMethod accessorMethod)
                           {
                              var name = accessorMethod.ShortName;
-                             if((name.StartsWith("get_") || name.StartsWith("set_")) &&
+                             if((name.StartsWith("get_", StringComparison.Ordinal) || name.StartsWith("set_", StringComparison.Ordinal)) &&
                                 propertyNames.Contains(name.Substring(4)))
                                 return;
-                             if((name.StartsWith("add_") || name.StartsWith("remove_")) &&
+                             if((name.StartsWith("add_", StringComparison.Ordinal) || name.StartsWith("remove_", StringComparison.Ordinal)) &&
                                 eventNames.Contains(name.Substring(name.IndexOf('_') + 1)))
                                 return;
                           }
@@ -156,7 +157,7 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
             // Type declaration — top-level (no indent)
             sb.Append('\n');
             sb.Append(Signature.Of(sym.Element));
-            sb.Append(" :").Append(sym.Line.ToString()).Append('\n');
+            sb.Append(" :").Append(sym.Line.ToString(CultureInfo.InvariantCulture)).Append('\n');
             lastContainingType = sym.Element.ShortName;
          } else if(sym.ContainingType != null)
          {
@@ -170,12 +171,12 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
             }
 
             sb.Append("  ").Append(Signature.Of(sym.Element));
-            sb.Append(" :").Append(sym.Line.ToString()).Append('\n');
+            sb.Append(" :").Append(sym.Line.ToString(CultureInfo.InvariantCulture)).Append('\n');
          } else
          {
             // Top-level non-type (rare: delegates, etc.)
             sb.Append(Signature.Of(sym.Element));
-            sb.Append(" :").Append(sym.Line.ToString()).Append('\n');
+            sb.Append(" :").Append(sym.Line.ToString(CultureInfo.InvariantCulture)).Append('\n');
             lastContainingType = null;
          }
       }

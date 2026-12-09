@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving;
@@ -70,14 +71,14 @@ public abstract class APeerRiderWithASolutionOpen : IDisposable
 
    bool TheFirstSandboxListsTheSolution() =>
       Sandbox.McpServer.Health().GetProperty("solutions").EnumerateArray()
-             .Any(it => string.Equals(it.GetProperty("path").GetString(), SolutionPath, StringComparison.OrdinalIgnoreCase));
+             .Any(it => it.GetProperty("path").GetString().EqualsOrdinalIgnoreCase(SolutionPath));
 
    /// <summary>Through the first sandbox, as every call to the peer goes: as <c>TheSandboxWithTheFixtureSolution</c> waits for its own copy.</summary>
    void WaitUntilItResolves(string file)
    {
       var waiting = Stopwatch.StartNew();
       string answer;
-      while(!(answer = Sandbox.McpServer.CallTool("get_file_errors", new { filePath = file })).Contains("0 diagnostics"))
+      while(!(answer = Sandbox.McpServer.CallTool("get_file_errors", new { filePath = file })).ContainsOrdinal("0 diagnostics"))
       {
          if(waiting.Elapsed > HowLongResolvingMayTake)
             throw new TimeoutException($"The peer's {SolutionPath} still doesn't resolve after {HowLongResolvingMayTake}. get_file_errors answers for {file}: {answer}");

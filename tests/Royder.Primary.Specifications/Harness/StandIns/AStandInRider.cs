@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Compze.Internals.SystemCE;
 using Newtonsoft.Json.Linq;
 
 namespace Royder.Primary.Specifications.Harness.StandIns;
@@ -83,7 +84,7 @@ abstract class AStandInRider
       return result == null ? null : new JObject { ["jsonrpc"] = "2.0", ["id"] = call["id"], ["result"] = result };
    }
 
-   static bool PathsAreSame(string? path, string other) => string.Equals(path, other, StringComparison.OrdinalIgnoreCase);
+   static bool PathsAreSame(string? path, string other) => path.EqualsOrdinalIgnoreCase(other);
 
    static JObject ToolResult(string text, bool isError) => new()
    {

@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using static DotNetAnalysisAndRefactoringMcp.Specifications.TheFixtureSourceGenerator;
@@ -22,5 +23,5 @@ public class When_searching_for_generated_code(TheSandboxWithTheFixtureSolution 
    ///   Until 2026-11-26 every generated declaration was the same to the search, so it listed only the first it found.
    /// </summary>
    [XF] public void it_lists_each_generated_declaration_it_finds_in_its_generated_file() =>
-      _found.Must().Satisfy(it => it.Contains($"{FileNamed("Ruler.g.cs")}:4") && it.Contains($"{FileNamed("Ruler.g.cs")}:10"));
+      _found.Must().Satisfy(it => it.ContainsOrdinal($"{FileNamed("Ruler.g.cs")}:4") && it.ContainsOrdinal($"{FileNamed("Ruler.g.cs")}:10"));
 }

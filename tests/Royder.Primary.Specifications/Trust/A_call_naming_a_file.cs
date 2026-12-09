@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Royder.Primary.Specifications.Harness;
@@ -20,7 +21,7 @@ public class A_call_naming_a_file : APrimaryWithStandInRiders
 
    /// <summary>Whether <see cref="Answer"/> refuses the file in <paramref name="checkout"/>, naming the trusted repositories and folders.</summary>
    private protected Func<ToolAnswer, bool> RefusedAsUntrusted(string checkout) =>
-      it => it.IsError && it.Text.Contains($"and {GitRepositories.FileIn(checkout)} is in none of them: "
+      it => it.IsError && it.Text.ContainsOrdinal($"and {GitRepositories.FileIn(checkout)} is in none of them: "
                                          + $"{Repositories.Named}, every main Git checkout directly in {Repositories.FolderOfRepositories}.");
 
    public class in_a_main_checkout_its_settings_name : A_call_naming_a_file

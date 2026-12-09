@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -18,8 +19,8 @@ public class When_asking_for_the_call_hierarchy_of_an_overloaded_method(TheSandb
    readonly string _calleesOfTheThreeColorOverload = sandbox.McpServer.CallTool("get_call_hierarchy", new { filePath = sandbox.PathOf("Shapes/Palette.Mixing.cs"), line = 7, column = 17, direction = "outgoing" });
 
    [XF] public void by_name_it_gives_a_tree_for_every_overload_named_by_its_parameters() =>
-      _callersByName.Must().Satisfy(it => it.Contains("\nShapes.Palette.Mix(first:string, second:string)  Shapes\\Palette.Mixing.cs:5\n")
-                                       && it.Contains("\nShapes.Palette.Mix(first:string, second:string, third:string)  Shapes\\Palette.Mixing.cs:7"));
+      _callersByName.Must().Satisfy(it => it.ContainsOrdinal("\nShapes.Palette.Mix(first:string, second:string)  Shapes\\Palette.Mixing.cs:5\n")
+                                       && it.ContainsOrdinal("\nShapes.Palette.Mix(first:string, second:string, third:string)  Shapes\\Palette.Mixing.cs:7"));
 
    [XF] public void a_caller_that_is_an_overload_says_which_one() =>
       _callersOfTheTwoColorOverload.Must().Contain("\n  Shapes.Palette.Mix(first:string, second:string, third:string)  Shapes\\Palette.Mixing.cs:7\n    7: public string Mix(string first, string second, string third) => Mix(Mix(first, second), third);");

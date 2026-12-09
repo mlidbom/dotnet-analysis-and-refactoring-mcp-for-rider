@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -17,12 +18,12 @@ public class When_asking_for_a_type_declared_in_parts(TheSandboxWithTheFixtureSo
    readonly string _allDeclarations = sandbox.McpServer.CallTool("get_symbol_source", new { symbolName = "Shapes.Palette", allDeclarations = true });
 
    [XF] public void its_source_is_the_part_in_the_file_named_after_it() =>
-      _source.Must().Satisfy(it => it.Contains("Palette.cs") && !it.Contains("Palette.Mixing.cs"));
+      _source.Must().Satisfy(it => it.ContainsOrdinal("Palette.cs") && !it.ContainsOrdinal("Palette.Mixing.cs"));
 
    [XF] public void its_definition_is_the_part_in_the_file_named_after_it() =>
-      _definition.Must().Satisfy(it => it.Contains(@"Shapes\Palette.cs:") && !it.Contains("Palette.Mixing.cs"));
+      _definition.Must().Satisfy(it => it.ContainsOrdinal(@"Shapes\Palette.cs:") && !it.ContainsOrdinal("Palette.Mixing.cs"));
 
    [XF] public void all_its_declarations_start_with_the_part_in_the_file_named_after_it() =>
-      _allDeclarations.Must().Satisfy(it => it.IndexOf("Palette.cs", StringComparison.Ordinal) < it.IndexOf("Palette.Mixing.cs", StringComparison.Ordinal)
-                                         && it.Contains("Palette.Mixing.cs"));
+      _allDeclarations.Must().Satisfy(it => it.IndexOfOrdinal("Palette.cs") < it.IndexOfOrdinal("Palette.Mixing.cs")
+                                         && it.ContainsOrdinal("Palette.Mixing.cs"));
 }

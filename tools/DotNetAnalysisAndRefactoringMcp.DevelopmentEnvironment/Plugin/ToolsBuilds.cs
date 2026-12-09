@@ -1,4 +1,5 @@
 using System.Globalization;
+using Compze.Internals.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 
@@ -53,6 +54,6 @@ public sealed class ToolsBuilds
 
    IEnumerable<string> Builds() =>
       Directory.Exists(Folder)
-         ? Directory.GetDirectories(Folder).Where(it => !it.EndsWith(IncompleteSuffix, StringComparison.Ordinal)).Order(StringComparer.Ordinal)
+         ? Directory.GetDirectories(Folder).Where(it => !it.EndsWithOrdinal(IncompleteSuffix)).Order(StringComparer.Ordinal)
          : [];
 }

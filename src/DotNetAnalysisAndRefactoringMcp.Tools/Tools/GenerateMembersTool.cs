@@ -83,11 +83,8 @@ public class GenerateMembersTool : IMcpWriteTool, IMcpEditTool
       if(string.IsNullOrEmpty(kindArg))
          return new { error = "Missing required argument 'kind'. Use one of: 'constructor', 'equality-members'." };
 
-      var normalizedKind = kindArg.ToLowerInvariant();
-      if(normalizedKind != "implement-interface" &&
-         normalizedKind != "override-members" &&
-         normalizedKind != "constructor" &&
-         normalizedKind != "equality-members")
+      var kind = EnumArgument.ValueOf(kindArg, "implement-interface", "override-members", "constructor", "equality-members");
+      if(kind == null)
          return new { error = $"Unknown kind '{kindArg}'. Use one of: 'constructor', 'equality-members'." };
 
       // Resolve the target symbol (by name or by position).
@@ -109,7 +106,7 @@ public class GenerateMembersTool : IMcpWriteTool, IMcpEditTool
       var targetName = PsiHelpers.GetQualifiedName(typeElement);
 
       // A failure reaches the host's boundary, which answers with the error and logs it.
-      switch(normalizedKind)
+      switch(kind)
       {
          case "constructor":
             return GenerateConstructor(typeElement, targetName, kindArg, arguments["memberNames"]);
@@ -463,7 +460,7 @@ public class GenerateMembersTool : IMcpWriteTool, IMcpEditTool
       if(string.IsNullOrEmpty(memberName)) return "p" + index;
 
       var name = memberName;
-      if(name.StartsWith("m_") && name.Length > 2) name = name.Substring(2);
+      if(name.StartsWith("m_", StringComparison.Ordinal) && name.Length > 2) name = name.Substring(2);
       name = name.TrimStart('_');
       if(name.Length == 0) return "p" + index;
 

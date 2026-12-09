@@ -116,7 +116,7 @@ sealed class DocComment
       for(var lineIndex = site.Line - 2; lineIndex >= 0; lineIndex--)
       {
          var trimmed = fileLines[lineIndex].TrimStart();
-         if(trimmed.StartsWith("///"))
+         if(trimmed.StartsWith("///", StringComparison.Ordinal))
             docLines.Insert(0, trimmed.Substring(3));
          else if(!IsBlankOrAnAttributeBelowTheComment(trimmed))
             break;
@@ -124,7 +124,7 @@ sealed class DocComment
 
       return docLines;
 
-      bool IsBlankOrAnAttributeBelowTheComment(string line) => string.IsNullOrWhiteSpace(line) || (docLines.Count == 0 && line.StartsWith("["));
+      bool IsBlankOrAnAttributeBelowTheComment(string line) => string.IsNullOrWhiteSpace(line) || (docLines.Count == 0 && line.StartsWith("[", StringComparison.Ordinal));
    }
 
    /// <summary>

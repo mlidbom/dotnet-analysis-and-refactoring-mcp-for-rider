@@ -1,3 +1,5 @@
+using Compze.Internals.SystemCE;
+
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.Refactoring;
 
 /// <summary>
@@ -64,5 +66,5 @@ sealed class AMethodOfManyParameters
    }
 
    /// <summary>The 1-based column of the first <paramref name="name"/> in <paramref name="line"/>: where the parameter is declared.</summary>
-   public static int ColumnOf(string line, string name) => line.IndexOf($"int {name}", StringComparison.Ordinal) + "int ".Length + 1;
+   public static int ColumnOf(string line, string name) => line.IndexOfOrdinal($"int {name}") + "int ".Length + 1;
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
 using Compze.Threading.Tasks;
 
@@ -36,7 +37,7 @@ sealed record RegisteredWorktree(string Root, string GitDirectory, string Genera
    static RegisteredWorktree? LinkedWorktree(string root, string marker, TrustedRepositories trusted)
    {
       var pointer = File.ReadAllText(marker).Trim();
-      if(!pointer.StartsWith("gitdir: ", StringComparison.Ordinal)) return null;
+      if(!pointer.StartsWithOrdinal("gitdir: ")) return null;
       var admin = Path.GetFullPath(pointer[8..], root);
       var backPointer = Path.Combine(admin, "gitdir");
       var common = Path.GetFullPath(File.ReadAllText(Path.Combine(admin, "commondir")).Trim(), admin);
@@ -46,7 +47,7 @@ sealed record RegisteredWorktree(string Root, string GitDirectory, string Genera
       return new(Path.GetDirectoryName(registeredMarker)!, admin, WindowsFileIdentity.Read(marker) + "/" + WindowsFileIdentity.Read(backPointer));
    }
 
-   public static bool SamePath(string? first, string second) => string.Equals(first, second, StringComparison.OrdinalIgnoreCase);
+   public static bool SamePath(string? first, string second) => first.EqualsOrdinalIgnoreCase(second);
 
    public async Task<string> SolutionFor(IReadOnlyList<string> paths, string? explicitSolution, CancellationToken cancellation)
    {

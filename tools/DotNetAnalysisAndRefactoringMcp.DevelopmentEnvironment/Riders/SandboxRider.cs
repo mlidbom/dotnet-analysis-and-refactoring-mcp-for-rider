@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.Json;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Desktops;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords;
@@ -266,7 +268,7 @@ public sealed class SandboxRider
    {
       Environment.SetEnvironmentVariable("RIDER_PROPERTIES", Path.Combine(_root, "idea.properties"));
       Environment.SetEnvironmentVariable("RIDER_VM_OPTIONS", JvmOptionsFile);
-      Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT", McpPort.ToString());
+      Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT", McpPort.ToString(CultureInfo.InvariantCulture));
       Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_TOOLS", Tools.Folder);
       return desktop.Start(_rider.Launcher, solution is null ? [] : [solution]);
    }
@@ -288,8 +290,8 @@ public sealed class SandboxRider
    {
       if(!File.Exists(ProcessFile)) return null;
       var recorded = File.ReadAllText(ProcessFile).Split(';');
-      var process = Process.GetProcesses().FirstOrDefault(it => it.Id == int.Parse(recorded[0]));
-      return process is not null && process.StartTime.Ticks == long.Parse(recorded[1]) ? process : null;
+      var process = Process.GetProcesses().FirstOrDefault(it => it.Id == int.Parse(recorded[0], CultureInfo.InvariantCulture));
+      return process is not null && process.StartTime.Ticks == long.Parse(recorded[1], CultureInfo.InvariantCulture) ? process : null;
    }
 
    /// <summary>The sandbox's windows apart from its splash screen, on the calling thread's desktop.</summary>
@@ -307,7 +309,7 @@ public sealed class SandboxRider
       using var document = JsonDocument.Parse(health);
       // A peer that doesn't answer is listed without "indexing", as unreachable.
       return document.RootElement.GetProperty("solutions").EnumerateArray()
-                     .Any(it => string.Equals(it.GetProperty("path").GetString(), solution, StringComparison.OrdinalIgnoreCase)
+                     .Any(it => it.GetProperty("path").GetString().EqualsOrdinalIgnoreCase(solution)
                              && it.TryGetProperty("indexing", out var indexing) && !indexing.GetBoolean());
    }
 

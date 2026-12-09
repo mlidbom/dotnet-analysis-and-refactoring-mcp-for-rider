@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Compze.Internals.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -34,7 +35,7 @@ public sealed class ServerEvents : IDisposable
    {
       var deadline = DateTime.UtcNow + timeout;
       while(DateTime.UtcNow < deadline)
-         if(_lines.TryTake(out var line, deadline - DateTime.UtcNow) && line.Contains(text, StringComparison.Ordinal))
+         if(_lines.TryTake(out var line, deadline - DateTime.UtcNow) && line.ContainsOrdinal(text))
             return true;
       return false;
    }

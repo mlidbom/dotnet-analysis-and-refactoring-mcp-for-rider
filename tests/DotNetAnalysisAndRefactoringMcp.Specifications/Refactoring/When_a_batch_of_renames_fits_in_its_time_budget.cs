@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -20,10 +21,10 @@ public class When_a_batch_of_renames_fits_in_its_time_budget(TheSandboxWithTheFi
       File.ReadAllText(_the.Method.File).Must().Be(_the.Method.Source(Type, renamed: 20));
 
    [XF] public void the_answer_says_each_rename_was_made() =>
-      _the.Answer.Split('\n').Count(it => it.StartsWith("Renamed parameter ")).Must().Be(20);
+      _the.Answer.Split('\n').Count(it => it.StartsWithOrdinal("Renamed parameter ")).Must().Be(20);
 
    [XF] public void no_rename_is_left_not_attempted() =>
-      _the.Answer.Must().Satisfy(it => !it.Contains("Not attempted") && !it.Contains("The batch stopped"));
+      _the.Answer.Must().Satisfy(it => !it.ContainsOrdinal("Not attempted") && !it.ContainsOrdinal("The batch stopped"));
 
    static (string, AMethodOfManyParameters) Rename(TheSandboxWithTheFixtureSolution sandbox)
    {

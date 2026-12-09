@@ -9,7 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Compze.Threading.Interprocess" Version="0.7.0-alpha" />
+    <PackageReference Include="Compze.Threading.Interprocess" Version="0.24.1-alpha" />
+    <PackageReference Include="Compze.Internals.SystemCE" Version="0.23.0-internal" />
     <PackageReference Include="Vanara.PInvoke.User32" Version="5.0.8" />
   </ItemGroup>
 

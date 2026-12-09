@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -53,8 +54,8 @@ class MemberListing
    {
       if(member is not IMethod) return false;
       var name = member.ShortName;
-      return (name.StartsWith("get_") || name.StartsWith("set_")) && _propertyNames.Contains(name.Substring(4))
-          || (name.StartsWith("add_") || name.StartsWith("remove_")) && _eventNames.Contains(name.Substring(name.IndexOf('_') + 1));
+      return (name.StartsWith("get_", StringComparison.Ordinal) || name.StartsWith("set_", StringComparison.Ordinal)) && _propertyNames.Contains(name.Substring(4))
+          || (name.StartsWith("add_", StringComparison.Ordinal) || name.StartsWith("remove_", StringComparison.Ordinal)) && _eventNames.Contains(name.Substring(name.IndexOf('_') + 1));
    }
 
    /// <summary>
@@ -70,7 +71,7 @@ class MemberListing
       var name = member.ShortName;
 
       // Skip any $-prefixed members (compiler internals)
-      if(name.StartsWith("$") || name.StartsWith("<"))
+      if(name.StartsWith("$", StringComparison.Ordinal) || name.StartsWith("<", StringComparison.Ordinal))
          return member.GetDeclarations().Count == 0;
 
       // Equality operators are always compiler-generated on records

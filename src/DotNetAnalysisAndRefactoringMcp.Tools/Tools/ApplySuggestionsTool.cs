@@ -142,9 +142,10 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
       var idFilter = ParseCsv(arguments["inspectionIds"]?.ToString());
       var applyAll = arguments["all"]?.Value<bool>() ?? false;
       var dryRun = arguments["dryRun"]?.Value<bool>() ?? false;
-      var scopeName = arguments["scope"]?.ToString()?.Trim().ToLowerInvariant() ?? "file";
-      if(scopeName is not ("file" or "folder" or "project" or "solution"))
-         return new { error = $"scope is 'file', 'folder', 'project' or 'solution', not '{scopeName}'" };
+      var givenScope = arguments["scope"]?.ToString() ?? "file";
+      var scopeName = EnumArgument.ValueOf(givenScope, "file", "folder", "project", "solution");
+      if(scopeName == null)
+         return new { error = $"scope is 'file', 'folder', 'project' or 'solution', not '{givenScope.Trim()}'" };
 
       if(idFilter == null && !applyAll)
          return await execution.Read(() => ListApplicable(filePath)).ConfigureAwait(false);

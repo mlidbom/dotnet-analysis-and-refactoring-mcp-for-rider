@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -70,7 +72,7 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
          _solutionFolder = Path.Combine(sandbox.SolutionsFolder, SolutionName);
          FixtureSolutionCopy.MakeIn(_solutionFolder);
          _times.Took("making the fixture solution's copy");
-         Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString());
+         Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString(CultureInfo.InvariantCulture));
          // A specification's call may hold Rider's main thread, and have a shorter timeout, by its _meta.
          Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS", "allowed");
          sandbox.Start(PathOf(SolutionFile));
@@ -166,7 +168,7 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
       var deadline = DateTime.UtcNow.AddMinutes(2);
       var drawing = PathOf("Shapes.Drawing/Drawing.cs");
       string answer;
-      while(!(answer = McpServer.CallTool("get_file_errors", new { filePath = drawing })).Contains("0 diagnostics"))
+      while(!(answer = McpServer.CallTool("get_file_errors", new { filePath = drawing })).ContainsOrdinal("0 diagnostics"))
       {
          if(DateTime.UtcNow > deadline) throw new TimeoutException($"The fixture solution still doesn't resolve after two minutes. get_file_errors answers: {answer}");
          Thread.Sleep(500);

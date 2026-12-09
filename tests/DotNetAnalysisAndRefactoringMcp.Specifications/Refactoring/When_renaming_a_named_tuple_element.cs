@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -31,8 +32,8 @@ public class When_renaming_a_named_tuple_element(TheSandboxWithTheFixtureSolutio
    {
       var file = sandbox.PathOf("Shapes.Drawing/Lookups/NameLookup.cs");
       var lines = File.ReadAllLines(file);
-      var line = Array.FindIndex(lines, it => it.Contains("string? Name) Find("));
-      var answer = sandbox.McpServer.CallTool("rename_symbol", new { filePath = file, line = line + 1, column = lines[line].IndexOf("Name)", StringComparison.Ordinal) + 1, newName = "Title" });
+      var line = Array.FindIndex(lines, it => it.ContainsOrdinal("string? Name) Find("));
+      var answer = sandbox.McpServer.CallTool("rename_symbol", new { filePath = file, line = line + 1, column = lines[line].IndexOfOrdinal("Name)") + 1, newName = "Title" });
       return new Observed(answer, File.ReadAllText(file), sandbox.McpServer.CallTool("get_file_errors", new { filePath = file }));
    }
 }

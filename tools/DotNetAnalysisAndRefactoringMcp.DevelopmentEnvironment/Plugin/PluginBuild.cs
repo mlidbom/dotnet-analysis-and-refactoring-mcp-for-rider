@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
@@ -56,7 +57,7 @@ public sealed class PluginBuild
    /// </summary>
    string FrontendJarFile =>
       Directory.GetFiles(Path.Combine(_repositoryRoot, "rider-plugin", "build", "libs"), Host + "-*.jar")
-               .Where(it => !it.EndsWith("-base.jar", StringComparison.Ordinal) && !it.EndsWith("-instrumented.jar", StringComparison.Ordinal))
+               .Where(it => !it.EndsWithOrdinal("-base.jar") && !it.EndsWithOrdinal("-instrumented.jar"))
                .OrderByDescending(File.GetLastWriteTimeUtc)
                .First();
 

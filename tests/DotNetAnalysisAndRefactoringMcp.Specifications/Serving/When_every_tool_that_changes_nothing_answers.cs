@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -18,7 +19,7 @@ public class When_every_tool_that_changes_nothing_answers(TheSandboxWithTheFixtu
    ///   indented JSON, ended lines with a carriage return and a line feed; the rest with a line feed alone.
    /// </summary>
    [XF] public void no_answer_holds_a_carriage_return() =>
-      _answers.Where(it => it.Text.Contains('\r')).Select(it => it.Call).ToList().Must().Satisfy(it => it.Count == 0);
+      _answers.Where(it => it.Text.ContainsOrdinal('\r')).Select(it => it.Call).ToList().Must().Satisfy(it => it.Count == 0);
 
    static IReadOnlyList<ToolAnswer> AnswersOfEveryTool(TheSandboxWithTheFixtureSolution sandbox)
    {

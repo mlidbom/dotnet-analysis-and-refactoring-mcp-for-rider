@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using JetBrains.ProjectModel;
@@ -72,7 +73,7 @@ public class GetSolutionStructureTool : IMcpTool
 
          // File count
          var fileCount = project.GetAllProjectFiles().Count();
-         sb.Append("  files: ").Append(fileCount.ToString()).Append('\n');
+         sb.Append("  files: ").Append(fileCount.ToString(CultureInfo.InvariantCulture)).Append('\n');
 
          // File list (optional)
          if(includeFiles)

@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -25,8 +26,8 @@ public class When_finding_the_usages_of_an_extension_block_member(TheSandboxWith
    [XF] public void a_method_asked_at_its_declaration_has_its_call() => _methodAtItsDeclaration.Must().Contain(TheCallOfGrown);
 
    [XF] public void a_property_has_its_reads_inside_the_block_and_outside_it() =>
-      _property.Must().Satisfy(it => it.Contains("\n  17: public Circle Grown(double by) => new(circle.Diameter / 2 + by);")
-                                  && it.Contains("\n  8: public static double WidthOf(Circle circle) => circle.Diameter;"));
+      _property.Must().Satisfy(it => it.ContainsOrdinal("\n  17: public Circle Grown(double by) => new(circle.Diameter / 2 + by);")
+                                  && it.ContainsOrdinal("\n  8: public static double WidthOf(Circle circle) => circle.Diameter;"));
 
    [XF] public void a_methods_incoming_call_tree_lists_the_method_that_calls_it() =>
       _callersOfTheMethod.Must().Contain("\n  Shapes.Drawing.Growing.Enlargements.WithAMargin  Shapes.Drawing\\Growing\\Enlargements.cs:6\n    6: public static Circle WithAMargin(Circle circle) => circle.Grown(1);");

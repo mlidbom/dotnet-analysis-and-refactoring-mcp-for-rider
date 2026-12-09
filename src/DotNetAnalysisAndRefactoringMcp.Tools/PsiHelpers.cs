@@ -17,6 +17,7 @@ using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.Util.dataStructures.TypedIntrinsics;
 using JetBrains.Util.Logging;
 using JetBrains.ReSharper.Psi.Modules;
+using DotNetAnalysisAndRefactoringMcp.Tools;
 
 namespace DotNetAnalysisAndRefactoringMcp;
 
@@ -464,8 +465,8 @@ public static class PsiHelpers
       if(Math.Abs(wanted.Length - candidate.Length) > budget)
          return -1;
 
-      var a = wanted.ToLowerInvariant();
-      var b = candidate.ToLowerInvariant();
+      var a = wanted.ToUpperInvariant();
+      var b = candidate.ToUpperInvariant();
       var previous = new int[b.Length + 1];
       var current = new int[b.Length + 1];
       for(var j = 0; j <= b.Length; j++)
@@ -510,7 +511,7 @@ public static class PsiHelpers
 
    static bool MatchesKind(IDeclaredElement element, string kind)
    {
-      switch(kind.ToLowerInvariant())
+      switch(EnumArgument.ValueOf(kind, "type", "method", "property", "field", "event"))
       {
          case "type": return element is ITypeElement;
          case "method":

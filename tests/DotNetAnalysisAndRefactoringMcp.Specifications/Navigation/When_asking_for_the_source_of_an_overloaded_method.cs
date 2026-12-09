@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -18,8 +19,8 @@ public class When_asking_for_the_source_of_an_overloaded_method(TheSandboxWithTh
    readonly string _source = sandbox.McpServer.CallTool("get_symbol_source", new { symbolName = "Shapes.Palette.Mix" });
 
    [XF] public void all_its_declarations_are_every_overload() =>
-      _allDeclarations.Must().Satisfy(it => it.Contains(TheTwoParameterOverload) && it.Contains(TheThreeParameterOverload));
+      _allDeclarations.Must().Satisfy(it => it.ContainsOrdinal(TheTwoParameterOverload) && it.ContainsOrdinal(TheThreeParameterOverload));
 
    [XF] public void its_source_is_one_overload_and_says_how_many_there_are() =>
-      _source.Must().Satisfy(it => it.Contains(TheTwoParameterOverload) != it.Contains(TheThreeParameterOverload) && it.Contains("One of 2 overloads of Shapes.Palette.Mix"));
+      _source.Must().Satisfy(it => it.ContainsOrdinal(TheTwoParameterOverload) != it.ContainsOrdinal(TheThreeParameterOverload) && it.ContainsOrdinal("One of 2 overloads of Shapes.Palette.Mix"));
 }

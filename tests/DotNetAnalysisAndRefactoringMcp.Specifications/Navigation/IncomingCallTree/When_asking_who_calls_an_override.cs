@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -20,5 +21,5 @@ public class When_asking_who_calls_an_override(TheSandboxWithTheFixtureSolution 
       _answer.Must().Contain("\n  Shapes.Drawing.Sketch.Draw  Shapes.Drawing\\Sketch.cs:17  (through Shapes.Drawing.Sketch.Describe)\n    22: return $\"{nameof(");
 
    [XF] public void it_leaves_out_its_own_call_through_base_which_never_runs_it() =>
-      _answer.Must().Satisfy(it => !it.Contains("\n  Shapes.Drawing.DetailedSketch.Describe  "));
+      _answer.Must().Satisfy(it => !it.ContainsOrdinal("\n  Shapes.Drawing.DetailedSketch.Describe  "));
 }

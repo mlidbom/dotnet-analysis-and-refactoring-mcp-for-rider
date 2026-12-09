@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
@@ -38,8 +39,8 @@ public class When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadl
    }
 
    [XF] public void the_answer_says_it_may_still_land_in_the_files_that_declare_or_use_the_symbol_at_any_time_as_Royder_never_ends_an_ordinary_Rider() =>
-      _answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Rider began this edit and is still applying it")
-                                && it.Text.Contains("It may still land, in any file it changes, such as those that declare or use Shapes.Circle, at any time: Royder never ends an ordinary Rider."));
+      _answer.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal("Rider began this edit and is still applying it")
+                                && it.Text.ContainsOrdinal("It may still land, in any file it changes, such as those that declare or use Shapes.Circle, at any time: Royder never ends an ordinary Rider."));
 
    public class and_the_desktop_Rider_then_answers_that_it_renamed_the_symbol : When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadline
    {
@@ -60,8 +61,8 @@ public class When_an_edit_is_still_being_applied_in_a_desktop_Rider_at_the_deadl
          }
 
          [XF] public void its_answer_tells_in_a_block_of_its_own_what_the_desktop_Rider_answered() =>
-            _nextAnswer[1].Must().Satisfy(it => it.StartsWith("What became of the rename_symbol call that Royder answered at ")
-                                             && it.EndsWith(", while Rider was still applying its edit: Renamed sealed class Shapes.Circle to Disk."));
+            _nextAnswer[1].Must().Satisfy(it => it.StartsWithOrdinal("What became of the rename_symbol call that Royder answered at ")
+                                             && it.EndsWithOrdinal(", while Rider was still applying its edit: Renamed sealed class Shapes.Circle to Disk."));
 
          [XF] public void the_private_Rider_is_not_ended() => PrivateRider.EndedAtOnce.Must().Be(0);
       }

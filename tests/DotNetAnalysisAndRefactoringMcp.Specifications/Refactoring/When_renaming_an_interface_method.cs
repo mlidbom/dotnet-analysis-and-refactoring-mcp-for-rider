@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -27,11 +28,11 @@ public class When_renaming_an_interface_method(TheSandboxWithTheFixtureSolution 
    [XF] public void and_its_abstract_implementation() => _the.Files["Segment.cs"].Must().Contain("public abstract double Extent();");
    [XF] public void and_the_override_of_that() => _the.Files["StraightSegment.cs"].Must().Contain("public override double Extent() =>");
    [XF] public void and_the_call() => _the.Files["Route.cs"].Must().Contain("it.Extent()");
-   [XF] public void and_the_see_crefs_that_name_it() => _the.Files.Must().Satisfy(it => it["Segment.cs"].Contains("<see cref=\"IMeasured.Extent\"/>") && it["Route.cs"].Contains("<see cref=\"IMeasured.Extent\"/>"));
+   [XF] public void and_the_see_crefs_that_name_it() => _the.Files.Must().Satisfy(it => it["Segment.cs"].ContainsOrdinal("<see cref=\"IMeasured.Extent\"/>") && it["Route.cs"].ContainsOrdinal("<see cref=\"IMeasured.Extent\"/>"));
    [XF] public void not_the_unrelated_method_of_the_same_name() => _the.Files["Rope.cs"].Must().Contain("public double Length() =>");
    [XF] public void it_lists_the_files_it_changed() => _the.Answer.Must().Satisfy(it => Changed.All(it.Contains));
    [XF] public void not_the_file_it_left_alone() => _the.Answer.Must().NotContain("Rope.cs");
-   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.Contains("0 diagnostics")));
+   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.ContainsOrdinal("0 diagnostics")));
 
    sealed record Observed(string Answer, Dictionary<string, string> Files, List<string> Errors);
 

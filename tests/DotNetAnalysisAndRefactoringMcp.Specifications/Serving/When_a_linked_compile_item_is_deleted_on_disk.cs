@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -18,7 +19,7 @@ public class When_a_linked_compile_item_is_deleted_on_disk(TheSandboxWithTheFixt
          var first = ReadOtherFile();
          var later = ReadOtherFile();
          later.Must().Contain("DrawingStencil");
-         later.Must().Satisfy(it => !it.Contains("StencilPattern.cs"));
+         later.Must().Satisfy(it => !it.ContainsOrdinal("StencilPattern.cs"));
          first.Must().Contain("StencilPattern.cs");
          first.Must().Contain("deleted on disk");
          first.Must().Contain("still in Rider's project model");

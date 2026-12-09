@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Warnings;
@@ -84,7 +85,7 @@ public sealed partial class WarningsOfEverySproj
       var seen = new HashSet<string>(StringComparer.Ordinal);
       if(File.Exists(warningsTheBuildReported))
       {
-         foreach(var line in File.ReadLines(warningsTheBuildReported).Where(it => it.Contains(": warning ", StringComparison.Ordinal)))
+         foreach(var line in File.ReadLines(warningsTheBuildReported).Where(it => it.ContainsOrdinal(": warning ")))
             Add(Warning.FromTheLine(line.Trim()));
       }
 

@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Xunit;
@@ -38,7 +39,7 @@ public class When_a_call_names_a_file_of_a_project_both_solutions_list(TheSandbo
       [XF] public void the_peers_solution_answers_it_finding_the_usages_in_Shapes() => _answer.Must().Contain("ShapeExtensions.cs");
 
       [XF] public void the_peers_solution_answers_it_finding_none_in_Shapes_Drawing_which_it_does_not_list() =>
-         _answer.Must().Satisfy(it => !it.Contains("Shapes.Drawing"));
+         _answer.Must().Satisfy(it => !it.ContainsOrdinal("Shapes.Drawing"));
    }
 
    public class and_the_repository_names_a_solution_that_does_not_exist : When_a_call_names_a_file_of_a_project_both_solutions_list

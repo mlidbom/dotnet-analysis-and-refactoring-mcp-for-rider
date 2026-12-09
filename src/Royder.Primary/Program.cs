@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Connections;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -9,7 +10,7 @@ using Compze.Threading.Tasks;
 using var http = PrimaryServices.RiderClient();
 if(args is ["capture-catalog", var port, var build, var file])
 {
-   await ToolCatalog.Capture(new RiderEndpoint(http, int.Parse(port)), build, file, CancellationToken.None).caf();
+   await ToolCatalog.Capture(new RiderEndpoint(http, int.Parse(port, CultureInfo.InvariantCulture)), build, file, CancellationToken.None).caf();
    return 0;
 }
 if(args is ["stop", var stopSettings])

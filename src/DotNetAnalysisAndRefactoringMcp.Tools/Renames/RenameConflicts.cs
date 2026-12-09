@@ -59,6 +59,15 @@ sealed class RenameConflicts
    string LineOf(IConflict conflict, bool? isValid)
    {
       var description = _unreadable.Read(() => "a conflict's description", () => conflict.Description) ?? "[its description couldn't be read]";
-      return $"{conflict.Severity.ToString().ToLowerInvariant()} conflict: {description}{(isValid == false ? " [no longer valid]" : "")}";
+      return $"{Name(conflict.Severity)} conflict: {description}{(isValid == false ? " [no longer valid]" : "")}";
    }
+
+   /// <summary>The word the answer says <paramref name="severity"/> by: <c>error</c> or <c>warning</c>.</summary>
+   static string Name(ConflictSeverity severity) =>
+      severity switch
+      {
+         ConflictSeverity.Error   => "error",
+         ConflictSeverity.Warning => "warning",
+         _                        => severity.ToString()
+      };
 }

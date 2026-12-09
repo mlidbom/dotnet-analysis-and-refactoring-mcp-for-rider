@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -19,8 +20,8 @@ public class When_finding_the_implementations_of_an_overloaded_method(TheSandbox
    readonly string _atTheShareOverload = sandbox.McpServer.CallTool("find_implementations", new { filePath = sandbox.PathOf("Shapes/IBlender.cs"), line = 8, column = 10 });
 
    [XF] public void by_name_it_finds_the_implementations_of_every_overload() =>
-      _byName.Must().Satisfy(it => it.Contains("2 overloads of Shapes.IBlender.Blend") && it.Contains(TheTwoColorImplementation) && it.Contains(TheShareImplementation));
+      _byName.Must().Satisfy(it => it.ContainsOrdinal("2 overloads of Shapes.IBlender.Blend") && it.ContainsOrdinal(TheTwoColorImplementation) && it.ContainsOrdinal(TheShareImplementation));
 
    [XF] public void at_a_position_it_finds_those_of_the_overload_there() =>
-      _atTheShareOverload.Must().Satisfy(it => !it.Contains("overloads") && it.Contains(TheShareImplementation) && !it.Contains(TheTwoColorImplementation));
+      _atTheShareOverload.Must().Satisfy(it => !it.ContainsOrdinal("overloads") && it.ContainsOrdinal(TheShareImplementation) && !it.ContainsOrdinal(TheTwoColorImplementation));
 }

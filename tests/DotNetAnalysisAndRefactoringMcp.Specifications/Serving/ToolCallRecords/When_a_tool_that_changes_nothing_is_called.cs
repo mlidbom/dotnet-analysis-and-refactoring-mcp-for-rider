@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords;
@@ -15,7 +16,7 @@ public class When_a_tool_that_changes_nothing_is_called(TheSandboxWithTheFixture
 
    [XF] public void its_record_names_the_tool() => _record.Tool.Must().Be("find_usages");
 
-   [XF] public void its_record_names_the_solution() => _record.Solution.Must().Satisfy(it => string.Equals(it, _solution, StringComparison.OrdinalIgnoreCase));
+   [XF] public void its_record_names_the_solution() => _record.Solution.Must().Satisfy(it => it.EqualsOrdinalIgnoreCase(_solution));
 
    [XF] public void its_record_counts_the_one_file_the_arguments_name() => _record.Files.Must().Be(1);
 
@@ -32,8 +33,8 @@ public class When_a_tool_that_changes_nothing_is_called(TheSandboxWithTheFixture
    static ToolCallRecord CallAndReadItsRecord(TheSandboxWithTheFixtureSolution sandbox)
    {
       var circle = sandbox.PathOf("Shapes/Circle.cs");
-      var line = Array.FindIndex(File.ReadAllLines(circle), it => it.Contains("class Circle", StringComparison.Ordinal)) + 1;
-      var column = File.ReadAllLines(circle)[line - 1].IndexOf("Circle", StringComparison.Ordinal) + 1;
+      var line = Array.FindIndex(File.ReadAllLines(circle), it => it.ContainsOrdinal("class Circle")) + 1;
+      var column = File.ReadAllLines(circle)[line - 1].IndexOfOrdinal("Circle") + 1;
       return sandbox.RecordsOfTheCallsMadeBy(() => sandbox.McpServer.CallTool("find_usages", new { filePath = circle, line, column })).Single();
    }
 }

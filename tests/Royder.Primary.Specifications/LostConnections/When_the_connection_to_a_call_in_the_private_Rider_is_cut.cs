@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using Newtonsoft.Json.Linq;
@@ -44,7 +45,7 @@ public class When_the_connection_to_a_call_in_the_private_Rider_is_cut : APrimar
    }
 
    [XF] public void the_answer_says_Royder_lost_its_connection_to_the_worktree_s_backend_while_it_ran_the_call() =>
-      _answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith($"Royder lost its connection to Rider's backend for {Repositories.Named} while it ran this call: "));
+      _answer.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal($"Royder lost its connection to Rider's backend for {Repositories.Named} while it ran this call: "));
 
    public class while_the_worktree_s_backend_still_serves_it : When_the_connection_to_a_call_in_the_private_Rider_is_cut
    {
@@ -57,7 +58,7 @@ public class When_the_connection_to_a_call_in_the_private_Rider_is_cut : APrimar
       }
 
       [XF] public void the_answer_says_the_backend_still_serves_the_worktree_and_to_send_the_call_again() =>
-         _answer.Text.Must().Satisfy(it => it.EndsWith("The backend still serves the worktree: send the call again."));
+         _answer.Text.Must().Satisfy(it => it.EndsWithOrdinal("The backend still serves the worktree: send the call again."));
 
       [XF] public void the_next_call_is_answered_by_the_same_backend() =>
          _next.Must().Be(new ToolAnswer($"The private Rider answered find_usages for {TheSolution}", IsError: false));
@@ -75,8 +76,8 @@ public class When_the_connection_to_a_call_in_the_private_Rider_is_cut : APrimar
          }
 
          [XF] public void the_close_is_refused_saying_the_call_may_still_be_running_in_Rider_and_from_when_it_can_be_closed() =>
-            _close.Must().Satisfy(it => it.IsError && it.Text.StartsWith($"'{TheSolution}' may still be running find_usages in Rider, a call whose answer Royder lost at ")
-                                     && it.Text.Contains(": it can be closed, and opened again, from "));
+            _close.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal($"'{TheSolution}' may still be running find_usages in Rider, a call whose answer Royder lost at ")
+                                     && it.Text.ContainsOrdinal(": it can be closed, and opened again, from "));
 
          [XF] public void the_private_Rider_doesn_t_close_it() => PrivateRider.Closed.Must().BeEmpty();
       }
@@ -89,8 +90,8 @@ public class When_the_connection_to_a_call_in_the_private_Rider_is_cut : APrimar
       protected override string TheTool => "rename_symbol";
 
       [XF] public void the_answer_says_the_edit_may_have_landed_or_may_still_land_in_the_files_it_names_and_to_check_them_before_sending_it_again() =>
-         _answer.Text.Must().Satisfy(it => it.Contains("The backend still serves the worktree, and may still be applying the edit: it may have landed, or may still land, in Program.cs")
-                                         && it.EndsWith("Check them before sending it again."));
+         _answer.Text.Must().Satisfy(it => it.ContainsOrdinal("The backend still serves the worktree, and may still be applying the edit: it may have landed, or may still land, in Program.cs")
+                                         && it.EndsWithOrdinal("Check them before sending it again."));
    }
 
    public class as_the_worktree_s_backend_ends : When_the_connection_to_a_call_in_the_private_Rider_is_cut
@@ -98,8 +99,8 @@ public class When_the_connection_to_a_call_in_the_private_Rider_is_cut : APrimar
       protected override Task CutTheConnection() => PrivateRider.EndsTheBackendOf(TheSolution);
 
       [XF] public void the_answer_says_the_backend_no_longer_answers_and_from_when_Royder_opens_the_worktree_again() =>
-         _answer.Text.Must().Satisfy(it => it.Contains("The backend no longer answers, and the call may still be running there: Royder opens the worktree again from ")
-                                         && it.EndsWith("Send the call again then."));
+         _answer.Text.Must().Satisfy(it => it.ContainsOrdinal("The backend no longer answers, and the call may still be running there: Royder opens the worktree again from ")
+                                         && it.EndsWithOrdinal("Send the call again then."));
 
       public class and_the_next_call_comes_before_then : as_the_worktree_s_backend_ends
       {
@@ -112,8 +113,8 @@ public class When_the_connection_to_a_call_in_the_private_Rider_is_cut : APrimar
          }
 
          [XF] public void it_is_refused_saying_the_call_may_still_be_running_in_Rider_and_from_when_the_worktree_can_be_opened_again() =>
-            _next.Must().Satisfy(it => it.IsError && it.Text.StartsWith($"'{TheSolution}' may still be running find_usages in Rider, a call whose answer Royder lost at ")
-                                    && it.Text.EndsWith("so send the call again then."));
+            _next.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal($"'{TheSolution}' may still be running find_usages in Rider, a call whose answer Royder lost at ")
+                                    && it.Text.EndsWithOrdinal("so send the call again then."));
 
          [XF] public void the_private_Rider_doesn_t_open_the_worktree_again_yet() => PrivateRider.Opened.Must().SequenceEqual([TheSolution]);
       }

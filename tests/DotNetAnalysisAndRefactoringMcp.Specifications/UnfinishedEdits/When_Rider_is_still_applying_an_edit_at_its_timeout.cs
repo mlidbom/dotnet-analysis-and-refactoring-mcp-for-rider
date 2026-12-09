@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
@@ -25,7 +26,7 @@ public class When_Rider_is_still_applying_an_edit_at_its_timeout(TheSandboxWithT
    readonly Observed _the = Once.Result(() => Observe(sandbox));
 
    [XF] public void the_edit_is_answered_as_still_being_applied() =>
-      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWith("Rider began this edit and is still applying it"));
+      _the.Answer.Must().Satisfy(it => it.IsError && it.Text.StartsWithOrdinal("Rider began this edit and is still applying it"));
 
    [XF] public void the_answer_says_it_may_still_land_in_the_files_that_declare_or_use_the_renamed_method() =>
       _the.Answer.Text.Must().Contain("It may still land, in any file it changes, such as those that declare or use Shapes.Drawing.UnfinishedEdits.Stove.Heat");
@@ -43,7 +44,7 @@ public class When_Rider_is_still_applying_an_edit_at_its_timeout(TheSandboxWithT
                                                   new JsonObject { ["dev.magnus.royder/holdTheMainThreadSeconds"] = 8, ["dev.magnus.royder/timeoutSeconds"] = 3 });
       var waiting = Stopwatch.StartNew();
       string stove;
-      while(!(stove = StoveAsRiderLeftIt()).Contains("Warm") && waiting.Elapsed < TimeSpan.FromSeconds(30))
+      while(!(stove = StoveAsRiderLeftIt()).ContainsOrdinal("Warm") && waiting.Elapsed < TimeSpan.FromSeconds(30))
          Thread.Sleep(200);
       return new Observed(answer, stove);
 

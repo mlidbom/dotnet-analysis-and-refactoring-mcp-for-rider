@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Compze.Internals.SystemCE;
 using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
 using Compze.Threading.Tasks;
@@ -140,7 +141,7 @@ internal sealed class SharedRiderHost : IPrivateRider
             var empty = supportsProjectQuery ? await Post("projects",solution,generation,cancellation).caf() == 204 :
                                               generation.Projects() is { Length: 0 };
             if(empty && generation.State.Members
-               .Where(it => it.Name.Equals("Rider.BackendHost",StringComparison.OrdinalIgnoreCase) && it.IsAlive())
+               .Where(it => it.Name.EqualsOrdinalIgnoreCase("Rider.BackendHost") && it.IsAlive())
                .All(it => it.SameProcess(target.Process)))
             {
                await supervisor.Command("stop",null,generation.Launch.Run,cancellation).caf();
@@ -236,7 +237,7 @@ internal sealed class SharedRiderHost : IPrivateRider
       foreach(var folder in new[] {Environment.SpecialFolder.ApplicationData, Environment.SpecialFolder.LocalApplicationData})
       {
          var real = Path.Combine(Environment.GetFolderPath(folder),"JetBrains");
-         if(RiderGeneration.Same(path,real) || path.StartsWith(real + Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
+         if(RiderGeneration.Same(path,real) || path.StartsWithOrdinalIgnoreCase(real + Path.DirectorySeparatorChar))
             throw new ArgumentException("The managed profile must be outside the everyday JetBrains directories.");
       }
       for(var directory = new DirectoryInfo(path); directory != null; directory = directory.Parent)
@@ -252,6 +253,6 @@ internal sealed class SharedRiderHost : IPrivateRider
       return path;
    }
 
-   static bool IsSolutionFilename(string path) => path.EndsWith(".sln",StringComparison.OrdinalIgnoreCase)
-                                                 || path.EndsWith(".slnx",StringComparison.OrdinalIgnoreCase);
+   static bool IsSolutionFilename(string path) => path.EndsWithOrdinalIgnoreCase(".sln")
+                                                 || path.EndsWithOrdinalIgnoreCase(".slnx");
 }

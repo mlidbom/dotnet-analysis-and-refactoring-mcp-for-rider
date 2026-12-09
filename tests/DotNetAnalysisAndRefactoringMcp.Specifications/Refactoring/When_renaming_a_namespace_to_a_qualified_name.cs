@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -22,7 +23,7 @@ public class When_renaming_a_namespace_to_a_qualified_name(TheSandboxWithTheFixt
 
    [XF] public void its_declaration_takes_the_qualified_name() => _the.Gazetteer.Must().StartWith("namespace Shapes.Atlases.Gazetteers;");
    [XF] public void the_using_directive_is_renamed() => _the.Lookup.Must().StartWith("using Shapes.Atlases.Gazetteers;");
-   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.Contains("0 diagnostics")));
+   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.ContainsOrdinal("0 diagnostics")));
 
    sealed record Observed(string Answer, string Gazetteer, string Lookup, List<string> Errors);
 

@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -24,7 +25,7 @@ public class When_renaming_a_type(TheSandboxWithTheFixtureSolution sandbox)
    [XF] public void the_file_that_uses_it_is_changed() => _the.Using.Must().Contain("public static Parcel Empty()");
    [XF] public void the_answer_names_the_renamed_file_by_its_new_path_and_its_old_name() => _the.Answer.Must().Contain("\n  Shapes.Drawing\\Renaming\\Parcel.cs, renamed from Bundle.cs");
    [XF] public void and_doesnt_wait_to_save_the_file_of_the_old_name() => _the.Answer.Must().NotContain("hadn't saved");
-   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.Contains("0 diagnostics")));
+   [XF] public void and_leaves_no_errors() => _the.Errors.Must().Satisfy(it => it.All(answer => answer.ContainsOrdinal("0 diagnostics")));
 
    sealed record Observed(string Answer, List<string> FileNames, string Renamed, string Using, List<string> Errors);
 

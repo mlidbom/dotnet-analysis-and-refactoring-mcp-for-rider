@@ -1,3 +1,4 @@
+using Compze.Internals.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 
@@ -30,8 +31,8 @@ public class When_moving_a_generic_type_declared_in_two_files_to_another_namespa
                                           !it.Contains("Moving/Shelf.cs") && !it.Contains("Moving/Shelf.Slot.cs"));
 
    [XF] public void both_are_in_the_new_namespace() =>
-      new { _the.Declaration, _the.Part }.Must().Satisfy(it => it.Declaration.Contains("namespace Shapes.Drawing.Storing") &&
-                                                               it.Part.Contains("namespace Shapes.Drawing.Storing"));
+      new { _the.Declaration, _the.Part }.Must().Satisfy(it => it.Declaration.ContainsOrdinal("namespace Shapes.Drawing.Storing") &&
+                                                               it.Part.ContainsOrdinal("namespace Shapes.Drawing.Storing"));
 
    [XF] public void the_file_that_uses_it_has_no_errors() => _the.UserErrors.Must().Contain("0 diagnostics");
 
