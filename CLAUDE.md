@@ -543,7 +543,9 @@ Never show the notice from a tool (it is a modal `MessageBox`).
 ```
 CLAUDE.md                              # this file
 README.md                              # user-facing docs
-.editorconfig                          # code style, as in Deskmancer and Compze: 3-space indents, no default modifiers
+.editorconfig                          # code style, as in Deskmancer and Compze: 3-space indents, no default modifiers; the rules off, and those off until fixed
+Directory.Build.props                  # every sproj at the strictest analysis level, latest-all (see "Warnings")
+Directory.Build.targets                # each compile's warnings kept beside its assembly, for the `warnings` count
 CHANGELOG.md                           # change notes, Keep a Changelog: the Marketplace's and the GitHub Release's
 .github/workflows/                     # build.yml on every push; release.yml on a v* tag: sign, release, publish
 rider-plugin/build.gradle.kts          # the build: compileDotNet + prepareSandbox put the .NET part beside the jar
@@ -710,6 +712,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
 tools/                                 # development tools: the sandbox Rider, deploying (see .claude/rules)
   DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/ToolCallRecords/  # the call records read, and summed per tool (ToolCallTimings)
   DotNetAnalysisAndRefactoringMcp.DevelopmentTools/CallsCommand.cs        # the `calls` command, which prints that summary
+  DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings/        # the warnings in every sproj after a build, up-to-date ones included
+  DotNetAnalysisAndRefactoringMcp.DevelopmentTools/WarningsCommand.cs     # the `warnings` command, and everyday deploy's refusal of any
 src/Royder.Primary/                    # the standalone primary: dev_docs/headless-royder/standalone-primary.md
 tools/Test-RoyderPrimaryWithoutRider.ps1  # the primary's checks that need no Rider, which every primary package runs first
 tools/RoyderFolders.ps1                # Royder's folders for the install scripts: the installed settings, the sign-in task's temporary folder
@@ -732,6 +736,21 @@ running backend has the DLL mapped, and copying over it corrupted the mapped ima
 range" on a watcher thread).
 
 Override port: `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT=9999`
+
+### Warnings: the strictest analysis level, and none reaches the everyday Riders
+
+Magnus's strategy for every fproj (2026-12-08, topic af736f0aad084f69a4f84bfacd553e37): the strictest analysis level,
+zero warnings, careful review of every suppression on a line or a file, and extremely careful thought about any global
+or sproj-wide one. So every sproj of the solution builds at `latest-all` (`Directory.Build.props`), the fixture
+solution and the experiments aside, and no warning is an error: work in progress builds and runs with warnings.
+`everyday deploy` and `New-RoyderPrimaryPackage.ps1` refuse any, as the development tools' `warnings` counts them, with
+each sproj's last compile's warnings for the sprojs a build found up to date (`Directory.Build.targets`,
+`DevelopmentEnvironment/Warnings`). Before merging a branch into `main`, run `warnings`.
+
+`.editorconfig` turns off the rules Magnus decided against, each with its reason, and, in a list headed OFF ONLY UNTIL
+FIXED, the rules that still had warnings on 2026-12-09, each with its count: haigents fix them a rule at a time, each
+deleting its line (`dev_docs/backlog.md`, "Warnings"). The host's warnings wait in a section of their own for its next
+change, which needs a Rider restart anyway. Neither the analyzers nor the doc file change the host's bytes, its identity.
 
 ### Checking the standalone primary
 

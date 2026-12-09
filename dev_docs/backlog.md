@@ -1332,6 +1332,26 @@ backend.
 - **Not:** reading snapshots in the primary's own process through `JetBrains.DotTrace.Dal`, which needs JetBrains'
   component container.
 
+## Warnings: the rules off until fixed (under way)
+
+Royder builds at `latest-all` since 2026-12-09 (CLAUDE.md, "Warnings"). The rules that still had warnings then, 603 in
+38 rules, are off in `.editorconfig`'s list headed OFF ONLY UNTIL FIXED, each with its count. A haigent at a time, on a
+place machine-manager gives, fixes one rule, or a few small ones, deletes their lines, and leaves `warnings` at 0.
+
+- **The disposal rules first:** CA2000, CA2213, CA1001. As the tooling learned: no `dispose_ownership_transfer_*`
+  settings, the analyzer doesn't see a disposal inside a lambda, and CA1001's `excluded_type_names_with_derived_types`
+  filters by the field's type, not by its owner's.
+- **CA2007, 178:** 164 in the standalone primary, with Compze's `caf()`; 14 in the plugin's tools, which can't reference
+  Compze and use `ConfigureAwait` already in 66 of their 87 awaits.
+- **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
+  the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
+  ones.
+- **CA1848 and CA1873, the primary's logging, 26:** both are performance rules for logging, which the primary does at no
+  rate where it could matter. To put to Magnus as rules off for good, with that reason, before a haigent rewrites its
+  logging for them.
+- **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
+  batch then, and the section goes.
+
 ## Decided against
 
 - **An agent Rider,** a Rider of its own per solution for the agents, so that a host change needs no restart of

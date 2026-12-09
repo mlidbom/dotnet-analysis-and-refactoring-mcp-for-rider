@@ -38,3 +38,81 @@ dotnet_diagnostic.IDE0011.severity = none # Sometimes braces are not needed for 
 dotnet_diagnostic.CA1859.severity = none #CA1859: Use concrete types when possible for improved performance || We want the proper types, not whatever achives an utterly useless nano optimization at the cost of exposing something that should NOT be exposed.
 dotnet_diagnostic.CA1860.severity = none #Prefer comparing Count to 0 over using Any() || Well we think Any() is more readable and shorter and unless a profiler tells us we have an issue with this nano optimization we don't care. (And that will never happen).
 dotnet_diagnostic.CA1805.severity = none #We do sometimes initialize members to their default values. It makes it clear that we have not forgotten, that this is the indended value.
+
+#Off by Magnus's decisions for Compze, which hold here too: the same rules off, with Compze's reasons (C:\Dev\Compze\.editorconfig)
+dotnet_diagnostic.CA1707.severity = none # We use underscores in test names and other places for readability in long names.
+dotnet_diagnostic.CA1063.severity = none # We do NOT use unmanaged resources, nor use finalizers, nor are we willing to add a ton of complexity to every Disposable class just on the off chance that an inheritors does so.
+dotnet_diagnostic.CA1816.severity = none # We do NOT use unmanaged resources, nor use finalizers, nor are we willing to add a ton of complexity to every Disposable class just on the off chance that an inheritors does so.
+dotnet_diagnostic.CA1064.severity = none # We create a lot of specific exceptions to help debugging, they are not for public consumption. We decide which to make part of our public API
+
+#Off by Magnus's decision for the tooling (2026-12-09, topic af736f0aad084f69a4f84bfacd553e37), which holds here too
+dotnet_diagnostic.CA1034.severity = none # Nested types should not be visible: our code standards nest types.
+dotnet_diagnostic.CA1062.severity = none # Validate arguments of public methods: nullable reference types already do that job.
+dotnet_diagnostic.CA1032.severity = none # Implement standard exception constructors: as CA1064, our exceptions are made for debugging, not for public consumption.
+dotnet_diagnostic.CA1822.severity = none # Mark members as static: static is a design statement, not an optimization.
+dotnet_diagnostic.CA1716.severity = none # Identifiers should not match keywords: only C# consumes Royder's code.
+dotnet_diagnostic.CA1303.severity = none # Do not pass literals as localized parameters: nothing is localized.
+
+#OFF ONLY UNTIL FIXED. Each rule below still has warnings in Royder, counted on 2026-12-09 outside the host, and is off only
+#so that `everyday deploy`, which refuses any warning, lets work go on (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings).
+#A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
+#`warnings --rule <rule>` tells them, once the line is gone. The disposal rules first: CA2000, CA2213, CA1001. A rule that
+#should stay off instead is Magnus's decision, with its reason, in a section above. dev_docs/backlog.md, "Warnings".
+dotnet_diagnostic.CA2007.severity = none # 178 warnings: Consider calling ConfigureAwait on the awaited task
+dotnet_diagnostic.CA1307.severity = none # 107 warnings: Specify StringComparison for clarity
+dotnet_diagnostic.CA1310.severity = none # 66 warnings: Specify StringComparison for correctness
+dotnet_diagnostic.CA1002.severity = none # 32 warnings: Do not expose generic lists
+dotnet_diagnostic.CS1573.severity = none # 27 warnings: Parameter has no matching param tag in the XML comment, but other parameters do
+dotnet_diagnostic.CA2000.severity = none # 21 warnings: Dispose objects before losing scope
+dotnet_diagnostic.CA1308.severity = none # 19 warnings: Normalize strings to uppercase
+dotnet_diagnostic.CA1848.severity = none # 19 warnings: Use the LoggerMessage delegates
+dotnet_diagnostic.CA1031.severity = none # 13 warnings: Do not catch general exception types
+dotnet_diagnostic.CA1305.severity = none # 12 warnings: Specify IFormatProvider
+dotnet_diagnostic.CA1834.severity = none # 10 warnings: Use StringBuilder.Append(char) for single character strings
+dotnet_diagnostic.CA1849.severity = none # 7 warnings: Call async methods when in an async method
+dotnet_diagnostic.CA1873.severity = none # 7 warnings: Avoid potentially expensive logging
+dotnet_diagnostic.CS1587.severity = none # 6 warnings: XML comment is not placed on a valid language element
+dotnet_diagnostic.CA2227.severity = none # 5 warnings: Collection properties should be read only
+dotnet_diagnostic.CA1830.severity = none # 4 warnings: Prefer strongly-typed Append and Insert method overloads on StringBuilder
+dotnet_diagnostic.CA2213.severity = none # 4 warnings: Disposable fields should be disposed
+dotnet_diagnostic.CA5392.severity = none # 4 warnings: Use DefaultDllImportSearchPaths attribute for P/Invokes
+dotnet_diagnostic.CA1051.severity = none # 3 warnings: Do not declare visible instance fields
+dotnet_diagnostic.CA1724.severity = none # 3 warnings: Type names should not match namespaces
+dotnet_diagnostic.CA1861.severity = none # 3 warnings: Avoid constant arrays as arguments
+dotnet_diagnostic.CA1869.severity = none # 3 warnings: Cache and reuse 'JsonSerializerOptions' instances
+dotnet_diagnostic.CA2234.severity = none # 3 warnings: Pass System.Uri objects instead of strings
+dotnet_diagnostic.CA1720.severity = none # 2 warnings: Identifier contains type name
+dotnet_diagnostic.CA1725.severity = none # 2 warnings: Parameter names should match base declaration
+dotnet_diagnostic.CA1820.severity = none # 2 warnings: Test for empty strings using string length
+dotnet_diagnostic.CA1851.severity = none # 2 warnings: Possible multiple enumerations of IEnumerable collection
+dotnet_diagnostic.CA2016.severity = none # 2 warnings: Forward the 'CancellationToken' parameter to methods
+dotnet_diagnostic.CA1001.severity = none # 1 warning: Types that own disposable fields should be disposable
+dotnet_diagnostic.CA1065.severity = none # 1 warning: Do not raise exceptions in unexpected locations
+dotnet_diagnostic.CA1068.severity = none # 1 warning: CancellationToken parameters must come last
+dotnet_diagnostic.CA1819.severity = none # 1 warning: Properties should not return arrays
+dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
+dotnet_diagnostic.CA1829.severity = none # 1 warning: Use Length/Count property instead of Count() when available
+dotnet_diagnostic.CA2027.severity = none # 1 warning: Cancel Task.Delay after Task.WhenAny completes
+dotnet_diagnostic.CA2249.severity = none # 1 warning: Consider using String.Contains instead of String.IndexOf
+dotnet_diagnostic.CA5394.severity = none # 1 warning: Do not use insecure randomness
+
+
+#The host: OFF ONLY UNTIL ITS NEXT CHANGE. A fix in the host changes its bytes, which every Rider loads only at its restart,
+#and until then no tools build built against the new host reaches the everyday Riders (CLAUDE.md, "The host stays minimal").
+#So the host's warnings are fixed in one batch, with the next host change that needs a restart anyway, and these lines go
+#then. Each rule stays off here once the list above has lost its line. Counted on 2026-12-09.
+[src/DotNetAnalysisAndRefactoringMcp/**.cs]
+dotnet_diagnostic.CA1031.severity = none # 17 warnings: Do not catch general exception types
+dotnet_diagnostic.CA1051.severity = none # 3 warnings: Do not declare visible instance fields
+dotnet_diagnostic.CA2000.severity = none # 2 warnings: Dispose objects before losing scope
+dotnet_diagnostic.CA1001.severity = none # 1 warning: Types that own disposable fields should be disposable
+dotnet_diagnostic.CA1003.severity = none # 1 warning: Use generic event handler instances
+dotnet_diagnostic.CA1305.severity = none # 1 warning: Specify IFormatProvider
+dotnet_diagnostic.CA1861.severity = none # 1 warning: Avoid constant arrays as arguments
+dotnet_diagnostic.CA2213.severity = none # 1 warning: Disposable fields should be disposed
+dotnet_diagnostic.CA2234.severity = none # 1 warning: Pass System.Uri objects instead of strings
+
+
+[**.Specifications/**.cs]
+dotnet_diagnostic.CA2007.severity = none # A specification needs no ConfigureAwait on its awaits, as Compze's tests don't (Magnus, 2026-12-08).
+dotnet_diagnostic.CA1052.severity = none # BDD-style nested specification classes cannot be static in xUnit

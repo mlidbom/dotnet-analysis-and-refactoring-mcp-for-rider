@@ -4,8 +4,9 @@
    Builds a primary package from the checked-out commit, captures its tool catalog, and with -Install installs it once
    the everyday primary has no managed project open.
 .DESCRIPTION
-   The steps of dev_docs/headless-royder/standalone-primary.md's update, as one command. First the checks that need no
-   Rider, Test-RoyderPrimaryWithoutRider.ps1, in about 30 seconds: when one fails, it packages nothing. The package goes
+   The steps of dev_docs/headless-royder/standalone-primary.md's update, as one command. First the count of the
+   solution's warnings, by the development tools' `warnings`, and the checks that need no Rider,
+   Test-RoyderPrimaryWithoutRider.ps1, in about 30 seconds: on any warning, or when a check fails, it packages nothing. The package goes
    to <PackagesFolder>/<commit>, in Royder's folder unless given. The catalog is captured by a private Rider of its own,
    on ports other than the running primary's, with a settings file and profile in this process's temporary folder that
    are deleted afterwards. The settings name no desktop port and no tools folder, so the capture checks the package's
@@ -32,6 +33,9 @@ $package = Join-Path $PackagesFolder $commit
 $installedSettings = Get-InstalledPrimarySettings
 
 function New-Package {
+   # No warning reaches an installed primary, as none reaches the everyday Riders (Directory.Build.props).
+   dotnet run --project (Join-Path $PSScriptRoot 'DotNetAnalysisAndRefactoringMcp.DevelopmentTools') -- warnings --counts
+   if ($LASTEXITCODE) { throw 'The solution has warnings, which no package takes along: `warnings` of the development tools tells them.' }
    & "$PSScriptRoot/Test-RoyderPrimaryWithoutRider.ps1" -Settings $installedSettings
    & "$PSScriptRoot/Build-HeadlessRoyder.ps1" -OutputDirectory $package
 

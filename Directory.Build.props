@@ -1,0 +1,20 @@
+<Project>
+   <!-- Shared by every sproj of ReSharperMcp.sln. Not by the fixture solution, whose code the specifications ask the tools
+        about as it is, nor by the experiments, which no build of the solution reaches. -->
+   <PropertyGroup Condition="!$(MSBuildProjectDirectory.Contains('\FixtureSolution\')) And !$(MSBuildProjectDirectory.Contains('\experiments\'))">
+      <!-- Every analyzer rule .NET has, at its recommended severity: the strictest level, as Compze and the tooling build at
+           (Magnus, 2026-12-08). The rules turned off, each with why, are in .editorconfig. A warning is no error: work in
+           progress builds and runs with warnings, and `everyday deploy` and the `warnings` command of the development tools
+           refuse any (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings). Errors on warnings push
+           whoever wants a build through towards the quickest way of silencing them. -->
+      <AnalysisLevel>latest-all</AnalysisLevel>
+      <!-- The SDK runs its analyzers by default only for .NET 5 and later: the plugin's net472 and the fixture's source
+           generator's netstandard2.0 need them asked for. -->
+      <EnableNETAnalyzers>true</EnableNETAnalyzers>
+      <!-- Generating the XML doc file makes the build check doc-comment crefs (CS1574). A missing doc comment (CS1591) is
+           not checked: the code standards decide which members get one. It changes nothing of the assembly, so the host's
+           identity, the SHA-256 of its bytes, doesn't change with it. -->
+      <GenerateDocumentationFile>true</GenerateDocumentationFile>
+      <NoWarn>$(NoWarn);CS1591</NoWarn>
+   </PropertyGroup>
+</Project>
