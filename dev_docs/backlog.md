@@ -1418,7 +1418,9 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   as .NET's own does; CA1826 is put to him to turn off for good, a micro-optimization that reads worse. Queued at
   machine-manager, one after the other:
   - **`royder-collections-and-small-rules`:** done, above.
-  - **`royder-doc-comment-warnings`:** CS1573 and CS1587, as their topics say.
+  - **`royder-doc-comment-warnings`:** CS1573 and CS1587, as their topics say. After its merge, one primary package
+    for both haigents' changes to the primary, none of which a caller sees, and the deploy of 6b4448f's tools change,
+    which its specification run covers.
   - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
 - **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
   Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
