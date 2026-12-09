@@ -1371,9 +1371,23 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   `ToLowerInvariant`s were all for ignoring case: an agent's word for an argument goes through `EnumArgument.ValueOf`.
   The one suppression: CA2249 in `SolutionLocation.HasPathSegment`, a file both the tools and the primary compile.
   For the host's batch: its CA1305 is the same kind of fix.
-- **Then:** the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), the
-  rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main, which brings it
-  the LF `.gitattributes` (619a704).
+- **Done on 2026-12-09: CA1031, 13,** by the code standard "Don't code defensively". Ten boundaries that report the
+  failure keep their catch-all, each with a `#pragma` scoped to it whose `//review:` says which boundary and where the
+  failure goes: `LocalSolution.Call` (the tool's error, as MCP has a tool report one), `LocalSolution.Health` twice
+  (`healthFailed`, `sourceGeneratorHealthFailed`), `PeerSolution.Call` (a forwarded call's error, as the local one's),
+  `PeerSolution.Health` (one solution's health in `/health`), `ToolCallRecord.Append` (in a `finally`: nothing waits for the record, so the log), the primary's
+  accepting thread in `PublicPortListener` (Kestrel logs it), and the base port's accept loop and answer in
+  `PrivateRiderBasePort` (the log), and `HiddenDesktop.Run`'s thread (rethrown on the caller's). Narrowed to what
+  closing throws, observed on .NET 11 by `experiments/WhatClosingThrows`: `PublicPort.Accept` (`SocketException` `Interrupted`,
+  `ObjectDisposedException`), `PrivateRiderBasePort.Answering` (`ObjectDisposedException`) and `ServerEvents`
+  (`OperationCanceledException`). `PeerSolution.Health` reported every failure as `reachable: false`, logged at Verbose:
+  now only a `WebException`, the peer not answering, and any other failure is `healthFailed` (royder-agent-rep agreed).
+  CA1031 flagged no catch-all with a `when` filter that names its exception, such as `SkippedElements.Guard`'s
+  `catch(Exception exception) when(exception is not OperationCanceledException)`, only those that name none: 0
+  warnings doesn't mean every general catch was looked at. For the host's batch: `McpHttpServer.ListenLoop` already
+  narrows its listener's close as `PrivateRiderBasePort.Answering` now does.
+- **Then:** the rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main,
+  which brings it the LF `.gitattributes` (619a704).
 - **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
   Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
   has to raise each one; `C-Get-CompzeUpgradeReport` recommends it too. With the next haigent that upgrades Compze.
