@@ -96,21 +96,21 @@ public sealed class DiskSync
    /// </param>
    public async Task<DiskReport> Run(Lifetime lifetime, McpToolExecution execution, IReadOnlyCollection<string> named, bool beforeAnEdit)
    {
-      await WatchProjects(execution);
+      await WatchProjects(execution).ConfigureAwait(false);
       if(beforeAnEdit)
-         await Task.Delay(WatcherLatency, lifetime);
+         await Task.Delay(WatcherLatency, lifetime).ConfigureAwait(false);
 
       var (changes, suspects) = TakeSuspects(named);
       var unverified = changes.Files.Where(x => !suspects.Contains(x)).ToList();
-      var before = await execution.Read(() => Check(suspects));
+      var before = await execution.Read(() => Check(suspects)).ConfigureAwait(false);
 
       var stale = before.Stale.Where(x => IsUnsettled(it => it.Stale, x)).ToList();
       if(stale.Count > 0)
-         await new Reconciliation(_solution, _locks).Reconcile(lifetime, () => stale.Select(file => PresentDocument(ProjectFilesAt(file))).OfType<IDocument>());
+         await new Reconciliation(_solution, _locks).Reconcile(lifetime, () => stale.Select(file => PresentDocument(ProjectFilesAt(file))).OfType<IDocument>()).ConfigureAwait(false);
 
-      var unregistered = await execution.Read(() => UnregisteredChanges(changes));
+      var unregistered = await execution.Read(() => UnregisteredChanges(changes)).ConfigureAwait(false);
       if(unregistered.Count > 0)
-         await new CacheRepairs(_solution, _locks).Repair(lifetime, unregistered);
+         await new CacheRepairs(_solution, _locks).Repair(lifetime, unregistered).ConfigureAwait(false);
 
       var deleted = before.Deleted.Where(x => IsUnsettled(it => it.Absent, x)).ToList();
       var absent = before.Absent.Where(x => IsUnsettled(it => it.Absent, x)).ToList();
@@ -124,11 +124,11 @@ public sealed class DiskSync
                   .ToList();
 
       if(rescan.Count > 0)
-         await Rescan(lifetime, rescan);
+         await Rescan(lifetime, rescan).ConfigureAwait(false);
 
-      IReadOnlyList<string> projectFolders = absent.Count == 0 ? [] : await execution.Read(ProjectFolders);
+      IReadOnlyList<string> projectFolders = absent.Count == 0 ? [] : await execution.Read(ProjectFolders).ConfigureAwait(false);
       var waited = stale.Concat(deleted).Concat(absent.Where(WillJoinAProject)).ToList();
-      var after = waited.Count > 0 ? await WaitForReload(lifetime, execution, waited, rescan) : DiskState.Clean;
+      var after = waited.Count > 0 ? await WaitForReload(lifetime, execution, waited, rescan).ConfigureAwait(false) : DiskState.Clean;
       var state = before.Without(waited).With(after);
       Remember(suspects, state);
 
@@ -144,7 +144,7 @@ public sealed class DiskSync
 
    /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and remembers whether it left them unanswered.</summary>
    async Task Rescan(Lifetime lifetime, IReadOnlyCollection<string> paths) =>
-      _unansweredRescan = await new Rescans(_solution, _locks).Request(lifetime, paths) == Disk.Rescan.Unanswered ? [.. paths] : [];
+      _unansweredRescan = await new Rescans(_solution, _locks).Request(lifetime, paths).ConfigureAwait(false) == Disk.Rescan.Unanswered ? [.. paths] : [];
 
    /// <summary>Rescanning the containing folder lets Rider discover that a file has disappeared.</summary>
    static string PathToRescan(string file) => File.Exists(file) ? file : Path.GetDirectoryName(file)!;
@@ -189,7 +189,7 @@ public sealed class DiskSync
                                                             .Select(x => Directory.Exists(x) ? x : Path.GetDirectoryName(x))
                                                             .Where(x => x != null)
                                                             .Distinct()
-                                                            .ToList());
+                                                            .ToList()).ConfigureAwait(false);
 
       foreach(var directory in directories)
          _changes.Watch(directory!);
@@ -201,7 +201,7 @@ public sealed class DiskSync
       var nextRescan = DateTime.UtcNow + RescanAgainAfter;
       while(true)
       {
-         var state = await execution.Read(() => Check(files));
+         var state = await execution.Read(() => Check(files)).ConfigureAwait(false);
          if(state.IsClean)
             return state;
          if(DateTime.UtcNow > deadline)
@@ -214,11 +214,11 @@ public sealed class DiskSync
 
          if(DateTime.UtcNow > nextRescan && rescanned.Count > 0)
          {
-            await Rescan(lifetime, rescanned);
+            await Rescan(lifetime, rescanned).ConfigureAwait(false);
             nextRescan = DateTime.UtcNow + RescanAgainAfter;
          }
 
-         await Task.Delay(ReloadPoll);
+         await Task.Delay(ReloadPoll).ConfigureAwait(false);
       }
    }
 
