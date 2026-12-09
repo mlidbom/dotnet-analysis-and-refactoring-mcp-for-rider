@@ -58,32 +58,7 @@ public static class PsiHelpers
                                .OfType<IProjectFile>()
                                .FirstOrDefault();
 
-      var allFilesQuery = solution.GetAllProjects()
-                                  .SelectMany(project => project.GetAllProjectFiles());
-
-      // 3. Case-insensitive comparison (handles macOS case differences)
-      if(projectFile == null)
-      {
-         projectFile = allFilesQuery.FirstOrDefault(file =>
-         {
-            Interruption.Current.CheckAndThrow();
-
-            return string.Equals(file.Location.FullPath, absolutePath, StringComparison.OrdinalIgnoreCase);
-         });
-      }
-
-      // 4. Suffix match (match from end with path separator boundary, case-insensitive)
-      if(projectFile == null)
-      {
-         var suffix = filePath.Replace('\\', '/');
-         projectFile = allFilesQuery.FirstOrDefault(f =>
-         {
-            Interruption.Current.CheckAndThrow();
-            var full = f.Location.FullPath.Replace('\\', '/');
-            return full.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-                && (full.Length == suffix.Length || full[full.Length - suffix.Length - 1] == '/');
-         });
-      }
+      projectFile ??= ProjectFileComparedIgnoringCase(solution, filePath, absolutePath);
 
       if(projectFile == null)
          return new FileResolveResult { Error = NotInSolution(solution, filePath, absolutePath) };
@@ -115,6 +90,34 @@ public static class PsiHelpers
                 ProjectFile = projectFile,
                 Error = $"File exists in project but PSI source is not available (index may be stale): {projectFile.Location.FullPath}"
              };
+   }
+
+   /// <summary>
+   /// The solution's project file at <paramref name="absolutePath"/>, compared ignoring case (macOS's file system doesn't
+   /// tell case apart); else the first whose path ends with <paramref name="filePath"/> at a folder's boundary, ignoring
+   /// case; null when none does. In one pass over every project file of the solution.
+   /// </summary>
+   static IProjectFile ProjectFileComparedIgnoringCase(ISolution solution, string filePath, string absolutePath)
+   {
+      var suffix = filePath.Replace('\\', '/');
+      IProjectFile firstEndingWithThePath = null;
+      foreach(var file in solution.GetAllProjects().SelectMany(project => project.GetAllProjectFiles()))
+      {
+         Interruption.Current.CheckAndThrow();
+         if(string.Equals(file.Location.FullPath, absolutePath, StringComparison.OrdinalIgnoreCase))
+            return file;
+         if(firstEndingWithThePath == null && EndsWithThePath(file))
+            firstEndingWithThePath = file;
+      }
+
+      return firstEndingWithThePath;
+
+      bool EndsWithThePath(IProjectFile file)
+      {
+         var full = file.Location.FullPath.Replace('\\', '/');
+         return full.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+             && (full.Length == suffix.Length || full[full.Length - suffix.Length - 1] == '/');
+      }
    }
 
    static string NotInSolution(ISolution solution, string filePath, string absolutePath)

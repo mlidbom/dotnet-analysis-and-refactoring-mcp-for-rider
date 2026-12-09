@@ -83,7 +83,6 @@ dotnet_diagnostic.CA1861.severity = none # 3 warnings: Avoid constant arrays as 
 dotnet_diagnostic.CA1869.severity = none # 3 warnings: Cache and reuse 'JsonSerializerOptions' instances
 dotnet_diagnostic.CA2234.severity = none # 3 warnings: Pass System.Uri objects instead of strings
 dotnet_diagnostic.CA1725.severity = none # 2 warnings: Parameter names should match base declaration
-dotnet_diagnostic.CA1851.severity = none # 2 warnings: Possible multiple enumerations of IEnumerable collection
 dotnet_diagnostic.CA1065.severity = none # 1 warning: Do not raise exceptions in unexpected locations
 dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
 dotnet_diagnostic.CA1829.severity = none # 1 warning: Use Length/Count property instead of Count() when available
