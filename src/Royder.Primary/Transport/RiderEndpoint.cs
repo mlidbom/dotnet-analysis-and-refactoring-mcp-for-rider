@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -38,11 +39,11 @@ sealed class RiderEndpoint(HttpClient http, int port)
       var started = Stopwatch.GetTimestamp();
       while(true)
       {
-         try { return await Send(request(), CancellationToken.None); }
+         try { return await Send(request(), CancellationToken.None).caf(); }
          catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused } &&
                                             Stopwatch.GetElapsedTime(started) < HowLongAPortMayRefuse)
          {
-            await Task.Delay(TimeSpan.FromSeconds(1), waiting);
+            await Task.Delay(TimeSpan.FromSeconds(1), waiting).caf();
          }
       }
    }
@@ -50,9 +51,9 @@ sealed class RiderEndpoint(HttpClient http, int port)
    public async Task<JObject> Send(JObject request, CancellationToken cancellation)
    {
       using var body = new StringContent(request.ToString(Formatting.None), Encoding.UTF8, "application/json");
-      using var response = await http.PostAsync(_address, body, cancellation);
+      using var response = await http.PostAsync(_address, body, cancellation).caf();
       response.EnsureSuccessStatusCode();
-      return JObject.Parse(await response.Content.ReadAsStringAsync(cancellation));
+      return JObject.Parse(await response.Content.ReadAsStringAsync(cancellation).caf());
    }
 
    /// <summary>The endpoint's <c>/health</c>; null while nothing there answers, such as while a peer takes over its port.</summary>
@@ -63,19 +64,19 @@ sealed class RiderEndpoint(HttpClient http, int port)
    /// </remarks>
    public async Task<JObject?> Health(CancellationToken cancellation)
    {
-      try { return JObject.Parse(await http.GetStringAsync(new Uri(_address, "health"), cancellation)); }
+      try { return JObject.Parse(await http.GetStringAsync(new Uri(_address, "health"), cancellation).caf()); }
       catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused or SocketError.ConnectionReset }) { return null; }
    }
 
    public async Task<JArray> Catalog(CancellationToken cancellation)
    {
-      var reply = await Send(Rpc.Request("tools/list"), cancellation);
+      var reply = await Send(Rpc.Request("tools/list"), cancellation).caf();
       return reply.SelectToken("result.tools") as JArray ?? throw new InvalidDataException($"Royder on port {Port} supplied no tool catalog.");
    }
 
    public async Task<JArray> Listed(CancellationToken cancellation)
    {
-      var reply = await Send(Rpc.Request("tools/call", new JObject { ["name"] = "list_solutions" }), cancellation);
+      var reply = await Send(Rpc.Request("tools/call", new JObject { ["name"] = "list_solutions" }), cancellation).caf();
       return JObject.Parse(Rpc.TextOf(reply))["solutions"] as JArray ?? throw new InvalidDataException("Missing list of Rider solutions.");
    }
 }

@@ -1,12 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <RootNamespace>Royder.Primary</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Compze.Threading" Version="0.9.0-alpha" />
+    <PackageReference Include="Compze.Threading" Version="0.22.0-alpha" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <Compile Include="../DotNetAnalysisAndRefactoringMcp.Tools/Serving/Routing/*.cs;../DotNetAnalysisAndRefactoringMcp.Tools/Tools/FileArguments.cs;../DotNetAnalysisAndRefactoringMcp.Tools/Tools/EditCall.cs;../DotNetAnalysisAndRefactoringMcp.Tools/Tools/CallersDeadline.cs;../DotNetAnalysisAndRefactoringMcp.Tools/McpInstructions.cs" Link="Routing/%(Filename)%(Extension)" />
     <!-- The private Rider's launcher compiles these with Add-Type. Of its code, the primary uses FileReplacement.cs. -->
@@ -15,6 +15,14 @@
   <ItemGroup>
     <!-- Its specifications wire it as it serves, with stand-ins for the Riders, and resolve its components, all internal. -->
     <InternalsVisibleTo Include="Royder.Primary.Specifications" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Its awaits go through Compze.Threading's caf(), never through a ConfigureAwait that caf replaces: CA2007 flags an
+         await that says nothing, but accepts ConfigureAwait(false), which doesn't resume on the thread pool as caf does.
+         A banned call is an error (RS0030, .editorconfig). The launcher's ConnectedRiderRequest.cs keeps its
+         ConfigureAwait(false): Add-Type compiles it, in the PowerShell that launches the private Rider, with no Compze. -->
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+    <AdditionalFiles Include="BannedSymbols.ConfigureAwaitThatCafReplaces.txt" />
   </ItemGroup>
   <ItemGroup>
     <!-- It replaces its records and hands its public port over with Windows' own calls, and hosts Rider only there. -->

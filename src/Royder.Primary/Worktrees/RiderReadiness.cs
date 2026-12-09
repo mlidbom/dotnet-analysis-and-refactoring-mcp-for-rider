@@ -1,5 +1,6 @@
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Transport;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Worktrees;
 
@@ -18,10 +19,10 @@ sealed class RiderReadiness(PrimarySettings settings, ToolCatalog catalog)
       while(true)
       {
          if(RegisteredWorktree.Find(worktree.Registration.Root, settings.Trusted) != worktree.Registration) throw new InvalidOperationException("The worktree disappeared while Rider was opening it.");
-         var waitingFor = WhatRiderHasYetToDo(await worktree.Health(cancel));
+         var waitingFor = WhatRiderHasYetToDo(await worktree.Health(cancel).caf());
          if(waitingFor == null) return;
          warmUp.WaitsFor(waitingFor);
-         await Task.Delay(250, cancel);
+         await Task.Delay(250, cancel).caf();
       }
    }
 

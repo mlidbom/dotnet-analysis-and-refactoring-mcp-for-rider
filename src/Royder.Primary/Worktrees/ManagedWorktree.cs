@@ -1,6 +1,7 @@
 using Compze.Threading.ResourceAccess;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Transport;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Worktrees;
 
@@ -35,7 +36,7 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
    /// </summary>
    public async Task<JObject?> Health(CancellationToken cancel)
    {
-      var health = Backend is { } backend ? await backend.Health(cancel) : null;
+      var health = Backend is { } backend ? await backend.Health(cancel).caf() : null;
       return (health?["solutions"] as JArray)?.OfType<JObject>().FirstOrDefault(it => RegisteredWorktree.SamePath((string?)it["path"], SolutionPath));
    }
 
@@ -43,7 +44,7 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
    public async Task<bool> StillServedByItsBackend()
    {
       using var within = new CancellationTokenSource(HowLongItsBackendMayTakeToSay);
-      try { return await Health(within.Token) != null; }
+      try { return await Health(within.Token).caf() != null; }
       catch(OperationCanceledException) when(within.IsCancellationRequested) { return false; }
       catch(HttpRequestException) { return false; } // It answered its health with an error.
    }

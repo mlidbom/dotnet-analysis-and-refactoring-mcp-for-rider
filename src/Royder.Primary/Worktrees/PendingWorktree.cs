@@ -1,3 +1,5 @@
+using Compze.Threading.Tasks;
+
 namespace Royder.Primary.Worktrees;
 
 #pragma warning disable CA1001 //review: _closed needs no disposal: it has no timer and no wait handle, and the linked sources registered on its token are disposed of by their owners. Disposing of it as the warm-up ends would race the Cancel of a caller that found it in ManagedWorktrees' _starting a moment before, and Cancel throws on a disposed source.
@@ -26,7 +28,7 @@ sealed class PendingWorktree
    ///   Waits for this warm-up and its cleanup, including closing its project and updating the journal after
    ///   cancellation. The call awaiting <see cref="Ready"/> receives the warm-up's outcome.
    /// </summary>
-   public async Task WaitUntilFinished() => await ((Task)Ready).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+   public async Task WaitUntilFinished() => await ((Task)Ready).caf(ConfigureAwaitOptions.SuppressThrowing);
 
    public void Cancel() => _closed.Cancel();
 }

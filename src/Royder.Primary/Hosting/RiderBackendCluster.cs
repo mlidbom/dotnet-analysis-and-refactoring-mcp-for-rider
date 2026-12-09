@@ -7,6 +7,7 @@ using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Linq;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
 
@@ -27,9 +28,9 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
       try
       {
          using var response = await http.PostAsJsonAsync($"http://127.0.0.1:{port}/",
-            new { jsonrpc = "2.0", id = 1, method, @params = parameters },call.Token).ConfigureAwait(false);
+            new { jsonrpc = "2.0", id = 1, method, @params = parameters },call.Token).caf();
          if(!response.IsSuccessStatusCode) return null;
-         return (await response.Content.ReadFromJsonAsync<JsonObject>(call.Token).ConfigureAwait(false))?["result"];
+         return (await response.Content.ReadFromJsonAsync<JsonObject>(call.Token).caf())?["result"];
       }
       catch(HttpRequestException) { return null; } // A port no backend listens on yet, or any more.
       catch(OperationCanceledException) when(!cancellation.IsCancellationRequested) { return null; }
@@ -55,7 +56,7 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
    ///   only in a private Rider whose primary ended without stopping it, which the next primary's recovery closes.
    /// </remarks>
    public async Task<IReadOnlyList<RiderGeneration.Backend>> Backends(CancellationToken cancellation) =>
-      [.. (await Serving(cancellation).ConfigureAwait(false)).Select(it => it.Backend)];
+      [.. (await Serving(cancellation).caf()).Select(it => it.Backend)];
 
    /// <summary>
    ///   The backend of <paramref name="solution"/>, once it serves it with this generation's tools: it has the
@@ -73,9 +74,9 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
       {
          cancellation.ThrowIfCancellationRequested();
          generation.AssertRunning();
-         var serving = (await Serving(cancellation).ConfigureAwait(false)).FirstOrDefault(it => RiderGeneration.Same(it.Backend.Solution, solution));
+         var serving = (await Serving(cancellation).caf()).FirstOrDefault(it => RiderGeneration.Same(it.Backend.Solution, solution));
          if(serving.Backend != null && generation.Serves(serving.Health)) return serving.Backend;
-         await Task.Delay(500,cancellation).ConfigureAwait(false);
+         await Task.Delay(500,cancellation).caf();
       }
       throw new TimeoutException($"No backend of the private Rider served '{solution}' with its tools within {HowLongABackendMayTakeToServe.TotalMinutes} minutes, "
                                + $"at a port from {generation.Launch.RoyderPort} on.");
@@ -87,7 +88,7 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
       var processes = generation.LiveBackendProcesses();
       if(processes.Count == 0) return [];
       var ports = Enumerable.Range(generation.Launch.RoyderPort, PortsOfTheCluster).ToArray();
-      var answers = await Task.WhenAll(ports.Select(port => Call(port, "internal/status", new {}, cancellation))).ConfigureAwait(false);
+      var answers = await Task.WhenAll(ports.Select(port => Call(port, "internal/status", new {}, cancellation))).caf();
       var found = new List<(RiderGeneration.Backend, JsonNode)>();
       foreach(var (port, status) in ports.Zip(answers))
       {

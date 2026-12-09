@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
 
@@ -33,15 +34,17 @@ internal sealed class SharedRiderHost : IPrivateRider
       if(checkout.IsMainCheckout && !SupportsPrivateProjectStores())
          throw new InvalidOperationException("This Rider package predates private project settings. Restage it before opening a main checkout.");
       if(!File.Exists(solution)) throw new FileNotFoundException("The solution to open does not exist.",solution);
-      await new FirstRestore(solution).RunIfNeeded(waitsFor,cancellation).ConfigureAwait(false);
+      await new FirstRestore(solution).RunIfNeeded(waitsFor,cancellation).caf();
       waitsFor("Rider to open the solution");
-      using var operation = await Acquire(cancellation).ConfigureAwait(false);
-      var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
+#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
+      using var operation = await Acquire(cancellation).caf();
+#pragma warning restore CA2000
+      var generation = await RiderGeneration.Current(settings,cancellation).caf();
       var newlyLaunched = generation == null;
       if(generation == null)
       {
-         await supervisor.Command("start",solution,null,cancellation).ConfigureAwait(false);
-         generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false) ??
+         await supervisor.Command("start",solution,null,cancellation).caf();
+         generation = await RiderGeneration.Current(settings,cancellation).caf() ??
             throw new InvalidOperationException("The private Rider supervisor ended during launch.");
       }
       generation.Adopt(settings);
@@ -51,7 +54,7 @@ internal sealed class SharedRiderHost : IPrivateRider
          var prior = RiderSupervisor.Read<RiderGeneration.Backend>(receipt);
          if(!prior.Process.IsAlive())
          {
-            await generation.WaitForWorkers(prior,cancellation).ConfigureAwait(false);
+            await generation.WaitForWorkers(prior,cancellation).caf();
             File.Delete(generation.Tag(solution));
             File.Delete(generation.OpenIntent(solution));
          }
@@ -59,18 +62,18 @@ internal sealed class SharedRiderHost : IPrivateRider
       // The first solution also needs the JVM's disk identity and ETag for a later discard after Git removes it.
       try
       {
-         var status = await Post("open",solution,generation,cancellation).ConfigureAwait(false);
+         var status = await Post("open",solution,generation,cancellation).caf();
          if(status != 200) throw Rejected("open",solution,status);
       }
       catch when(newlyLaunched)
       {
          // The first project has not been handed to a caller and no sibling can have opened under this lease.
          // End this job without saving stale settings, including if Git removed the tree during the initial open.
-         await File.WriteAllTextAsync(Path.Combine(generation.Launch.Run, "abandon.request"), "", CancellationToken.None).ConfigureAwait(false);
-         await supervisor.Command("stop",null,generation.Launch.Run,CancellationToken.None).ConfigureAwait(false);
+         await File.WriteAllTextAsync(Path.Combine(generation.Launch.Run, "abandon.request"), "", CancellationToken.None).caf();
+         await supervisor.Command("stop",null,generation.Launch.Run,CancellationToken.None).caf();
          throw;
       }
-      var backend = await new RiderBackendCluster(http,generation).BackendOf(solution,cancellation).ConfigureAwait(false);
+      var backend = await new RiderBackendCluster(http,generation).BackendOf(solution,cancellation).caf();
       RiderSupervisor.Write(generation.OpenIdentity(solution),backend);
       File.Delete(receipt);
       return new RiderEndpoint(http,backend.Port);
@@ -84,13 +87,15 @@ internal sealed class SharedRiderHost : IPrivateRider
    public async Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation)
    {
       var solution = SolutionFile(solutionPath);
-      using var operation = await Acquire(cancellation).ConfigureAwait(false);
-      var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
+#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
+      using var operation = await Acquire(cancellation).caf();
+#pragma warning restore CA2000
+      var generation = await RiderGeneration.Current(settings,cancellation).caf();
       if(generation == null) return; // No live JVM or job members remain in the persisted generation.
       generation.Adopt(settings);
       var receipt = generation.Receipt(solution);
       var cluster = new RiderBackendCluster(http,generation);
-      var before = await cluster.Backends(cancellation).ConfigureAwait(false);
+      var before = await cluster.Backends(cancellation).caf();
       // The JVM may report a project directory for a solution opened through the plugin.
       // Only backend solution filenames (or an explicit filename in discovery) identify a cluster registration.
       var siblings = before.Select(it => it.Solution).Concat((generation.Projects() ?? []).Where(IsSolutionFilename).Select(Path.GetFullPath))
@@ -98,12 +103,12 @@ internal sealed class SharedRiderHost : IPrivateRider
       var existing = before.SingleOrDefault(it => RiderGeneration.Same(it.Solution,solution));
       // An open can succeed and lose its reply. Ask for the JVM's receipt for the persisted open ID.
       if(!File.Exists(generation.Tag(solution)) && File.Exists(generation.OpenIntent(solution)))
-         await Post("status",solution,generation,cancellation).ConfigureAwait(false);
+         await Post("status",solution,generation,cancellation).caf();
       var identity = File.Exists(receipt) ? receipt : generation.OpenIdentity(solution);
       var target = existing ?? (File.Exists(identity) ? RiderSupervisor.Read<RiderGeneration.Backend>(identity) : null);
       if(target == null)
       {
-         if(await Post("status",solution,generation,cancellation).ConfigureAwait(false) == 404)
+         if(await Post("status",solution,generation,cancellation).caf() == 404)
          {
             File.Delete(generation.OpenIntent(solution));
             return;
@@ -123,7 +128,7 @@ internal sealed class SharedRiderHost : IPrivateRider
       if(File.Exists(generation.Tag(solution)))
       {
          RiderSupervisor.Write(receipt,target); // Recovery must remember the incarnation even if the manager dies inside the POST.
-         var status = await Post(discard ? "discard" : "close",solution,generation,cancellation).ConfigureAwait(false);
+         var status = await Post(discard ? "discard" : "close",solution,generation,cancellation).caf();
          if(status is < 200 or >= 300 && status != 404) throw Rejected("close",solution,status);
       }
       else if(!File.Exists(receipt) || target.Process.IsAlive())
@@ -136,20 +141,20 @@ internal sealed class SharedRiderHost : IPrivateRider
          while(timer.Elapsed < TimeSpan.FromSeconds(12))
          {
             cancellation.ThrowIfCancellationRequested();
-            var empty = supportsProjectQuery ? await Post("projects",solution,generation,cancellation).ConfigureAwait(false) == 204 :
+            var empty = supportsProjectQuery ? await Post("projects",solution,generation,cancellation).caf() == 204 :
                                               generation.Projects() is { Length: 0 };
             if(empty && generation.State.Members
                .Where(it => it.Name.Equals("Rider.BackendHost",StringComparison.OrdinalIgnoreCase) && it.IsAlive())
                .All(it => it.SameProcess(target.Process)))
             {
-               await supervisor.Command("stop",null,generation.Launch.Run,cancellation).ConfigureAwait(false);
+               await supervisor.Command("stop",null,generation.Launch.Run,cancellation).caf();
                return;
             }
             if(!target.Process.IsAlive()) break;
-            await Task.Delay(250,cancellation).ConfigureAwait(false);
+            await Task.Delay(250,cancellation).caf();
          }
       }
-      await generation.WaitForWorkers(target,cancellation).ConfigureAwait(false);
+      await generation.WaitForWorkers(target,cancellation).caf();
       if(generation.State.Phase != "Running" && siblings.Length != 0) throw new InvalidOperationException("The private Rider JVM stopped while closing a project with open siblings.");
       File.Delete(generation.Tag(solution));
       File.Delete(generation.OpenIntent(solution));
@@ -158,12 +163,14 @@ internal sealed class SharedRiderHost : IPrivateRider
 
    public async Task StopAsync(CancellationToken cancellation)
    {
-      using var operation = await Acquire(cancellation).ConfigureAwait(false);
-      var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
+#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
+      using var operation = await Acquire(cancellation).caf();
+#pragma warning restore CA2000
+      var generation = await RiderGeneration.Current(settings,cancellation).caf();
       if(generation != null)
       {
          generation.Adopt(settings,stopping:true);
-         await supervisor.Command("stop",null,generation.Launch.Run,cancellation).ConfigureAwait(false);
+         await supervisor.Command("stop",null,generation.Launch.Run,cancellation).caf();
       }
    }
 
@@ -186,15 +193,15 @@ internal sealed class SharedRiderHost : IPrivateRider
    /// </remarks>
    public async Task EndAtOnceAsync(CancellationToken cancellation)
    {
-      var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
+      var generation = await RiderGeneration.Current(settings,cancellation).caf();
       if(generation == null) return;
-      await File.WriteAllTextAsync(Path.Combine(generation.Launch.Run, "abandon.request"), "", cancellation).ConfigureAwait(false);
-      await generation.WaitUntilEnded(TimeSpan.FromSeconds(30), cancellation).ConfigureAwait(false);
+      await File.WriteAllTextAsync(Path.Combine(generation.Launch.Run, "abandon.request"), "", cancellation).caf();
+      await generation.WaitUntilEnded(TimeSpan.FromSeconds(30), cancellation).caf();
    }
 
    async Task<int> Post(string verb,string solution,RiderGeneration generation,CancellationToken cancellation)
    {
-      var result = await supervisor.Command(verb,solution,generation.Launch.Run,cancellation).ConfigureAwait(false);
+      var result = await supervisor.Command(verb,solution,generation.Launch.Run,cancellation).caf();
       if(int.TryParse(result,NumberStyles.None,CultureInfo.InvariantCulture,out var status)) return status;
       throw new InvalidDataException($"Private Rider {verb} did not return an HTTP status.");
    }
@@ -219,10 +226,10 @@ internal sealed class SharedRiderHost : IPrivateRider
                using var previousCommand = new FileStream(Path.Combine(directory.FullName,"managed-command.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
                return operation;
             }
-            catch { await operation.DisposeAsync().ConfigureAwait(false); throw; }
+            catch { await operation.DisposeAsync().caf(); throw; }
          }
          catch(IOException e) when((e.HResult & 0xffff) is 32 or 33 && timer.Elapsed < TimeSpan.FromMinutes(6))
-         { await Task.Delay(150,cancellation).ConfigureAwait(false); }
+         { await Task.Delay(150,cancellation).caf(); }
       }
    }
 

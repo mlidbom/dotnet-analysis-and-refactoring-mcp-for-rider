@@ -590,7 +590,7 @@ def verify(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--assets", type=Path, required=True)
-    parser.add_argument("--primary", type=Path, default=ROOT/"src/Royder.Primary/bin/Release/net10.0/Royder.Primary.dll")
+    parser.add_argument("--primary", type=Path, default=ROOT/"src/Royder.Primary/bin/Release/net11.0/Royder.Primary.dll")
     parser.add_argument("--rider", type=Path, default=Path(os.environ.get("LOCALAPPDATA",""))/"Programs/Rider")
     parser.add_argument("--port", type=int, default=24930)
     parser.add_argument("--remote-port", type=int, default=24931)

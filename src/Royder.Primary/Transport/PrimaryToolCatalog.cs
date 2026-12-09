@@ -2,6 +2,7 @@ using System.Net.Sockets;
 using DotNetAnalysisAndRefactoringMcp;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Worktrees;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -30,8 +31,8 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
    /// </summary>
    public async Task<JArray> Listed(CancellationToken cancel)
    {
-      var desktop = await ordinary.Tools(cancel) ?? [];
-      var managed = await ManagedTools(cancel) ?? [];
+      var desktop = await ordinary.Tools(cancel).caf() ?? [];
+      var managed = await ManagedTools(cancel).caf() ?? [];
       var tools = desktop.Concat(managed).Concat(pinned.Tools).OfType<JObject>().DistinctBy(it => (string?)it["name"]);
       // One sequence: JArray(tools, warm, close) inserted warm and close after the first tool, counting tools as one place.
       var listed = new JArray(tools.Append(
@@ -47,17 +48,17 @@ sealed class PrimaryToolCatalog(ToolCatalog pinned, OrdinaryRiders ordinary, Man
 
    /// <summary>Whether a call to <paramref name="tool"/> can be served: the pinned catalog has it, or a Rider lists it now.</summary>
    public async Task<bool> Provides(string tool, CancellationToken cancel) =>
-      pinned.Provides(tool) || (await Listed(cancel)).OfType<JObject>().Any(it => (string?)it["name"] == tool);
+      pinned.Provides(tool) || (await Listed(cancel).caf()).OfType<JObject>().Any(it => (string?)it["name"] == tool);
 
    /// <summary>The definition of <paramref name="tool"/>: the pinned catalog's, or else the one a Rider lists now.</summary>
    public async Task<JObject?> Definition(string tool, CancellationToken cancel) =>
-      pinned.Definition(tool) ?? (await Listed(cancel)).OfType<JObject>().FirstOrDefault(it => (string?)it["name"] == tool);
+      pinned.Definition(tool) ?? (await Listed(cancel).caf()).OfType<JObject>().FirstOrDefault(it => (string?)it["name"] == tool);
 
    /// <summary>The private Rider's tools, while it has a managed worktree open: as the first of their backends that answers lists them.</summary>
    async Task<JArray?> ManagedTools(CancellationToken cancel)
    {
       foreach(var backend in worktrees.Open.Select(it => it.Backend).OfType<RiderEndpoint>())
-         try { return await backend.Catalog(cancel); }
+         try { return await backend.Catalog(cancel).caf(); }
          catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused }) { } // It closed since.
       return null;
    }

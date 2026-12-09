@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
 
@@ -37,7 +38,7 @@ sealed class FirstRestore(string solutionPath)
       var neverRestored = ProjectsNeverRestored;
       if(neverRestored.Count == 0) return;
       waitsFor($"a NuGet restore of the solution, as no build has restored {neverRestored.Count} of its projects");
-      await Run(cancel);
+      await Run(cancel).caf();
    }
 
    async Task Run(CancellationToken cancel)
@@ -48,14 +49,14 @@ sealed class FirstRestore(string solutionPath)
       using var dotnet = Process.Start(start) ?? throw new IOException("Could not start dotnet.");
       var output = dotnet.StandardOutput.ReadToEndAsync(CancellationToken.None);
       var errors = dotnet.StandardError.ReadToEndAsync(CancellationToken.None);
-      try { await dotnet.WaitForExitAsync(cancel); }
+      try { await dotnet.WaitForExitAsync(cancel).caf(); }
       catch(OperationCanceledException)
       {
          dotnet.Kill(entireProcessTree: true);
          throw;
       }
       if(dotnet.ExitCode != 0)
-         throw new InvalidOperationException($"Restoring the NuGet packages of '{solutionPath}', which no build had restored, failed: {LastLines(await output + await errors)}");
+         throw new InvalidOperationException($"Restoring the NuGet packages of '{solutionPath}', which no build had restored, failed: {LastLines(await output.caf() + await errors.caf())}");
    }
 
    static string LastLines(string text) => string.Join('\n', text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).TakeLast(10));

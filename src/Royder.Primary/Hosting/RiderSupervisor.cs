@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Royder.Primary.Hosting.Launcher;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
 
@@ -72,7 +73,7 @@ internal sealed class RiderSupervisor(SharedRiderSettings settings)
       using var limit = new CancellationTokenSource(TimeSpan.FromMinutes(6));
       try
       {
-         try { await process.WaitForExitAsync(limit.Token).ConfigureAwait(false); }
+         try { await process.WaitForExitAsync(limit.Token).caf(); }
          catch(OperationCanceledException) when(limit.IsCancellationRequested)
          {
             process.Kill(); // Only our CLI, never its independent job supervisor.
@@ -85,8 +86,8 @@ internal sealed class RiderSupervisor(SharedRiderSettings settings)
       }
       finally
       {
-         await drain.CancelAsync().ConfigureAwait(false);
-         try { await Task.WhenAll(stdout,stderr).ConfigureAwait(false); }
+         await drain.CancelAsync().caf();
+         try { await Task.WhenAll(stdout,stderr).caf(); }
          catch(OperationCanceledException) when(drain.IsCancellationRequested) { }
          File.Delete(resultFile);
       }

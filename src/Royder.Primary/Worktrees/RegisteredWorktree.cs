@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Worktrees;
 
@@ -56,9 +57,9 @@ sealed record RegisteredWorktree(string Root, string GitDirectory, string Genera
       using var git = Process.Start(start) ?? throw new IOException("Could not start Git.");
       var output = git.StandardOutput.ReadToEndAsync(cancellation);
       var error = git.StandardError.ReadToEndAsync(cancellation);
-      await git.WaitForExitAsync(cancellation);
-      if(git.ExitCode != 0) throw new IOException($"Could not list solutions in {Root}: {await error}");
-      var candidates = (await output).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+      await git.WaitForExitAsync(cancellation).caf();
+      if(git.ExitCode != 0) throw new IOException($"Could not list solutions in {Root}: {await error.caf()}");
+      var candidates = (await output.caf()).Split('\0', StringSplitOptions.RemoveEmptyEntries)
          .Select(it => Path.GetFullPath(it, Root)).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
       if(explicitSolution != null)
          return candidates.FirstOrDefault(it => SamePath(it, explicitSolution)) ??
@@ -87,9 +88,9 @@ sealed record RegisteredWorktree(string Root, string GitDirectory, string Genera
       using var git = Process.Start(start) ?? throw new IOException("Could not start Git.");
       var output = git.StandardOutput.ReadToEndAsync(cancellation);
       var error = git.StandardError.ReadToEndAsync(cancellation);
-      await git.WaitForExitAsync(cancellation);
-      if(git.ExitCode != 0) throw new IOException($"Could not list the changed files of {Root}: {await error}");
-      return [.. (await output).Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase)
+      await git.WaitForExitAsync(cancellation).caf();
+      if(git.ExitCode != 0) throw new IOException($"Could not list the changed files of {Root}: {await error.caf()}");
+      return [.. (await output.caf()).Split('\0', StringSplitOptions.RemoveEmptyEntries).Distinct(StringComparer.OrdinalIgnoreCase)
                                .Where(it => File.Exists(Path.Combine(Root, it)) && File.GetLastWriteTimeUtc(Path.Combine(Root, it)) >= sinceUtc)];
    }
 
@@ -102,8 +103,8 @@ sealed record RegisteredWorktree(string Root, string GitDirectory, string Genera
       foreach(var arg in new[] { "--git-dir", GitDirectory, "worktree", "remove", Root }) start.ArgumentList.Add(arg);
       using var git = System.Diagnostics.Process.Start(start) ?? throw new IOException("Could not run Git.");
       var errors = git.StandardError.ReadToEndAsync();
-      await git.WaitForExitAsync(CancellationToken.None); // Hold the lifecycle gate until the dispatched removal finishes.
-      if(git.ExitCode != 0) throw new InvalidOperationException((await errors).Trim());
+      await git.WaitForExitAsync(CancellationToken.None).caf(); // Hold the lifecycle gate until the dispatched removal finishes.
+      if(git.ExitCode != 0) throw new InvalidOperationException((await errors.caf()).Trim());
    }
 
    public void RequireLinkedForRemoval()
