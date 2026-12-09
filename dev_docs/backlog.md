@@ -1390,6 +1390,11 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   which brings it the LF `.gitattributes` (619a704). After them, the general catches with a `when` filter that CA1031
   doesn't flag, about 15 outside the host, looked at by the same code standard: each a boundary that reports, or
   narrowed, or gone.
+- **Each rule still off has a topic of its own, "Fix: <rule>: <its description>",** with what is to happen to its
+  warnings, the host's included (Magnus, 2026-12-09, on topic af736f0aad084f69a4f84bfacd553e37, which they replace).
+  Three wait for Magnus's word on turning the rule off for good, which royder-agent-rep recommends: CA1724, type names
+  that match JetBrains' namespaces; CA1720, `Short` and `single`; CA1003, the host's `Swapped` event. CA1830 had no
+  warnings left once the string rules were fixed, and is on.
 - **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
   Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
   has to raise each one; `C-Get-CompzeUpgradeReport` recommends it too. With the next haigent that upgrades Compze.
