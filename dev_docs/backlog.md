@@ -1347,8 +1347,8 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
   ones.
 - **CA1848 and CA1873, the primary's logging, 26:** both are performance rules for logging, which the primary does at no
-  rate where it could matter. To put to Magnus as rules off for good, with that reason, before a haigent rewrites its
-  logging for them.
+  rate where it could matter. Put to Magnus as rules off for good, with that reason, on 2026-12-09 (topic
+  af736f0aad084f69a4f84bfacd553e37): no haigent rewrites the primary's logging for them before his answer.
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
 
