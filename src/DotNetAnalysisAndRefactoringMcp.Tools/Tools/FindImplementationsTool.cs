@@ -110,6 +110,7 @@ public class FindImplementationsTool : IMcpTool
       var psiServices = _solution.GetPsiServices();
 
       var inheritors = new List<ITypeElement>();
+      using var progress = NullProgressIndicator.Create();
       psiServices.Finder.FindInheritors(
          typeElement,
          searchDomain,
@@ -126,7 +127,7 @@ public class FindImplementationsTool : IMcpTool
                inheritors.Add(inheritedType);
             return FindExecution.Continue;
          }),
-         NullProgressIndicator.Create());
+         progress);
 
       // Build a set of all inheritor FQNs for "via" resolution
       var inheritorSet = new HashSet<string>(
@@ -153,6 +154,7 @@ public class FindImplementationsTool : IMcpTool
    void AddOverridersOf(IOverridableMember overridable, int maxResults, ImplementationListing listing)
    {
       var psiServices = _solution.GetPsiServices();
+      using var progress = NullProgressIndicator.Create();
 
       //refactor: the same search as Callee.Overriders and FlowTool.FindSingleImplementation. One type, such as
       //   Overriders.Of(member) beside SuperMembers, should search, with a cap and a stop, for all three.
@@ -183,7 +185,7 @@ public class FindImplementationsTool : IMcpTool
             return FindExecution.Continue;
          }),
          true,
-         NullProgressIndicator.Create());
+         progress);
 
       bool IsDeclaredInATypeThatNamesTheBaseMembersType(IOverridableMember member) =>
          member.ContainingType is {} containingType

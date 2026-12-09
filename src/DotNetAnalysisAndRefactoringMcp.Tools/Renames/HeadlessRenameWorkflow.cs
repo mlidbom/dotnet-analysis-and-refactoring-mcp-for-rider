@@ -69,7 +69,8 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
    public void FindTheRenames()
    {
       DataModel.NameHasChanged = true; // or the load is skipped
-      DataModel.LoadBaseRenames(NullProgressIndicator.Create(), this, forceReload: true);
+      using var progress = NullProgressIndicator.Create();
+      DataModel.LoadBaseRenames(progress, this, forceReload: true);
    }
 
    /// <summary>Whether <see cref="FindTheRenames"/> found nothing to rename.</summary>
@@ -79,7 +80,11 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
    ///   Rewrites the declarations and the usages, in the PSI transaction the caller opened, after ReSharper's search for
    ///   conflicts has collected them. Whether ReSharper's refactoring reports that it succeeded.
    /// </summary>
-   public bool RenameTheCode() => new RenameRefactoring(this, Solution, _driver).Execute(NullProgressIndicator.Create());
+   public bool RenameTheCode()
+   {
+      using var progress = NullProgressIndicator.Create();
+      return new RenameRefactoring(this, Solution, _driver).Execute(progress);
+   }
 
    /// <summary>The conflicts <see cref="RenameTheCode"/> found, read now: inside its transaction, before a rollback.</summary>
    public RenameConflicts ReadTheConflicts() => new(_driver);
@@ -106,7 +111,8 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
          [.. IterateRenameFiles().Select(it => (it.Rename, it.NewName, new RenamedFile(it.Rename.SourceLocation, it.NewName)))];
       try
       {
-         PostExecute(NullProgressIndicator.Create());
+         using var progress = NullProgressIndicator.Create();
+         PostExecute(progress);
          return new([.. files.Select(it => it.File)], []);
       }
       catch(ProjectModelEditorException)

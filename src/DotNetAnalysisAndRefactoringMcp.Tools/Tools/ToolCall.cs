@@ -78,7 +78,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          request.Terminate();
          // It ended as it was cancelled, without Rider's main thread: such as refused, for a file Rider hadn't reloaded.
          if(task is { IsCompleted: true, IsFaulted: false, IsCanceled: false })
-            return JsonOf.Text(task.Result);
+            return JsonOf.Text(await task.ConfigureAwait(false));
 
          LogWhenItFails(task, "being cancelled before it began");
          throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan,

@@ -20,7 +20,11 @@ static class DocCommentText
    static readonly Regex GenericArity = new(@"`\d+");
 
    /// <summary>The text of <paramref name="part"/>, an element of the XML ReSharper gives for a declared element's doc comment.</summary>
-   public static string Of(XmlNode part) => Of(XElement.Load(new XmlNodeReader(part)));
+   public static string Of(XmlNode part)
+   {
+      using var reader = new XmlNodeReader(part);
+      return Of(XElement.Load(reader));
+   }
 
    /// <summary>The text of <paramref name="part"/>, such as a doc comment's <c>summary</c> element.</summary>
    public static string Of(XElement part) => Whitespace.Replace(TextIn(part), " ").Trim();
