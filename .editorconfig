@@ -62,7 +62,6 @@ dotnet_diagnostic.CA1873.severity = none # Avoid potentially expensive logging: 
 #A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
 #`warnings --rule <rule>` tells them, once the line is gone. A rule that should stay off instead is Magnus's decision,
 #with its reason, in a section above. dev_docs/backlog.md, "Warnings".
-dotnet_diagnostic.CA2007.severity = none # 178 warnings: Consider calling ConfigureAwait on the awaited task
 dotnet_diagnostic.CA1307.severity = none # 107 warnings: Specify StringComparison for clarity
 dotnet_diagnostic.CA1310.severity = none # 66 warnings: Specify StringComparison for correctness
 dotnet_diagnostic.CA1002.severity = none # 32 warnings: Do not expose generic lists
@@ -90,6 +89,12 @@ dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable meth
 dotnet_diagnostic.CA1829.severity = none # 1 warning: Use Length/Count property instead of Count() when available
 dotnet_diagnostic.CA2249.severity = none # 1 warning: Consider using String.Contains instead of String.IndexOf
 dotnet_diagnostic.CA5394.severity = none # 1 warning: Do not use insecure randomness
+
+
+#The standalone primary: its awaits go through Compze.Threading's caf(), never a ConfigureAwait that caf replaces, which
+#BannedSymbols.ConfigureAwaitThatCafReplaces.txt bans (src/Royder.Primary/Royder.Primary.csproj).
+[src/Royder.Primary/**.cs]
+dotnet_diagnostic.RS0030.severity = error # A banned API, unlike other warnings: its ban file names what to use instead, so the quickest way past the error is the fix.
 
 
 #The host: OFF ONLY UNTIL ITS NEXT CHANGE. A fix in the host changes its bytes, which every Rider loads only at its restart,

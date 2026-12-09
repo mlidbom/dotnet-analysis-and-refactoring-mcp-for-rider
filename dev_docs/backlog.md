@@ -1348,12 +1348,16 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   disposal inside a lambda, and CA1001's `excluded_type_names_with_derived_types` filters by the field's type, not by
   its owner's. A local handed to a constructor or a method is a warning unless it is set to null right after, in a
   `try` whose `finally` disposes of it: `SandboxTurn.TryToTake` does so; a suppression says why where that can't be.
-- **CA2007, 178:** 164 in the standalone primary, with Compze's `caf()`; 14 in the plugin's tools, which can't reference
-  Compze and use `ConfigureAwait` already in 66 of their 87 awaits. The tooling's `~/.claude/tools/AwaitThroughCaf.cs`
-  (`dotnet run`, syntax only) makes the `caf()` fix from a build's CA2007 lines and reports what it can't. Its notes: an
-  `await using` declares its disposable apart (`var it = …; await using var _ = it.caf();`); `await foreach` keeps
-  `ConfigureAwait(false)` until `caf()` has a form for it; and `~/.claude/src/BannedSymbols.ConfigureAwaitThatCafReplaces.txt`
-  with RS0030 keeps the replaced `ConfigureAwait`s from coming back.
+- **Done on 2026-12-09: CA2007, 179.** The standalone primary's 165 and its 43 `ConfigureAwait`s await through
+  Compze's `caf()`: it moved to .NET 11 for it, and Compze.Threading 0.22.0-alpha. `src/Royder.Primary`'s
+  `BannedSymbols.ConfigureAwaitThatCafReplaces.txt`, copied from the tooling's, bans the `ConfigureAwait`s it replaces, an
+  error there (RS0030), all but the launcher's `ConnectedRiderRequest.cs`, which Add-Type compiles. The tools' 14, all
+  in `DiskSync`, say `ConfigureAwait(false)`, as their other awaits do: nothing after them needs the thread they began
+  on. The tooling's `~/.claude/tools/AwaitThroughCaf.cs` made the `caf()` fix from the build's CA2007 lines; by hand:
+  Program.cs's `await using` names its disposal `appDisposal`, since a `_` declared in a top-level statement takes
+  every other file's discards. CA2000 can't follow a disposable through `caf()` into a `using` declaration where
+  `ConfigureAwait(false)` lets it: 4 `#pragma`s marked `todo:compze:`, until Compze.Threading's suppressor takes that
+  shape too (topic 788220def3ec445fb49b0caeae412500).
 - **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
   the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
   ones.
