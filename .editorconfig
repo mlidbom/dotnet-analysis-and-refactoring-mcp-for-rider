@@ -1,5 +1,12 @@
 root = true
 
+#New files with LF, as .gitattributes checks them out, but batch files, which Windows' command interpreter misreads so.
+[*]
+end_of_line = lf
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
 [*.{cs,csproj,axaml,slnx,xml,json,props,targets}]
 indent_style = space
 indent_size = 3
