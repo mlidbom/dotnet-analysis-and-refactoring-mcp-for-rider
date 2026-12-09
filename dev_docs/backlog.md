@@ -106,7 +106,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   search in the tools gets a `NullProgressIndicator`, which nothing cancels. `NullProgressIndicator.CreateCancellable(lifetime)`
   with the call's lifetime might stop it. Unchecked: whether `McpToolExecution`'s interruption of a read already stops it.
   Alike, `InspectCodeTool` and `ReloadProjectsTool` race their wait with a `Task.Delay` on the call's lifetime, whose
-  timer runs until that lifetime ends.
+  timer runs until that lifetime ends. And `DiskSync.WaitForReload` polls with a `Task.Delay(ReloadPoll)` that takes no
+  lifetime, so a cancelled call goes on polling until its next read fails or its 10 s pass (royder-await-warnings).
+  Giving it the lifetime isn't enough by itself: a throw there, after `TakeSuspects`, would lose the changes it took
+  before `Remember` keeps them.
+- **The solution's sprojs resolve Compze's packages at different versions** (royder-await-warnings, 2026-12-09). The
+  standalone primary has Compze.Threading 0.22.0-alpha and its specifications Compze.Must 0.14.0-alpha, but
+  `DevelopmentEnvironment` has Compze.Threading.Interprocess 0.7.0-alpha, which brings Compze.Threading 0.12.0-alpha, the
+  tools' specifications Compze.Must 0.9.0-alpha, and both specification sprojs Compze.xUnitBDD 0.7.0-beta. An upgrade of
+  its own, with the `upgrading-compze-packages` skill: it crosses Compze.Threading 0.16's breaking `where TShared : class`.
 - **Possibly: the private Rider takes in no edit of a project file by itself** (2026-12-08, found while checking that it
   restores nothing). In `verify_on_demand.py` a `PackageReference` added to a worktree's `.csproj` made Rider reload
   nothing within 90 seconds, with no call meanwhile: its backend log had no "Start reloading session" after the edit.
