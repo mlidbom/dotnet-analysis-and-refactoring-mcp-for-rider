@@ -108,18 +108,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   `AgentHarnesses.Specifications.Runs.OfEveryAgentHarness.ARun`: the dry run listed 10 files, the two that declare
   `…TheContractOfARun.OnClaudeCodeInMemory` and `…OnCodexInMemory` among them; the rename changed 8, leaving those two.
   The same call for the sibling `…TheContractOfTheListingOfRuns` moved its two nested namespaces. Unreproduced so far.
-- **The standalone primary switched a worktree to a cfproj's solution, and then refused the one the agent named**
-  (same report, 2026-12-09 23:50–23:58 in the primary's log). The worktree had `ClaudeTooling.slnx` opening; a call
-  naming a file under `src/cfprojs/OperatingSystems`, with no `solutionName`, chose `OperatingSystems.slnx` by
-  `SolutionFit` (the deepest folder), closed the opening `ClaudeTooling.slnx` and opened it. Calls naming
-  `ClaudeTooling.slnx` then waited for that start and were refused, "This worktree already serves …"; `close_worktree`
-  on `OperatingSystems.slnx` cancelled its start, which closed it, and answered "Nothing to close". To do, decided by
-  royder-agent-rep: an implicit call goes to the worktree's open or opening solution when it lists the files' projects;
-  the refusal says which solution to name, or to close it first, and says "is opening" while it opens; a close that
-  cancels a start with a project open answers `Closed:` (ClaudeTooling's `worktree remove` reads the beginnings).
-  A worktree keeps refusing a second solution named explicitly: switching would thrash a main checkout whose agents
-  name different solutions, such as Compze's 20.
-
 - **Possibly: a call that times out leaves ReSharper's search running** (royder-disposal-warnings, 2026-12-09). Every
   search in the tools gets a `NullProgressIndicator`, which nothing cancels. `NullProgressIndicator.CreateCancellable(lifetime)`
   with the call's lifetime might stop it. Unchecked: whether `McpToolExecution`'s interruption of a read already stops it.
@@ -351,11 +339,12 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   repeatable check runs that yet, and `verify_on_demand.py`'s small repository may write too little to flush a table.
 - **The private Rider serves one solution per worktree, whatever the next call's files need** (royder-agent-rep,
   2026-11-27). Since `c69f557` the primary opens the solution that fits a call's files best (`SolutionFit`), but once
-  a solution of a worktree is open there, every call for that worktree goes to it (`ManagedWorktrees.Use`: "This
-  worktree already serves ..."), even for a file whose project it doesn't list. In Compze, a first call with
-  `solutionName` `Compze.Core.slnx` leaves the worktree's other projects unreachable until Core closes. Fix: when the
-  best fit for the files is another solution, close the open one and open that one, or serve several solutions of a
-  worktree at once.
+  a solution of a worktree is open there, every call for that worktree goes to it, and one for another solution is
+  refused (`OpenOrOpeningSolution`, saying to name the open one or `close_worktree` it first), even for a file whose
+  project it doesn't list. In Compze, a first call with `solutionName` `Compze.Core.slnx` leaves the worktree's other
+  projects unreachable until Core closes. Switching to the best fit was decided against on 2026-12-09
+  (royder-agent-rep): a main checkout whose agents name different solutions, such as Compze's 20, would reopen its
+  solution again and again. What remains: serve several solutions of a worktree at once.
 - **`rename_symbol`'s conflicts don't say where they are** (state-store-in-tables, 2026-11-24). "Usage of
   IMemoryImageStateStore.ChangesCommittedElsewhere cannot be updated correctly" named no file or line. Since
   `0cfccae` a rename with such an error conflict is refused unless `applyDespiteConflicts` is true, so nothing is
