@@ -249,7 +249,7 @@ public class FindUsagesTool : IMcpAlwaysLoadedTool
 
       sb.Append('\n');
       foreach(var file in files.Take(max))
-         sb.Append(Relative(file.Key)).Append(" (").Append(file.Count()).Append(")").Append('\n');
+         sb.Append(Relative(file.Key)).Append(" (").Append(file.Count()).Append(')').Append('\n');
 
       if(files.Count > max)
          sb.Append($"… {files.Count - max} more files (raise maxResults)").Append('\n');
@@ -292,7 +292,7 @@ public class FindUsagesTool : IMcpAlwaysLoadedTool
       sb.Append('\n');
       sb.Append($"… {rest.Count} more usages in {files.Count} files (raise maxResults, or narrow with pathPrefix / excludeTests):").Append('\n');
       foreach(var file in files.Take(SummarizedFiles))
-         sb.Append("  ").Append(Relative(file.Key)).Append(" (").Append(file.Count()).Append(")").Append('\n');
+         sb.Append("  ").Append(Relative(file.Key)).Append(" (").Append(file.Count()).Append(')').Append('\n');
 
       if(files.Count > SummarizedFiles)
          sb.Append($"  … {files.Count - SummarizedFiles} more files").Append('\n');

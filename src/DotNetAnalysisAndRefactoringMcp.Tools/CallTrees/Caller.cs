@@ -51,7 +51,7 @@ public sealed class Caller : IEquatable<Caller>
    public bool Equals(Caller? other) =>
       other != null && Equals(Callee, other.Callee) && DeclaredElementEqualityComparer.ElementComparer.Equals(Member, other.Member);
 
-   public override bool Equals(object? other) => other is Caller caller && Equals(caller);
+   public override bool Equals(object? obj) => obj is Caller caller && Equals(caller);
 
    public override int GetHashCode() => Callee?.GetHashCode() ?? DeclaredElementEqualityComparer.ElementComparer.GetHashCode(Member);
 }

@@ -131,7 +131,7 @@ public class BrowseNamespaceTool : IMcpTool
             skipped.Guard(childNs.QualifiedName,
                           () =>
                           {
-                             var typeCount = childNs.GetNestedTypeElements(symbolScope).Count();
+                             var typeCount = childNs.GetNestedTypeElements(symbolScope).Count;
                              sb.Append("  ").Append(childNs.QualifiedName);
                              sb.Append(" (").Append(typeCount).Append(" types)").Append('\n');
                           });

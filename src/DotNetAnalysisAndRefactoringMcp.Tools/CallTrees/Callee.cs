@@ -188,7 +188,7 @@ public sealed class Callee : IEquatable<Callee>
    public bool Equals(Callee? other) =>
       other != null && Accessors == other.Accessors && DeclaredElementEqualityComparer.ElementComparer.Equals(Member, other.Member);
 
-   public override bool Equals(object? other) => other is Callee callee && Equals(callee);
+   public override bool Equals(object? obj) => obj is Callee callee && Equals(callee);
 
    public override int GetHashCode() => DeclaredElementEqualityComparer.ElementComparer.GetHashCode(Member) * 4 + (int)Accessors;
 

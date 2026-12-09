@@ -231,7 +231,7 @@ public class FixUsingsTool : IMcpWriteTool, IMcpEditTool
          sb.Append("added ").Append(added.Count).Append(" usings:").Append('\n');
          foreach(var (ns, types) in added)
             sb.Append("  using ").Append(ns).Append("; (for: ")
-              .Append(string.Join(", ", types)).Append(")").Append('\n');
+              .Append(string.Join(", ", types)).Append(')').Append('\n');
       }
 
       if(ambiguous.Count > 0)
