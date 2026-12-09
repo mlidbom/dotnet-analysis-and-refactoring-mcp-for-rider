@@ -18,6 +18,10 @@ public static class GitChanges
    static readonly char[] LineBreaks = ['\n', '\r'];
 
    /// <param name="workTree">The work tree's root folder: the paths git gives are relative to it.</param>
+   /// <param name="reference">
+   ///   What the files changed since, in any form git takes a commit in, such as a branch, <c>HEAD~3</c> or a hash: a
+   ///   tool's <c>changedSince</c> argument (<see cref="Tools.ChangedSinceArgument"/>).
+   /// </param>
    /// <returns>Absolute paths of changed files that still exist.</returns>
    /// <exception cref="InvalidOperationException">
    ///   Git is missing, <paramref name="workTree"/> is not a work tree, the ref is unknown, or git took longer than

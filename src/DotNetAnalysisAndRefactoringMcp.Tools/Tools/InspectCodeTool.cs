@@ -168,8 +168,14 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
                     : solutionWide.Enabled.Value ? "is still running" : "is off");
    }
 
-   /// <param name="inspected">How many files were inspected, when they were inspected one by one.</param>
-   /// <param name="solutionWideAnalysis">Why the inspections that need solution-wide analysis weren't run; nothing if they were.</param>
+   /// <summary>
+   ///   The answer to an inspection of <paramref name="scope"/>: the <paramref name="issues"/> it found at
+   ///   <paramref name="minSeverity"/> or above, counted by inspection, and the first <paramref name="maxResults"/> of
+   ///   them by file. Its first lines say how long it <paramref name="took"/>; whether it <paramref name="finished"/>, or
+   ///   stopped having inspected <paramref name="inspected"/> files, a count it has only when it inspected them one by
+   ///   one; and why the inspections that need solution-wide analysis weren't run, <paramref name="solutionWideAnalysis"/>,
+   ///   null when they were.
+   /// </summary>
    string Answer(List<InspectionIssue> issues,
                  Scope scope,
                  int? inspected,

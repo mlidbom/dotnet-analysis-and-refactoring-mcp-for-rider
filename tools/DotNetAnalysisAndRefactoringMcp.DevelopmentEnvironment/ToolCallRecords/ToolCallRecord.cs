@@ -9,6 +9,8 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.ToolCallRecords
 ///   of its own and has a record of its own, which names the batch's.
 /// </summary>
 /// <param name="Time">When the call began.</param>
+/// <param name="Solution">The solution the call ran in, by the path of its solution file.</param>
+/// <param name="Tool">The tool called, by its MCP name, such as <c>rename_symbol</c>.</param>
 /// <param name="Id">Which call it was, by which the records of a batch's edits name it.</param>
 /// <param name="Files">How many files its arguments named.</param>
 /// <param name="TotalMs">How long it took, from its arguments to its answer, in milliseconds.</param>

@@ -34,7 +34,11 @@ public sealed class McpToolExecution
    /// </summary>
    readonly IThreadShared<WorkOnTheMainThread> _work = ThreadShared.New(new WorkOnTheMainThread());
 
-   /// <param name="holdTheMainThread">How long the main thread is held as the work begins there: none, but for a specification's call (<see cref="Tools.FaultsForSpecifications"/>).</param>
+   /// <summary>
+   ///   The execution of a call to a tool in <paramref name="solution"/>, for as long as <paramref name="lifetime"/> lives.
+   ///   As its work begins on Rider's main thread, it holds that thread for <paramref name="holdTheMainThread"/>: no time
+   ///   at all, but for a specification's call (<see cref="Tools.FaultsForSpecifications"/>).
+   /// </summary>
    public McpToolExecution(Lifetime lifetime, IShellLocks locks, ISolution solution, TimeSpan holdTheMainThread)
    {
       Lifetime = lifetime;

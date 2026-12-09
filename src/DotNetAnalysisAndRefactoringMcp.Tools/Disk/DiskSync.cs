@@ -77,7 +77,10 @@ public sealed class DiskSync
    /// <summary>The paths of the last rescan the frontend didn't answer in time; none once it answers one.</summary>
    IReadOnlyList<string> _unansweredRescan = [];
 
-   /// <param name="settled">What the disk sync remembers from one call to the next, which the host holds.</param>
+   /// <summary>
+   ///   The disk sync of <paramref name="solution"/>, which keeps what it remembers from one call to the next in
+   ///   <paramref name="settled"/>: the host holds that, so that it outlives a tools build.
+   /// </summary>
    public DiskSync(ISolution solution, IShellLocks locks, DiskChanges changes, IThreadShared<DiskSyncState> settled)
    {
       _solution = solution;
@@ -86,14 +89,17 @@ public sealed class DiskSync
       _settled = settled;
    }
 
-   /// <param name="named">Absolute paths of the files the call names.</param>
-   /// <param name="beforeAnEdit">
-   ///   Whether an edit follows. Rider's frontend applies an edit to its own copy of each file, at the offsets the backend
-   ///   computed on its copy: the two must hold the same text (<see cref="FileNotTheEditsResult"/>). So the watcher's
-   ///   events get <see cref="WatcherLatency"/> to arrive, and the frontend is asked to rescan every suspect, not only
-   ///   those the backend had stale: the frontend can lag where the backend doesn't, as it did while the private Rider
-   ///   was opening a solution.
-   /// </param>
+   /// <summary>
+   ///   Brings Rider's copy of the suspects in line with disk before a call's work: among them the files the call names,
+   ///   <paramref name="named"/>, by their absolute paths. Its waits end with the call's <paramref name="lifetime"/>.
+   /// </summary>
+   /// <remarks>
+   ///   <paramref name="beforeAnEdit"/> says that an edit follows. Rider's frontend applies an edit to its own copy of each
+   ///   file, at the offsets the backend computed on its copy: the two must hold the same text
+   ///   (<see cref="FileNotTheEditsResult"/>). So the watcher's events get <see cref="WatcherLatency"/> to arrive, and the
+   ///   frontend is asked to rescan every suspect, not only those the backend had stale: the frontend can lag where the
+   ///   backend doesn't, as it did while the private Rider was opening a solution.
+   /// </remarks>
    public async Task<DiskReport> Run(Lifetime lifetime, McpToolExecution execution, IReadOnlyCollection<string> named, bool beforeAnEdit)
    {
       await WatchProjects(execution).ConfigureAwait(false);

@@ -1407,7 +1407,19 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   - **CA5392:** one `DefaultDllImportSearchPaths(DllImportSearchPath.System32)` for the whole primary, an
     `AssemblyAttribute` in its csproj beside `SupportedOSPlatform`, which the rule accepts: its P/Invokes are all into
     kernel32.
-- **Then:** the rest of the list (CS1573, CS1587 and CA1826), and the optimize-royder worktree merging main,
+- **Done on 2026-12-09: the doc-comment rules, 33,** CS1573 and CS1587 (haigent `royder-doc-comment-warnings`). What
+  took judgment:
+  - **CS1573, 27:** no doc line only repeats a parameter's name. In methods and constructors the documented
+    parameters' text moved into the summary, linked with `<paramref>` (`DiskSync`, `McpToolExecution`,
+    `InspectCodeTool.Answer`, `SearchSymbolTool`'s `SearchMembers`, the tools' `ToolCallRecord`); `DiskSync.Run`'s
+    `beforeAnEdit` is a remarks paragraph. `GitChanges.Since`'s `reference` got a tag of its own, which forms git takes.
+    A positional record's parameters are its properties: each got a tag saying what it holds (`PortHandOver`, the
+    development environment's `ToolCallRecord`, the specification's `Observed`).
+  - **CS1587, 6:** doc comments on local functions of `PrimaryRequests.Call`, which closed over the call's id, tool,
+    arguments, `_meta`, deadline and cancellation. That is one concept, now `ReceivedToolCall`
+    (`src/Royder.Primary/Transport`), and each of the six is a method whose doc comment works: five private methods of
+    `PrimaryRequests`, and `RoutedCall` as `ReceivedToolCall.RoutedTo`. None became an ordinary comment.
+- **Then:** the rest of the list (CA1826), and the optimize-royder worktree merging main,
   which brings it the LF `.gitattributes` (619a704). After them, the general catches with a `when` filter that CA1031
   doesn't flag, about 15 outside the host, looked at by the same code standard: each a boundary that reports, or
   narrowed, or gone.
@@ -1418,7 +1430,7 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   as .NET's own does; CA1826 is put to him to turn off for good, a micro-optimization that reads worse. Queued at
   machine-manager, one after the other:
   - **`royder-collections-and-small-rules`:** done, above.
-  - **`royder-doc-comment-warnings`:** CS1573 and CS1587, as their topics say. After its merge, one primary package
+  - **`royder-doc-comment-warnings`:** done, above. After its merge, one primary package
     for both haigents' changes to the primary, none of which a caller sees, and the deploy of 6b4448f's tools change,
     which its specification run covers.
   - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
