@@ -66,7 +66,7 @@ internal sealed class SharedRiderHost : IPrivateRider
       {
          // The first project has not been handed to a caller and no sibling can have opened under this lease.
          // End this job without saving stale settings, including if Git removed the tree during the initial open.
-         File.WriteAllText(Path.Combine(generation.Launch.Run, "abandon.request"), "");
+         await File.WriteAllTextAsync(Path.Combine(generation.Launch.Run, "abandon.request"), "", CancellationToken.None).ConfigureAwait(false);
          await supervisor.Command("stop",null,generation.Launch.Run,CancellationToken.None).ConfigureAwait(false);
          throw;
       }
@@ -188,7 +188,7 @@ internal sealed class SharedRiderHost : IPrivateRider
    {
       var generation = await RiderGeneration.Current(settings,cancellation).ConfigureAwait(false);
       if(generation == null) return;
-      File.WriteAllText(Path.Combine(generation.Launch.Run, "abandon.request"), "");
+      await File.WriteAllTextAsync(Path.Combine(generation.Launch.Run, "abandon.request"), "", cancellation).ConfigureAwait(false);
       await generation.WaitUntilEnded(TimeSpan.FromSeconds(30), cancellation).ConfigureAwait(false);
    }
 
@@ -219,7 +219,7 @@ internal sealed class SharedRiderHost : IPrivateRider
                using var previousCommand = new FileStream(Path.Combine(directory.FullName,"managed-command.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
                return operation;
             }
-            catch { operation.Dispose(); throw; }
+            catch { await operation.DisposeAsync().ConfigureAwait(false); throw; }
          }
          catch(IOException e) when((e.HResult & 0xffff) is 32 or 33 && timer.Elapsed < TimeSpan.FromMinutes(6))
          { await Task.Delay(150,cancellation).ConfigureAwait(false); }

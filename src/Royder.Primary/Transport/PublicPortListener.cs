@@ -45,7 +45,9 @@ sealed class PublicPortListener(PublicPort port, ILoggerFactory logs) : IConnect
    public async ValueTask<ConnectionContext?> AcceptAsync(CancellationToken cancel = default)
    {
       while(await _accepted.Reader.WaitToReadAsync(cancel))
+#pragma warning disable CA2000 //review: the connection context Kestrel's socket transport creates owns the socket, and disposes of it as Kestrel ends the connection: a hand-over to a method that the analyzer can't follow.
          if(_accepted.Reader.TryRead(out var connection)) return _connections.Create(connection);
+#pragma warning restore CA2000
       return null;
    }
 

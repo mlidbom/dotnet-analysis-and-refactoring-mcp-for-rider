@@ -86,7 +86,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             _open.TryGetValue(registration.Root, out var existing);
             if(existing != null && existing.Registration == registration && existing.Ready && !existing.NeedsReopening) return existing;
             warmUp.WaitsFor("Rider to open the solution");
-            project = await Within(HowLongOpeningMayTake, "Opening the solution in Rider", cancel, async opening =>
+            project = await Within(HowLongOpeningMayTake, "Opening the solution in Rider", async opening =>
             {
                if(existing != null) await Close(existing, existing.Registration != registration, opening);
                await RequireNoOrdinaryRider(registration, opening);
@@ -98,11 +98,11 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
                _open[registration.Root] = opened;
                opened.ServedBy(await host.OpenAsync(registration, solution, warmUp.WaitsFor, opening));
                return opened;
-            });
+            }, cancel);
          }
          finally { _changes.Release(); }
 
-         return await Within(HowLongWarmingUpMayTake, "Loading, indexing and generating the solution's sources in Rider", cancel, async warming =>
+         return await Within(HowLongWarmingUpMayTake, "Loading, indexing and generating the solution's sources in Rider", async warming =>
          {
             await readiness.Wait(project, warmUp, warming);
             await _changes.WaitAsync(warming);
@@ -115,13 +115,13 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
                return project;
             }
             finally { _changes.Release(); }
-         });
+         }, cancel);
       }
       catch(Exception openingFailure)
       {
          if(opened != null)
          {
-            await _changes.WaitAsync();
+            await _changes.WaitAsync(CancellationToken.None); // The cleanup must run, even when the warm-up was cancelled.
             try
             {
                if(_open.TryGetValue(registration.Root, out var same) && same == opened)
@@ -138,7 +138,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    ///   The result of <paramref name="step"/>, a step of a warm-up, which is given up with a <see cref="TimeoutException"/>
    ///   naming it, <paramref name="what"/>, once it has taken <paramref name="limit"/>.
    /// </summary>
-   static async Task<T> Within<T>(TimeSpan limit, string what, CancellationToken cancel, Func<CancellationToken, Task<T>> step)
+   static async Task<T> Within<T>(TimeSpan limit, string what, Func<CancellationToken, Task<T>> step, CancellationToken cancel)
    {
       using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
       deadline.CancelAfter(limit);
@@ -350,5 +350,11 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
          await journal.Recover(host, settings, cancel);
       }
       finally { _changes.Release(); }
+   }
+
+   public override void Dispose()
+   {
+      _changes.Dispose();
+      base.Dispose();
    }
 }
