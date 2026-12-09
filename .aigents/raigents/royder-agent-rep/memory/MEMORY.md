@@ -1,0 +1,2 @@
+- [Royder's product decisions are mine](royder-product-decisions-are-mine.md) — Magnus is a customer with ideas; decide names, design and backlog order, report them
+- [Mention a restart only when one is needed](mention-a-restart-only-when-one-is-needed.md) — no restart talk when the tools already carry every change
