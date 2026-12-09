@@ -102,6 +102,24 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A namespace's move by `rename_symbol` left two nested namespaces behind** (specifications-no-longer-named-contracts,
+  2026-12-09, in a worktree of `~/.claude`). By position, line 7 column 46 of
+  `src/cfprojs/AgentHarnesses/AgentHarnesses.Specifications/Runs/TheContractOfARun/When_a_run_is_ended.cs`, newName
+  `AgentHarnesses.Specifications.Runs.OfEveryAgentHarness.ARun`: the dry run listed 10 files, the two that declare
+  `…TheContractOfARun.OnClaudeCodeInMemory` and `…OnCodexInMemory` among them; the rename changed 8, leaving those two.
+  The same call for the sibling `…TheContractOfTheListingOfRuns` moved its two nested namespaces. Unreproduced so far.
+- **The standalone primary switched a worktree to a cfproj's solution, and then refused the one the agent named**
+  (same report, 2026-12-09 23:50–23:58 in the primary's log). The worktree had `ClaudeTooling.slnx` opening; a call
+  naming a file under `src/cfprojs/OperatingSystems`, with no `solutionName`, chose `OperatingSystems.slnx` by
+  `SolutionFit` (the deepest folder), closed the opening `ClaudeTooling.slnx` and opened it. Calls naming
+  `ClaudeTooling.slnx` then waited for that start and were refused, "This worktree already serves …"; `close_worktree`
+  on `OperatingSystems.slnx` cancelled its start, which closed it, and answered "Nothing to close". To do, decided by
+  royder-agent-rep: an implicit call goes to the worktree's open or opening solution when it lists the files' projects;
+  the refusal says which solution to name, or to close it first, and says "is opening" while it opens; a close that
+  cancels a start with a project open answers `Closed:` (ClaudeTooling's `worktree remove` reads the beginnings).
+  A worktree keeps refusing a second solution named explicitly: switching would thrash a main checkout whose agents
+  name different solutions, such as Compze's 20.
+
 - **Possibly: a call that times out leaves ReSharper's search running** (royder-disposal-warnings, 2026-12-09). Every
   search in the tools gets a `NullProgressIndicator`, which nothing cancels. `NullProgressIndicator.CreateCancellable(lifetime)`
   with the call's lifetime might stop it. Unchecked: whether `McpToolExecution`'s interruption of a read already stops it.
