@@ -74,7 +74,6 @@ dotnet_diagnostic.CA1003.severity = none # Use generic event handler instances: 
 #A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
 #`warnings --rule <rule>` tells them, once the line is gone. A rule that should stay off instead is Magnus's decision,
 #with its reason, in a section above. dev_docs/backlog.md, "Warnings".
-dotnet_diagnostic.CS1587.severity = none # 6 warnings: XML comment is not placed on a valid language element
 dotnet_diagnostic.CA1826.severity = none # 1 warning: Do not use Enumerable methods on indexable collections
 
 
