@@ -83,14 +83,16 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       {
          HttpListenerContext context;
          try { context = await listener.GetContextAsync().caf(); }
-         catch(Exception) when(!listener.IsListening) { return; } // Closed as the primary ends.
+         // Closed as the primary ends: what a waiting accept, and the next one, throw on .NET 11 (observed 2026-12-09).
+         catch(ObjectDisposedException) when(!listener.IsListening) { return; }
+#pragma warning disable CA1031 //review: the guard around accepting one request, in a loop whose next requests must go on being answered: the failure goes to the log.
          catch(Exception failure)
          {
-            // Where a failure to accept a request is surfaced: in the log, and the port goes on answering the next.
             log.LogWarning("Accepting a request on the private Rider's base port {Port}: {Reason}", Number, failure.Message);
             await Task.Delay(BetweenTries).caf();
             continue;
          }
+#pragma warning restore CA1031
          _ = Answer(context);
       }
    }
@@ -118,12 +120,13 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
          await context.Response.OutputStream.WriteAsync(body).caf();
          context.Response.Close();
       }
+#pragma warning disable CA1031 //review: the boundary of a backend's request, which nothing else awaits: the backend sees its connection aborted, and the log says why, as a backend's watchdog reads only whether it was answered.
       catch(Exception failure)
       {
-         // Where a request's failure is surfaced: in the log, as a backend's watchdog reads only whether it was answered.
          log.LogWarning("Answering a request on the private Rider's base port {Port}: {Reason}", Number, failure.Message);
          context.Response.Abort();
       }
+#pragma warning restore CA1031
    }
 
    JObject AnswerTo(JObject request)
