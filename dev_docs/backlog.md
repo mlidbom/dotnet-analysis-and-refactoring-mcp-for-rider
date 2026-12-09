@@ -1374,6 +1374,9 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
 - **Then:** the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), the
   rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main, which brings it
   the LF `.gitattributes` (619a704).
+- **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
+  Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
+  has to raise each one; `C-Get-CompzeUpgradeReport` recommends it too. With the next haigent that upgrades Compze.
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
 
