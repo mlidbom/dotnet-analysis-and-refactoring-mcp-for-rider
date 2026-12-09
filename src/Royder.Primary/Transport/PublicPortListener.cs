@@ -3,6 +3,7 @@ using System.Net.Sockets;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.Connections;
 using Microsoft.AspNetCore.Server.Kestrel.Transport.Sockets;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -44,7 +45,7 @@ sealed class PublicPortListener(PublicPort port, ILoggerFactory logs) : IConnect
    /// <summary>The next connection to serve: none once the port has been handed over, or closed as the primary stops.</summary>
    public async ValueTask<ConnectionContext?> AcceptAsync(CancellationToken cancel = default)
    {
-      while(await _accepted.Reader.WaitToReadAsync(cancel))
+      while(await _accepted.Reader.WaitToReadAsync(cancel).caf())
 #pragma warning disable CA2000 //review: the connection context Kestrel's socket transport creates owns the socket, and disposes of it as Kestrel ends the connection: a hand-over to a method that the analyzer can't follow.
          if(_accepted.Reader.TryRead(out var connection)) return _connections.Create(connection);
 #pragma warning restore CA2000

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -70,7 +71,7 @@ sealed class PublicPort
       catch(SocketException taken) when(taken.SocketErrorCode == SocketError.AddressAlreadyInUse)
       {
          socket.Dispose();
-         var handOver = await PrimaryControlPipe.TakeOver(number);
+         var handOver = await PrimaryControlPipe.TakeOver(number).caf();
          return new(handOver.ListeningSocket(), handOver.Session, PreviousPrimary.Of(handOver.ProcessId));
       }
    }

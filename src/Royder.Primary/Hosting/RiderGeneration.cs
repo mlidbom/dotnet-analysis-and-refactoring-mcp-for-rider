@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
 
@@ -58,7 +59,7 @@ internal sealed class RiderGeneration
                return null;
          }
          else if(ProfileIsReleased(settings.ProfileDirectory) && !CommandsInProgress(settings.ProfileDirectory)) return null;
-         await Task.Delay(200, cancellation).ConfigureAwait(false);
+         await Task.Delay(200, cancellation).caf();
       }
       throw new InvalidOperationException($"Private Rider run {run} is still starting, stopping, or has surviving unverified processes. No new JVM was started.");
    }
@@ -114,7 +115,7 @@ internal sealed class RiderGeneration
       while(State.Phase is not ("Stopped" or "Failed"))
       {
          if(timer.Elapsed >= within) throw new TimeoutException($"Private Rider run {Launch.Run} hadn't ended {within.TotalSeconds:0} seconds after it was asked to.");
-         await Task.Delay(200, cancellation).ConfigureAwait(false);
+         await Task.Delay(200, cancellation).caf();
       }
    }
 
@@ -170,7 +171,7 @@ internal sealed class RiderGeneration
             RiderSupervisor.Write(Path.Combine(Launch.Run,"observe.json"), nonce);
             do
             {
-               await Task.Delay(150,cancellation).ConfigureAwait(false);
+               await Task.Delay(150,cancellation).caf();
                state = State;
                if(timer.Elapsed >= TimeSpan.FromSeconds(90)) throw new TimeoutException("Supervisor did not confirm fresh job membership after close.");
             } while(state.ObservationRequest != nonce && state.Phase == "Running");
@@ -179,7 +180,7 @@ internal sealed class RiderGeneration
             if(pending.Length == 0) return;
             evidence = string.Join(", ",pending);
          }
-         await Task.Delay(250,cancellation).ConfigureAwait(false);
+         await Task.Delay(250,cancellation).caf();
       }
       throw new TimeoutException($"Cannot confirm removal is safe for '{target.Solution}': {evidence}.");
    }

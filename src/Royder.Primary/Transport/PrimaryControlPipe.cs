@@ -1,6 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -17,13 +18,13 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
 
    public static async Task Remove(int port, string path)
    {
-      var reply = await Send(port, JsonSerializer.Serialize(Path.GetFullPath(path)));
+      var reply = await Send(port, JsonSerializer.Serialize(Path.GetFullPath(path))).caf();
       if(!reply.Removed) throw new InvalidOperationException(reply.Error ?? "Missing removal confirmation.");
    }
 
    public static async Task Stop(int port)
    {
-      var reply = await Send(port, """{"command":"stop"}""");
+      var reply = await Send(port, """{"command":"stop"}""").caf();
       if(!reply.Stopping) throw new InvalidOperationException(reply.Error ?? "Missing shutdown confirmation.");
    }
 
@@ -31,7 +32,7 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
    public static async Task<PortHandOver> TakeOver(int port)
    {
       Reply reply;
-      try { reply = await Send(port, JsonSerializer.Serialize(new { command = "hand-over", processId = Environment.ProcessId })); }
+      try { reply = await Send(port, JsonSerializer.Serialize(new { command = "hand-over", processId = Environment.ProcessId })).caf(); }
       catch(TimeoutException) { throw new InvalidOperationException($"Port {port} is in use, and no primary on it answers its control pipe."); }
       return reply.HandedOver ?? throw new InvalidOperationException($"The primary on port {port} didn't hand it over: {reply.Error ?? "it said nothing of it."}");
    }
@@ -39,11 +40,11 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
    static async Task<Reply> Send(int port, string command)
    {
       using var pipe = new NamedPipeClientStream(".", Name(port), PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-      await pipe.ConnectAsync(5000);
+      await pipe.ConnectAsync(5000).caf();
       using var writer = new StreamWriter(pipe, Utf8, leaveOpen: true) { AutoFlush = true };
       using var reader = new StreamReader(pipe, Utf8, leaveOpen: true);
-      await writer.WriteLineAsync(command);
-      return JsonSerializer.Deserialize<Reply>(await reader.ReadLineAsync() ?? throw new IOException("The primary closed its control connection."))
+      await writer.WriteLineAsync(command).caf();
+      return JsonSerializer.Deserialize<Reply>(await reader.ReadLineAsync().caf() ?? throw new IOException("The primary closed its control connection."))
              ?? throw new InvalidDataException("Missing primary control reply.");
    }
 
@@ -51,14 +52,16 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
    {
       while(!cancel.IsCancellationRequested && !port.HasBeenHandedOver)
       {
-         using var pipe = await Opened(cancel);
-         await pipe.WaitForConnectionAsync(cancel);
-         try { await Answer(pipe, cancel); }
+#pragma warning disable CA2000 //todo:compze: the using disposes it, through caf(), which CA2000 doesn't follow: delete this once Compze.Threading suppresses CA2000 there (topic 788220def3ec445fb49b0caeae412500).
+         using var pipe = await Opened(cancel).caf();
+#pragma warning restore CA2000
+         await pipe.WaitForConnectionAsync(cancel).caf();
+         try { await Answer(pipe, cancel).caf(); }
          catch(IOException error) { log.LogWarning("Could not deliver the local control result: {Reason}", error.Message); }
       }
       if(!port.HasBeenHandedOver) return;
       // The successor answers on the pipe from now on.
-      await Task.Delay(PublicPort.TimeForClientsToLetGo, cancel);
+      await Task.Delay(PublicPort.TimeForClientsToLetGo, cancel).caf();
       log.LogInformation("Stopping: the successor serves the public port, and the clients have had {Seconds} seconds to let go of this primary.",
          PublicPort.TimeForClientsToLetGo.TotalSeconds);
       lifetime.StopApplication();
@@ -73,7 +76,7 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
             return new NamedPipeServerStream(Name(settings.Port), PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
                PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
          }
-         catch(IOException busy) when((busy.HResult & 0xffff) == ErrorPipeBusy && !port.Predecessor.HasStopped) { await Task.Delay(50, cancel); }
+         catch(IOException busy) when((busy.HResult & 0xffff) == ErrorPipeBusy && !port.Predecessor.HasStopped) { await Task.Delay(50, cancel).caf(); }
    }
 
    const int ErrorPipeBusy = 231;
@@ -87,11 +90,11 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
       {
          using var input = CancellationTokenSource.CreateLinkedTokenSource(cancel);
          input.CancelAfter(TimeSpan.FromSeconds(5));
-         using var command = JsonDocument.Parse(await reader.ReadLineAsync(input.Token) ?? "");
+         using var command = JsonDocument.Parse(await reader.ReadLineAsync(input.Token).caf() ?? "");
          if(command.RootElement.ValueKind == JsonValueKind.String)
          {
             // Earlier remove-worktree clients send the absolute path as a JSON string.
-            await requests.Remove(command.RootElement.GetString() ?? "", cancel);
+            await requests.Remove(command.RootElement.GetString() ?? "", cancel).caf();
             reply = new(true, null);
          }
          else if(Verb(command) == "stop")
@@ -105,7 +108,7 @@ sealed class PrimaryControlPipe(PrimarySettings settings, PrimaryRequests reques
          else throw new ArgumentException("Unknown primary control command.");
       }
       catch(Exception error) when(!cancel.IsCancellationRequested) { reply = new(false, error.GetBaseException().Message); }
-      await writer.WriteLineAsync(JsonSerializer.Serialize(reply));
+      await writer.WriteLineAsync(JsonSerializer.Serialize(reply)).caf();
       if(reply.Stopping) lifetime.StopApplication();
 
       static string? Verb(JsonDocument command) =>

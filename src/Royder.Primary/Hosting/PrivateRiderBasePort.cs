@@ -4,6 +4,7 @@ using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Transport;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Hosting;
 
@@ -49,7 +50,7 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
    /// </summary>
    public async Task Held(Action<string> whileTaken, CancellationToken cancel)
    {
-      await _taking.WaitAsync(cancel);
+      await _taking.WaitAsync(cancel).caf();
       try
       {
          while(_listener == null)
@@ -68,7 +69,7 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
             {
                listener.Close();
                whileTaken($"the private Rider's base port {Number}, which another process holds, to be free");
-               await Task.Delay(BetweenTries, cancel);
+               await Task.Delay(BetweenTries, cancel).caf();
             }
          }
       }
@@ -81,13 +82,13 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       while(true)
       {
          HttpListenerContext context;
-         try { context = await listener.GetContextAsync(); }
+         try { context = await listener.GetContextAsync().caf(); }
          catch(Exception) when(!listener.IsListening) { return; } // Closed as the primary ends.
          catch(Exception failure)
          {
             // Where a failure to accept a request is surfaced: in the log, and the port goes on answering the next.
             log.LogWarning("Accepting a request on the private Rider's base port {Port}: {Reason}", Number, failure.Message);
-            await Task.Delay(BetweenTries);
+            await Task.Delay(BetweenTries).caf();
             continue;
          }
          _ = Answer(context);
@@ -111,10 +112,10 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
             return;
          }
          using var reader = new StreamReader(context.Request.InputStream, Encoding.UTF8);
-         var body = Encoding.UTF8.GetBytes(AnswerTo(JObject.Parse(await reader.ReadToEndAsync())).ToString(Formatting.None));
+         var body = Encoding.UTF8.GetBytes(AnswerTo(JObject.Parse(await reader.ReadToEndAsync().caf())).ToString(Formatting.None));
          context.Response.ContentType = "application/json";
          context.Response.ContentLength64 = body.Length;
-         await context.Response.OutputStream.WriteAsync(body);
+         await context.Response.OutputStream.WriteAsync(body).caf();
          context.Response.Close();
       }
       catch(Exception failure)

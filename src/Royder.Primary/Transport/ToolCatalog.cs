@@ -1,6 +1,7 @@
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Hosting.Launcher;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -29,10 +30,10 @@ sealed class ToolCatalog
 
    public static async Task Capture(RiderEndpoint rider, string build, string output, CancellationToken cancel)
    {
-      var before = await VerifiedHost();
-      var tools = await rider.Catalog(cancel);
-      var handshake = (await rider.Send(Rpc.Request("initialize"), cancel))["result"];
-      var after = await VerifiedHost();
+      var before = await VerifiedHost().caf();
+      var tools = await rider.Catalog(cancel).caf();
+      var handshake = (await rider.Send(Rpc.Request("initialize"), cancel).caf())["result"];
+      var after = await VerifiedHost().caf();
       if(before != after || handshake == null || tools.Count < 2) throw new InvalidDataException("The source build or catalog changed during capture.");
       var manifest = new JObject { ["build"] = build, ["host"] = before, ["tools"] = tools, ["initialize"] = handshake };
       var target = Path.GetFullPath(output);
@@ -40,14 +41,14 @@ sealed class ToolCatalog
       var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
       try
       {
-         await File.WriteAllTextAsync(temporary, manifest.ToString(Formatting.Indented), cancel);
+         await File.WriteAllTextAsync(temporary, manifest.ToString(Formatting.Indented), cancel).caf();
          FileReplacement.Replace(temporary, target);
       }
       finally { File.Delete(temporary); }
 
       async Task<string> VerifiedHost()
       {
-         var health = await rider.Health(cancel);
+         var health = await rider.Health(cancel).caf();
          var rows = (health?["solutions"] as JArray)?.OfType<JObject>().ToArray() ?? [];
          if(rows.Length == 0 || rows.Any(it => (string?)it.SelectToken("tools.build") != build))
             throw new InvalidDataException($"Capture from a Rider serving only solutions on tools build '{build}'.");

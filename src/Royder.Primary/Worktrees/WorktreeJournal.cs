@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Royder.Primary.Hosting;
 using Royder.Primary.Hosting.Launcher;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Worktrees;
 
@@ -25,8 +26,8 @@ sealed class WorktreeJournal(string profile)
       var projects = Read().ToArray();
       foreach(var it in projects)
          if(RegisteredWorktree.Find(it.Registration.Root, settings.Trusted) != it.Registration)
-            await host.CloseAsync(it.Solution, true, cancel);
-      await host.StopAsync(cancel);
+            await host.CloseAsync(it.Solution, true, cancel).caf();
+      await host.StopAsync(cancel).caf();
       if(projects.Length > 0) { _projects.Clear(); Save(); }
    }
 

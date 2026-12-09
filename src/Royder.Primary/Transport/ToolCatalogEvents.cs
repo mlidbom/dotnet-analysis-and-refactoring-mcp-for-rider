@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using Newtonsoft.Json.Linq;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -24,14 +25,14 @@ sealed class ToolCatalogEvents(PrimaryToolCatalog catalog, IHostApplicationLifet
       using var open = CancellationTokenSource.CreateLinkedTokenSource(cancel, lifetime.ApplicationStopping);
       try
       {
-         await Send(": connected\n\n");
+         await Send(": connected\n\n").caf();
          long delivered = -1;
-         while(await updates.Reader.WaitToReadAsync(open.Token))
+         while(await updates.Reader.WaitToReadAsync(open.Token).caf())
             if(updates.Reader.TryRead(out var revision))
             {
                await Send(revision != delivered
                ? "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n\n"
-               : ": keep-alive\n\n");
+               : ": keep-alive\n\n").caf();
                delivered = revision;
             }
       }
@@ -40,8 +41,8 @@ sealed class ToolCatalogEvents(PrimaryToolCatalog catalog, IHostApplicationLifet
 
       async Task Send(string message)
       {
-         await response.WriteAsync(message, open.Token);
-         await response.Body.FlushAsync(open.Token);
+         await response.WriteAsync(message, open.Token).caf();
+         await response.Body.FlushAsync(open.Token).caf();
       }
    }
 
@@ -50,12 +51,12 @@ sealed class ToolCatalogEvents(PrimaryToolCatalog catalog, IHostApplicationLifet
       JArray? published = null;
       long revision = 0;
       using var timer = new PeriodicTimer(TimeSpan.FromSeconds(2));
-      while(await timer.WaitForNextTickAsync(cancel))
+      while(await timer.WaitForNextTickAsync(cancel).caf())
       {
          if(_subscribers.IsEmpty) { published = null; continue; }
          try
          {
-            var current = await catalog.Listed(cancel);
+            var current = await catalog.Listed(cancel).caf();
             var changed = published == null || !JToken.DeepEquals(current, published);
             if(changed) revision++;
             published = current;

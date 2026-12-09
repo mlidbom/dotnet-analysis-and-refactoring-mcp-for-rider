@@ -3,6 +3,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Worktrees;
+using Compze.Threading.Tasks;
 
 namespace Royder.Primary.Transport;
 
@@ -22,7 +23,7 @@ sealed class OrdinaryRiders(HttpClient http, PrimarySettings settings)
 
    public async Task<ServingSolution[]> Solutions(CancellationToken cancel)
    {
-      var rows = await Read(it => it.Listed(cancel)) ?? [];
+      var rows = await Read(it => it.Listed(cancel)).caf() ?? [];
       return rows.OfType<JObject>().Select(it => new ServingSolution((string)it["name"]!, (string)it["path"]!,
          (int)it["toolCount"]!, _endpoint!)).ToArray();
    }
@@ -35,7 +36,7 @@ sealed class OrdinaryRiders(HttpClient http, PrimarySettings settings)
    {
       var endpoint = ListeningEndpoint;
       if(endpoint == null) return null;
-      try { return await query(endpoint); }
+      try { return await query(endpoint).caf(); }
       catch(HttpRequestException ex) when(ex.GetBaseException() is SocketException { SocketErrorCode: SocketError.ConnectionRefused }) { return null; }
    }
 }
