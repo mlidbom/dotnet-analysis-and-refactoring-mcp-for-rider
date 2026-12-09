@@ -46,7 +46,7 @@ sealed class DiskText
    ///   Whether the file was empty: as Rider's frontend leaves a file it saves until it has written the text
    ///   (<see cref="SafeWrite"/>).
    /// </summary>
-   public bool IsEmpty => _text == "";
+   public bool IsEmpty => _text is { Length: 0 };
 
    /// <summary>Whether this read and <paramref name="other"/> found the same text.</summary>
    public bool IsSameAs(DiskText other) => _text != null && _text == other._text;

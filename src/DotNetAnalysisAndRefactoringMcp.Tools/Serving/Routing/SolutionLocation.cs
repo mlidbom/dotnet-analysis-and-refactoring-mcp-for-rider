@@ -23,7 +23,10 @@ abstract class SolutionLocation(string name, string filePath)
    ///   Whether <paramref name="segment"/> is whole segments of its file's path: <c>tps-project</c> is one of
    ///   <c>.../tps-project/...</c> but not of <c>.../tps-project-dyn/...</c>, and <c>tps-project/Client</c> is two.
    /// </summary>
-   public bool HasPathSegment(string segment) => Segmented(FilePath).IndexOf(Segmented(segment), StringComparison.OrdinalIgnoreCase) >= 0;
+   public bool HasPathSegment(string segment) =>
+#pragma warning disable CA2249 //review: the plugin's tools compile this file too, on .NET Framework, whose string has no Contains that takes a StringComparison; the standalone primary compiles it on .NET 11, where CA2249 asks for that Contains.
+      Segmented(FilePath).IndexOf(Segmented(segment), StringComparison.OrdinalIgnoreCase) >= 0;
+#pragma warning restore CA2249
 
    /// <summary>Whether this solution owns the path's Git work tree. Outside Git, its own folder defines its reach.</summary>
    public bool Holds(RequestedPath path) =>

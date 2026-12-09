@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using JetBrains.ProjectModel;
@@ -156,7 +157,7 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
             // Type declaration — top-level (no indent)
             sb.Append('\n');
             sb.Append(Signature.Of(sym.Element));
-            sb.Append(" :").Append(sym.Line.ToString()).Append('\n');
+            sb.Append(" :").Append(sym.Line.ToString(CultureInfo.InvariantCulture)).Append('\n');
             lastContainingType = sym.Element.ShortName;
          } else if(sym.ContainingType != null)
          {
@@ -170,12 +171,12 @@ public class ListSymbolsInFileTool : IMcpAlwaysLoadedTool
             }
 
             sb.Append("  ").Append(Signature.Of(sym.Element));
-            sb.Append(" :").Append(sym.Line.ToString()).Append('\n');
+            sb.Append(" :").Append(sym.Line.ToString(CultureInfo.InvariantCulture)).Append('\n');
          } else
          {
             // Top-level non-type (rare: delegates, etc.)
             sb.Append(Signature.Of(sym.Element));
-            sb.Append(" :").Append(sym.Line.ToString()).Append('\n');
+            sb.Append(" :").Append(sym.Line.ToString(CultureInfo.InvariantCulture)).Append('\n');
             lastContainingType = null;
          }
       }

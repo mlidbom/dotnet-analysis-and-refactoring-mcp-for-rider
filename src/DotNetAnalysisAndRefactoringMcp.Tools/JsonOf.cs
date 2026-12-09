@@ -29,7 +29,7 @@ public static class JsonOf
          JToken token                                                                                                  => token,
          string or bool or char or DateTime or DateTimeOffset or Guid or TimeSpan or Uri or decimal or double or float => new JValue(value),
          // An enum's type code is its underlying integer's: Newtonsoft.Json writes enums as numbers too.
-         IConvertible when IsInteger(Type.GetTypeCode(value.GetType()))                                                => new JValue(Convert.ToInt64(value)),
+         IConvertible when IsInteger(Type.GetTypeCode(value.GetType()))                                                => new JValue(Convert.ToInt64(value, CultureInfo.InvariantCulture)),
          IDictionary dictionary                                                                                        => new JObject(dictionary.Keys.Cast<object>().Select(key => new JProperty(key.ToString(), Value(dictionary[key])))),
          IEnumerable items                                                                                             => new JArray(items.Cast<object>().Select(Value)),
          _ => new JObject(value.GetType()

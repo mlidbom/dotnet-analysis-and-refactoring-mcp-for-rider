@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using JetBrains.DocumentModel;
 using JetBrains.ReSharper.Psi;
@@ -87,7 +88,7 @@ public sealed class DeclarationSource
    /// </summary>
    public string Lines(int maxCharacters)
    {
-      var numberWidth = LastLine.ToString().Length;
+      var numberWidth = LastLine.ToString(CultureInfo.InvariantCulture).Length;
       var lines = new List<string>();
       var characters = 0;
       for(var index = 0; index < _lines.Count; index++)
@@ -99,7 +100,7 @@ public sealed class DeclarationSource
             break;
          }
 
-         lines.Add($"{(_firstLine + index).ToString().PadLeft(numberWidth)}\t{_lines[index]}");
+         lines.Add($"{(_firstLine + index).ToString(CultureInfo.InvariantCulture).PadLeft(numberWidth)}\t{_lines[index]}");
       }
 
       return string.Join("\n", lines);

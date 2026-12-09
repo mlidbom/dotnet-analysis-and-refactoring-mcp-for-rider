@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Compze.Internals.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment;
@@ -71,7 +72,7 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
          _solutionFolder = Path.Combine(sandbox.SolutionsFolder, SolutionName);
          FixtureSolutionCopy.MakeIn(_solutionFolder);
          _times.Took("making the fixture solution's copy");
-         Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString());
+         Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS", BatchSeconds.ToString(CultureInfo.InvariantCulture));
          // A specification's call may hold Rider's main thread, and have a shorter timeout, by its _meta.
          Environment.SetEnvironmentVariable("DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS", "allowed");
          sandbox.Start(PathOf(SolutionFile));

@@ -69,7 +69,7 @@ public class When_renaming_the_parameters_of_a_method_a_call_each(TheSandboxWith
    }
 
    static string WhatItFound(string read, AMethodOfManyParameters method, int index) =>
-      read == "" ? "the file empty"
+      read.Length == 0 ? "the file empty"
       : read == method.Source(method.Type, renamed: index) ? "the text before the rename"
       : read;
 }
