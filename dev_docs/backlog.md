@@ -1392,14 +1392,33 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   narrowed, or gone.
 - **Each rule still off has a topic of its own, "Fix: <rule>: <its description>",** with what is to happen to its
   warnings, the host's included (Magnus, 2026-12-09, on topic af736f0aad084f69a4f84bfacd553e37, which they replace).
-  Three wait for Magnus's word on turning the rule off for good, which royder-agent-rep recommends: CA1724, type names
-  that match JetBrains' namespaces; CA1720, `Short` and `single`; CA1003, the host's `Swapped` event. CA1830 had no
-  warnings left once the string rules were fixed, and is on.
+  CA1724, CA1720 and CA1003 are off for good by his word (1da5a64). CA1830 had no warnings left once the string rules
+  were fixed, and is on. His go for the rest, as their topics say, with these of his: CA1725's two `Equals` take `obj`,
+  as .NET's own does; CA1826 is put to him to turn off for good, a micro-optimization that reads worse. Queued at
+  machine-manager, one after the other:
+  - **`royder-collections-and-small-rules`:** outside the host, CA1002, CA2227, CA1819, CA1051, CA1861, CA2234,
+    CA1869, CA1851, CA1834, CA1829, CA1725 (`obj`), CA1065 and CA5394 (a scoped suppression each, with its reason),
+    and CA5392 by one `[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]` in the primary
+    (tooling-with-magnus agrees it is right however the Windows code is isolated).
+  - **`royder-doc-comment-warnings`:** CS1573 and CS1587, as their topics say.
+  - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
 - **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
   Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
   has to raise each one; `C-Get-CompzeUpgradeReport` recommends it too. With the next haigent that upgrades Compze.
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
+
+## Windows-only code behind interfaces, with the tooling's
+
+Magnus, 2026-12-09, topic b7375a8876954e3baa78bcde50765b69: the tooling is "NOT intended to be windows only.
+Eventually I want it to run on linux and macs", so Windows-specific code goes behind replaceable interfaces in cfprojs,
+and is avoided where it isn't needed. Royder's part (topic 56b7e081e45a40879b18a96b3b33535f): the standalone primary's
+job objects, port owners, file replacement, file identity, socket hand-over, http.sys port and sign-in task, and the
+development tools' hidden desktops and sandbox turn. tooling-with-magnus's census of every Windows call by concept,
+which has Royder's list, settles where the shared pieces live (its `cfprojs/OperatingSystems`, `WindowsFacilities`,
+`WindowsJobs` overlap ours). Then Royder's go behind the same interfaces. Running on Linux and macOS is a port after
+that: an implementation of each, and a Rider and machine to test on. The Rider plugin itself probably runs there
+already, unverified.
 
 ## Decided against
 
