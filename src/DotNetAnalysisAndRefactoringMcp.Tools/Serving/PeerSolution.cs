@@ -61,10 +61,12 @@ sealed class PeerSolution(IMcpServer server, PeerRegistration peer) : OpenSoluti
          _server.RemovePeersOn(_registration.Port);
          return request.ToolError($"Solution is no longer available (peer on port {_registration.Port} is unreachable: {exception.Message})");
       }
+#pragma warning disable CA1031 //review: the boundary of a call forwarded to a peer, as LocalSolution.Call is of a local one: the forwarding's failure, such as the peer's timeout, is the tool's error in the answer, and in the log.
       catch(Exception exception)
       {
          return request.ToolError(ToolFailure.Logged(exception, $"the call proxied to the peer on port {_registration.Port}"));
       }
+#pragma warning restore CA1031
 
       static bool ConnectionWasRefused(WebException exception)
       {
@@ -75,7 +77,10 @@ sealed class PeerSolution(IMcpServer server, PeerRegistration peer) : OpenSoluti
       }
    }
 
-   /// <summary>What the peer says of the solution; or that the peer is unreachable, when it doesn't answer at once.</summary>
+   /// <summary>
+   ///   What the peer says of the solution; or that the peer is unreachable, when it doesn't answer at once, and also why
+   ///   when its health failed for another reason.
+   /// </summary>
    public override JObject Health()
    {
       var unreachable = NameAndPath();
@@ -87,11 +92,19 @@ sealed class PeerSolution(IMcpServer server, PeerRegistration peer) : OpenSoluti
                .OfType<JObject>()
                .FirstOrDefault(it => it["path"]?.ToString() == FilePath) ?? unreachable;
       }
-      catch(Exception exception)
+      // The peer didn't answer within StatusTimeout, as when it is busy, or has gone: OtherMcpServer.Send's failure then.
+      catch(WebException exception)
       {
-         // Whatever the failure, the answer reports the peer as unreachable: that's the fallback.
          Log.Verbose($"The peer on port {_registration.Port} didn't answer: {exception.Message}");
          return unreachable;
       }
+#pragma warning disable CA1031 //review: the guard around one solution's health in /health, whose other solutions' health must go on: the failure is in the answer, as healthFailed, and in the log, as LocalSolution.Health has it.
+      catch(Exception exception)
+      {
+         // The solution's state is unknown, which must not read as ready: OpenSolutions.Health reads it as indexing.
+         unreachable["healthFailed"] = ToolFailure.Logged(exception, $"the health of '{Name}' from the peer on port {_registration.Port}");
+         return unreachable;
+      }
+#pragma warning restore CA1031
    }
 }

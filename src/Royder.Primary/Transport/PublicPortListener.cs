@@ -38,8 +38,9 @@ sealed class PublicPortListener(PublicPort port, ILoggerFactory logs) : IConnect
          }
          _accepted.Writer.TryComplete();
       }
-      // Kestrel's accept loop reports it.
+#pragma warning disable CA1031 //review: the entry point of the accepting thread: its failure completes the channel, from which AcceptAsync rethrows it to Kestrel's accept loop, which logs it.
       catch(Exception failure) { _accepted.Writer.TryComplete(failure); }
+#pragma warning restore CA1031
    }
 
    /// <summary>The next connection to serve: none once the port has been handed over, or closed as the primary stops.</summary>

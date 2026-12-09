@@ -27,7 +27,8 @@ public sealed class ServerEvents : IDisposable
          using var reader = new StreamReader(await _response.Content.ReadAsStreamAsync(_closing.Token).ConfigureAwait(false));
          while(await reader.ReadLineAsync(_closing.Token).ConfigureAwait(false) is {} line) _lines.Add(line);
       }
-      catch(Exception) when(_closing.IsCancellationRequested) {}
+      // Dispose cancels the read: a TaskCanceledException, as experiments/WhatClosingThrows observed.
+      catch(OperationCanceledException) when(_closing.IsCancellationRequested) {}
    }
 
    /// <summary>Whether a line containing <paramref name="text"/> comes within <paramref name="timeout"/>.</summary>
