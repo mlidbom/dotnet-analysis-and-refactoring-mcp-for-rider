@@ -1366,9 +1366,15 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   every other file's discards. CA2000 couldn't follow a disposable through `caf()` into a `using` declaration, where it
   follows `ConfigureAwait(false)`: 4 `#pragma`s, until Compze.Threading 0.24.1-alpha's suppressor took that shape too
   (topic 788220def3ec445fb49b0caeae412500).
-- **The rest by kind:** string comparisons and culture (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249, about 210), then
-  the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), then the small
-  ones.
+- **Under way since 2026-12-09 14:15: string comparisons and culture** (CA1307, CA1310, CA1308, CA1305, CA1820, CA2249,
+  about 210), haigent royder-string-warnings. Wherever a sproj can reference Compze, with Compze.Internals.SystemCE's
+  ordinal helpers, `StartsWithOrdinal` and the rest, as Magnus asked on the topic above; in the plugin's tools, on .NET
+  Framework, written out in full. After its merge, a primary package, which also carries the removal of the `caf()`
+  pragmas (04858b8). When the private Rider's projects never sit idle for the install's 30 minutes, install with
+  `Update-InstalledRoyderPrimary.ps1 -PackageDirectory <package> -CloseOpenProjects`.
+- **Then:** the general catches (CA1031: a catch at a boundary that surfaces the failure keeps it, with its reason), the
+  rest of the list (CA1002, CS1573 and the small ones), and the optimize-royder worktree merging main, which brings it
+  the LF `.gitattributes` (619a704).
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
 
