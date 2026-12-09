@@ -59,7 +59,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       if(OpenOrOpeningSolutionOf(registration) is { } served && !RegisteredWorktree.SamePath(served.Path, solution)) throw served.RefusalOf(solution);
       if(_open.TryGetValue(registration.Root, out var existing) && existing.Registration == registration &&
          !existing.NeedsReopening && existing.TryUse() is { } lease) return lease;
-      var start = _starting.GetOrAdd(registration, _ => new PendingWorktree(solution, clock, (warmUp, cancel) => Start(registration, solution, warmUp, cancel)));
+      var start = _starting.GetOrAdd(registration, _ => new PendingWorktree(solution, clock, (pending, cancel) => Start(registration, pending, cancel)));
       // Another call may have begun opening another solution since.
       if(!RegisteredWorktree.SamePath(start.Solution, solution)) throw new OpenOrOpeningSolution(start.Solution, Opening: true).RefusalOf(solution);
       var ready = start.Ready;
@@ -73,19 +73,20 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       return opened.TryUse() ?? throw new InvalidOperationException("This worktree is closing.");
    }
 
-   async Task<ManagedWorktree> Start(RegisteredWorktree registration, string solution, WarmUp warmUp, CancellationToken stop)
+   async Task<ManagedWorktree> Start(RegisteredWorktree registration, PendingWorktree pending, CancellationToken stop)
    {
       using var stopping = CancellationTokenSource.CreateLinkedTokenSource(stop, lifetime.ApplicationStopping);
       try
       {
-         return await OpenProject(registration, solution, warmUp, stopping.Token).caf();
+         return await OpenProject(registration, pending, stopping.Token).caf();
       }
-      catch(Exception ex) { log.LogWarning("Opening {Solution}, {WarmUp}: {Reason}", solution, warmUp, ex.Message); throw; }
+      catch(Exception ex) { log.LogWarning("Opening {Solution}, {WarmUp}: {Reason}", pending.Solution, pending.WarmUp, ex.Message); throw; }
       finally { _starting.TryRemove(registration, out _); }
    }
 
-   async Task<ManagedWorktree> OpenProject(RegisteredWorktree registration, string solution, WarmUp warmUp, CancellationToken cancel)
+   async Task<ManagedWorktree> OpenProject(RegisteredWorktree registration, PendingWorktree pending, CancellationToken cancel)
    {
+      var (solution, warmUp) = (pending.Solution, pending.WarmUp);
       ManagedWorktree? opened = null;
       try
       {
@@ -144,7 +145,10 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             try
             {
                if(_open.TryGetValue(registration.Root, out var same) && same == opened)
+               {
                   await Close(opened, Registration(registration.Root) != registration, CancellationToken.None).caf();
+                  pending.ClosedTheProjectItOpened();
+               }
             }
             catch(Exception closeFailure) { throw new AggregateException("The project failed to open and cleanup also failed.", openingFailure, closeFailure); }
             finally { _changes.Release(); }
@@ -176,7 +180,8 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
 
    /// <summary>
    ///   Closes the project open for <paramref name="solutionPath"/> in a worktree Git no longer lists, such as one
-   ///   <c>git worktree remove</c> unregistered while Rider's backend held its folder. Whether one was open.
+   ///   <c>git worktree remove</c> unregistered while Rider's backend held its folder. Whether it closed one, a start's
+   ///   included (<see cref="PendingWorktree.CancelledForAClose"/>).
    /// </summary>
    /// <remarks>
    ///   The maintenance loop closes such a project by itself once it is idle, and a call that comes while it does waits
@@ -185,32 +190,33 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    /// </remarks>
    public async Task<bool> CloseUnregistered(string solutionPath, CancellationToken cancel)
    {
-      foreach(var starting in _starting.Where(it => RegisteredWorktree.SamePath(it.Value.Solution, solutionPath)))
-         starting.Value.Cancel();
+      var closedAsTheirStartsEnded = await Task.WhenAll(_starting.Values.Where(it => RegisteredWorktree.SamePath(it.Solution, solutionPath))
+                                                                 .Select(it => it.CancelledForAClose(cancel))).caf();
       await _changes.WaitAsync(cancel).caf();
       try
       {
          var opened = _open.Values.FirstOrDefault(it => RegisteredWorktree.SamePath(it.SolutionPath, solutionPath));
-         if(opened == null) return false;
-         await Close(opened, true, cancel).caf();
-         return true;
+         if(opened != null) await Close(opened, true, cancel).caf();
+         return opened != null || closedAsTheirStartsEnded.Contains(true);
       }
       finally { _changes.Release(); }
    }
 
    /// <summary>
    ///   Closes the project open for the worktree <paramref name="expected"/>, as <c>close_worktree</c> asks, and removes the
-   ///   worktree when <paramref name="remove"/>. Whether a project was open. A close returns once Rider's backend for it and
-   ///   the processes that backend started have exited.
+   ///   worktree when <paramref name="remove"/>. Whether it closed one, a start's included
+   ///   (<see cref="PendingWorktree.CancelledForAClose"/>). A close returns once Rider's backend for it and the processes
+   ///   that backend started have exited.
    /// </summary>
    public async Task<bool> CloseRequested(RegisteredWorktree expected, string path, bool remove, CancellationToken cancel)
    {
       if(remove) expected.RequireLinkedForRemoval();
+      var closedAsItsStartEnded = false;
       if(_starting.TryGetValue(expected, out var starting))
       {
          if(!remove && !RegisteredWorktree.SamePath(starting.Solution, path))
             throw new InvalidOperationException($"The worktree is opening '{starting.Solution}'.");
-         starting.Cancel();
+         closedAsItsStartEnded = await starting.CancelledForAClose(cancel).caf();
       }
       await _changes.WaitAsync(cancel).caf();
       try
@@ -222,7 +228,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             throw new InvalidOperationException($"The worktree serves '{selected.SolutionPath}'.");
          if(_open.TryGetValue(current.Root, out var opened)) await Close(opened, opened.Registration != current, cancel).caf();
          if(remove) await current.Remove(settings.Trusted).caf();
-         return opened != null;
+         return opened != null || closedAsItsStartEnded;
       }
       finally { _changes.Release(); }
    }
