@@ -27,10 +27,10 @@ public class JsonRpcRequest(object id, string method, JObject parameters)
 
    /// <summary>Whether it is a notification: a request without an id, which is answered with no response.</summary>
    /// <remarks>
-   ///   bug: public, so <see cref="JsonOf"/> writes it into each request sent to a peer or a primary,
-   ///   <c>"IsNotification": false</c>, which no JSON-RPC request has. The receiver ignores it. Internal, it would be left out.
+   ///   Internal, as no JSON-RPC request has it: <see cref="JsonOf"/> writes a request's public properties into what a
+   ///   Rider sends a peer or a primary.
    /// </remarks>
-   public bool IsNotification => Id == null && Method != null;
+   internal bool IsNotification => Id == null && Method != null;
 
    /// <summary>The request <paramref name="json"/> is the text of.</summary>
    public static JsonRpcRequest Parse(string json)
