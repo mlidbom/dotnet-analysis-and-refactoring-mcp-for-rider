@@ -67,7 +67,11 @@ sealed class HeadlessTupleElementRename : IHeadlessRename
    ///   Renames the element and its uses, in the PSI transaction the caller opened. Whether ReSharper's refactoring
    ///   reports that it succeeded.
    /// </summary>
-   public bool RenameTheCode() => _workflow.CreateRefactoring(_driver).Execute(NullProgressIndicator.Create());
+   public bool RenameTheCode()
+   {
+      using var progress = NullProgressIndicator.Create();
+      return _workflow.CreateRefactoring(_driver).Execute(progress);
+   }
 
    /// <summary>The conflicts <see cref="RenameTheCode"/> found, read now: inside its transaction, before a rollback.</summary>
    public RenameConflicts ReadTheConflicts() => new(_driver);

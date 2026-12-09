@@ -154,7 +154,11 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       }
    }
 
-   public void Dispose() => _listener?.Close();
+   public void Dispose()
+   {
+      _listener?.Close();
+      _taking.Dispose();
+   }
 
    /// <summary>A solution a backend registered: its name, its path, and the backend's own port.</summary>
    sealed record Registration(string? Name, string Path, int Port)

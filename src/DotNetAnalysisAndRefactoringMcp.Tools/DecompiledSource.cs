@@ -56,7 +56,8 @@ public sealed class DecompiledSource
 
       var hasBodies = translator.IsMethodBodiesDecompilationSupported && IsNoticeAccepted(solution);
       var options = solution.GetComponent<TranslatorOptions>().GetOptions() with { DecompileMethodBodies = hasBodies };
-      var text = translator.TranslateTopLevelTypeElement(type, module, options, null, out _, NullProgressIndicator.Create());
+      using var progress = NullProgressIndicator.Create();
+      var text = translator.TranslateTopLevelTypeElement(type, module, options, null, out _, progress);
 
       return text == null ? null : new DecompiledSource(type, text, hasBodies);
    }

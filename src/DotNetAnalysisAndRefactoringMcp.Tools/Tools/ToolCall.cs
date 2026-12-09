@@ -73,12 +73,12 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       _ = task.ContinueWith(_ => running.Dispose(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
       var edit = EditCallOf(arguments);
-      if(edit != null && !await EndsWithin(task, EditMustBeginWithin, record).ConfigureAwait(false) && execution.CancelUnlessBegunOnTheMainThread())
+      if(edit != null && !await task.EndsWithin(EditMustBeginWithin - record.SinceItBegan).ConfigureAwait(false) && execution.CancelUnlessBegunOnTheMainThread())
       {
          request.Terminate();
          // It ended as it was cancelled, without Rider's main thread: such as refused, for a file Rider hadn't reloaded.
          if(task is { IsCompleted: true, IsFaulted: false, IsCanceled: false })
-            return JsonOf.Text(task.Result);
+            return JsonOf.Text(await task.ConfigureAwait(false));
 
          LogWhenItFails(task, "being cancelled before it began");
          throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan,
@@ -86,7 +86,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
                                 + "nothing was changed. Rider is busy: try again in a minute.");
       }
 
-      if(!await EndsWithin(task, _faults.Timeout, record).ConfigureAwait(false))
+      if(!await task.EndsWithin(_faults.Timeout - record.SinceItBegan).ConfigureAwait(false))
       {
          request.Terminate();
          LogWhenItFails(task, "timing out");
@@ -108,19 +108,6 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    ///   (<see cref="CallersDeadline.EditMustBeginWithin"/>), or a specification's shorter timeout.
    /// </summary>
    TimeSpan EditMustBeginWithin => _deadline.EditMustBeginWithin < _faults.Timeout ? _deadline.EditMustBeginWithin : _faults.Timeout;
-
-   /// <summary>Whether <paramref name="task"/> ends within <paramref name="within"/> of the call's beginning, by its <paramref name="record"/>'s clock.</summary>
-   static async Task<bool> EndsWithin(Task task, TimeSpan within, ToolCallRecord record)
-   {
-      var left = within - record.SinceItBegan;
-      if(task.IsCompleted || left <= TimeSpan.Zero)
-         return task.IsCompleted;
-
-      using var timer = new CancellationTokenSource();
-      var ended = await Task.WhenAny(task, Task.Delay(left, timer.Token)).ConfigureAwait(false) == task;
-      timer.Cancel();
-      return ended;
-   }
 
    /// <summary>Logs the failure of the call's work, which goes on after the call was answered <paramref name="after"/>.</summary>
    void LogWhenItFails(Task task, string after) =>

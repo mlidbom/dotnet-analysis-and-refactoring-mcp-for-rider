@@ -18,7 +18,7 @@ public class When_the_primary_stops_during_warm_up : APrimaryWithStandInRiders
       PrivateRider.WhileOpening = async cancellation =>
       {
          try { await Task.Delay(Timeout.InfiniteTimeSpan, cancellation); }
-         finally { await Task.Delay(200); } // The Rider command takes time to exit after cancellation.
+         finally { await Task.Delay(200, CancellationToken.None); } // The Rider command takes time to exit after cancellation.
       };
       var opening = CallNamingAFileIn(Repositories.Named);
       try

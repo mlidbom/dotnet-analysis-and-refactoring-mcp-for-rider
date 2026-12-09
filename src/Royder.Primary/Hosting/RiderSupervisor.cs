@@ -85,7 +85,7 @@ internal sealed class RiderSupervisor(SharedRiderSettings settings)
       }
       finally
       {
-         drain.Cancel();
+         await drain.CancelAsync().ConfigureAwait(false);
          try { await Task.WhenAll(stdout,stderr).ConfigureAwait(false); }
          catch(OperationCanceledException) when(drain.IsCancellationRequested) { }
          File.Delete(resultFile);

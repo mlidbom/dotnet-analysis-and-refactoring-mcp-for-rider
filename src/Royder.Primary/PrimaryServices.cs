@@ -43,6 +43,10 @@ static class PrimaryServices
    }
 
    /// <summary>The client the primary reaches Riders with: no proxy and no redirects, on loopback ports.</summary>
-   public static HttpClient RiderClient() =>
-      new(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(150) };
+   public static HttpClient RiderClient()
+   {
+#pragma warning disable CA2000 //review: the HttpClient owns its handler and disposes of it with itself, a hand-over to a constructor that the analyzer can't follow.
+      return new(new SocketsHttpHandler { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(150) };
+#pragma warning restore CA2000
+   }
 }

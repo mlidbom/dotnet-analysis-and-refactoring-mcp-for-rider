@@ -49,8 +49,8 @@ sealed class Rescans(ISolution solution, IShellLocks locks)
                                              });
 
          var asked = Stopwatch.StartNew();
-         // WhenAny hands back a faulted task without throwing; await it to see why.
-         if(await Task.WhenAny(refresh, Task.Delay(RefreshTimeout)).ConfigureAwait(false) == refresh)
+         // Whether it ended, not how: awaited, a failed one throws its failure.
+         if(await refresh.EndsWithin(RefreshTimeout).ConfigureAwait(false))
          {
             await refresh.ConfigureAwait(false);
             Log.Verbose($"Rider's frontend answered a rescan of {paths.Count} paths in {asked.ElapsedMilliseconds} ms.");

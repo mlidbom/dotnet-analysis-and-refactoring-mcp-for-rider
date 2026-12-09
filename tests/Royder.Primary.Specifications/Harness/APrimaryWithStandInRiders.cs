@@ -88,7 +88,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
       Settings["repositoryFolders"] = new JsonArray(Repositories.FolderOfRepositories);
       Settings["desktopPort"] = DesktopRiders.Port;
       Settings["rider"]!["backendMcpPort"] = PrivateRider.BasePort;
-      File.WriteAllText((string)Settings["catalogFile"]!, Catalog.ToString());
+      await File.WriteAllTextAsync((string)Settings["catalogFile"]!, Catalog.ToString());
       WriteTheSettings();
       var primary = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
       primary.Services.AddPrimary(PrimarySettings.Read(SettingsFile), _http);

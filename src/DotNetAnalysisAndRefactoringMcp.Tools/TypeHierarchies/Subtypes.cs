@@ -38,6 +38,7 @@ public sealed class Subtypes : TypeHierarchy
    protected override IReadOnlyList<TypeHierarchyNode> NextLevelOf(ITypeElement type)
    {
       var inheritors = new List<ITypeElement>();
+      using var progress = NullProgressIndicator.Create();
       _solution.GetPsiServices().Finder.FindInheritors(
          type,
          SearchDomainFactory.Instance.CreateSearchDomain(_solution, false),
@@ -47,7 +48,7 @@ public sealed class Subtypes : TypeHierarchy
                inheritors.Add(inheritor);
             return FindExecution.Continue;
          }),
-         NullProgressIndicator.Create());
+         progress);
 
       var subtypes = new List<TypeHierarchyNode>();
       foreach(var inheritor in inheritors)

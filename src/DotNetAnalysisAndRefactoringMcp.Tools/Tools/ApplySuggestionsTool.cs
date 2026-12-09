@@ -228,7 +228,8 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
                   {
                      var fixScope = ScopeOf(sourceFile, scopeName);
                      var documents = DocumentStamps.Of(fixScope);
-                     scoped.ExecuteAction(_solution, fixScope, info.Highlighting, NullProgressIndicator.Create());
+                     using var progress = NullProgressIndicator.Create();
+                     scoped.ExecuteAction(_solution, fixScope, info.Highlighting, progress);
                      _solution.GetPsiServices().Caches.Update();
                      pass.Applied = $"{inspectionId ?? "(no id)"} — \"{text}\": {Changed(documents.ChangedCount, scopeName)}";
                   }
@@ -430,7 +431,8 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
       public static DocumentStamps Of(Scope scope)
       {
          var before = new List<(IDocument Document, ModificationStamp Stamp)>();
-         foreach(var file in scope.GetSourceFilesToProcess(NullProgressIndicator.Create()))
+         using var progress = NullProgressIndicator.Create();
+         foreach(var file in scope.GetSourceFilesToProcess(progress))
             before.Add((file.Document, file.Document.LastModificationStamp));
          return new DocumentStamps(before);
       }

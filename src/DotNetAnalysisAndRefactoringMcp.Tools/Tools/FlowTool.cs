@@ -1009,6 +1009,7 @@ public class FlowTool : IMcpTool
    {
       var psiServices = _solution.GetPsiServices();
       var implementations = new List<IMethod>();
+      using var progress = NullProgressIndicator.Create();
 
       //refactor: the same search as Callee.Overriders and FindImplementationsTool's. One type, such as
       //   Overriders.Of(member) beside SuperMembers, should search, with a cap and a stop, for all three.
@@ -1024,7 +1025,7 @@ public class FlowTool : IMcpTool
             return FindExecution.Continue;
          }),
          true,
-         NullProgressIndicator.Create());
+         progress);
 
       return implementations.Count == 1 ? implementations[0] : null;
    }

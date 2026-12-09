@@ -31,7 +31,8 @@ public class The_base_port_of_the_private_Rider_s_backends : APrimaryWithStandIn
    {
       using var http = new HttpClient();
       var request = new JObject { ["jsonrpc"] = "2.0", ["id"] = 1, ["method"] = method, ["params"] = parameters ?? [] };
-      using var response = await http.PostAsync($"http://127.0.0.1:{PrivateRider.BasePort}/", new StringContent(request.ToString(), Encoding.UTF8, "application/json"));
+      using var content = new StringContent(request.ToString(), Encoding.UTF8, "application/json");
+      using var response = await http.PostAsync($"http://127.0.0.1:{PrivateRider.BasePort}/", content);
       return JObject.Parse(await response.EnsureSuccessStatusCode().Content.ReadAsStringAsync());
    }
 

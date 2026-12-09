@@ -127,7 +127,8 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
       List<IProjectFile> toMove;
       using(var transaction = EditTransaction.Begin(psiServices, ActionId, dryRun))
       {
-         var executed = transaction.Run(() => workflow.CreateRefactoring(driver).Execute(NullProgressIndicator.Create()), WhenTheMoveThrows(type));
+         using var progress = NullProgressIndicator.Create();
+         var executed = transaction.Run(() => workflow.CreateRefactoring(driver).Execute(progress), WhenTheMoveThrows(type));
          psiServices.Caches.Update();
          var moved = psiServices.Symbols.GetSymbolScope(module, true, true).GetTypeElementByCLRName(newNamespace + "." + clrNameInItsNamespace);
          if(!executed || moved == null)
