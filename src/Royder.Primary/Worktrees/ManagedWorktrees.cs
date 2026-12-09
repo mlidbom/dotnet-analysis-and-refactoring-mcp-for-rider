@@ -41,11 +41,27 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    /// </remarks>
    static readonly TimeSpan HowLongWarmingUpMayTake = TimeSpan.FromMinutes(15);
 
+   /// <summary>
+   ///   The solution of <paramref name="worktree"/> that the private Rider is opening, or else has open: null when it has
+   ///   neither.
+   /// </summary>
+   public OpenOrOpeningSolution? OpenOrOpeningSolutionOf(RegisteredWorktree worktree) =>
+      _starting.TryGetValue(worktree, out var starting) ? new OpenOrOpeningSolution(starting.Solution, Opening: true)
+      : _open.TryGetValue(worktree.Root, out var open) && open.Registration == worktree ? new OpenOrOpeningSolution(open.SolutionPath, Opening: false)
+      : null;
+
+   /// <summary>
+   ///   A lease of <paramref name="solution"/> of <paramref name="registration"/> open in the private Rider, opened for it
+   ///   unless it is: refused while the worktree has another solution open or opening (<see cref="OpenOrOpeningSolution"/>).
+   /// </summary>
    public async Task<ManagedWorktree.Lease> Use(RegisteredWorktree registration, string solution, AnswerDeadline deadline, CancellationToken wait)
    {
+      if(OpenOrOpeningSolutionOf(registration) is { } served && !RegisteredWorktree.SamePath(served.Path, solution)) throw served.RefusalOf(solution);
       if(_open.TryGetValue(registration.Root, out var existing) && existing.Registration == registration &&
-         RegisteredWorktree.SamePath(existing.SolutionPath, solution) && !existing.NeedsReopening && existing.TryUse() is { } lease) return lease;
+         !existing.NeedsReopening && existing.TryUse() is { } lease) return lease;
       var start = _starting.GetOrAdd(registration, _ => new PendingWorktree(solution, clock, (warmUp, cancel) => Start(registration, solution, warmUp, cancel)));
+      // Another call may have begun opening another solution since.
+      if(!RegisteredWorktree.SamePath(start.Solution, solution)) throw new OpenOrOpeningSolution(start.Solution, Opening: true).RefusalOf(solution);
       var ready = start.Ready;
       ManagedWorktree opened;
       try { opened = await deadline.Awaited(ready, wait).caf(); }
@@ -53,7 +69,6 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       {
          throw new InvalidOperationException($"'{start.Solution}' is still opening, which takes about a minute from a cold start: {start.WarmUp}. Only the warm-up continues: retry the tool call in half a minute.");
       }
-      if(!RegisteredWorktree.SamePath(opened.SolutionPath, solution)) throw new InvalidOperationException($"This worktree already serves '{opened.SolutionPath}'.");
       if(Registration(registration.Root) != registration) throw new InvalidOperationException("The worktree changed during startup.");
       return opened.TryUse() ?? throw new InvalidOperationException("This worktree is closing.");
    }
@@ -85,6 +100,9 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
          {
             if(Registration(registration.Root) != registration) throw new InvalidOperationException("The requested Git registration changed.");
             _open.TryGetValue(registration.Root, out var existing);
+            // Use refuses another solution before it starts an open, but outside this lock: another call's open can come between.
+            if(existing != null && existing.Registration == registration && !RegisteredWorktree.SamePath(existing.SolutionPath, solution))
+               throw new OpenOrOpeningSolution(existing.SolutionPath, Opening: false).RefusalOf(solution);
             if(existing != null && existing.Registration == registration && existing.Ready && !existing.NeedsReopening) return existing;
             warmUp.WaitsFor("Rider to open the solution");
             project = await Within(HowLongOpeningMayTake, "Opening the solution in Rider", async opening =>
