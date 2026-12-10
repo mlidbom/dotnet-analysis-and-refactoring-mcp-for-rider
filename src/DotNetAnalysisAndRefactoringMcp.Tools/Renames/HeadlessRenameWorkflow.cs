@@ -76,6 +76,9 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
    /// <summary>Whether <see cref="FindTheRenames"/> found nothing to rename.</summary>
    public bool FoundNothingToRename => DataModel.AllRenames.Renames.Count == 0;
 
+   /// <summary>None: a preview runs the rename and rolls it back, and lists the files the run changed.</summary>
+   public PredictedFiles? PredictTheFiles() => null;
+
    /// <summary>
    ///   Rewrites the declarations and the usages, in the PSI transaction the caller opened, after ReSharper's search for
    ///   conflicts has collected them. Whether ReSharper's refactoring reports that it succeeded.
