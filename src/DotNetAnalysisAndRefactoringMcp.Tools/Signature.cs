@@ -136,6 +136,9 @@ public static class Signature
    static string? DefaultValueOf(IParameter parameter, PsiLanguageType language)
    {
       if(!parameter.IsOptional) return null;
+      // ReSharper converts the value to the parameter's type by the runtime's features, from the ambient compilation
+      // context: without one, it logged an error for each such parameter (812 on 2026-12-09, from browse_namespace).
+      using var context = CompilationContexts.For(parameter);
       var value = parameter.GetDefaultValue();
       if(value.IsBadValue) return null;
       return value.IsConstant ? value.ConstantValue.GetPresentation(language, TypePresentationStyle.Default).Text : "default";
