@@ -156,6 +156,7 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
       }
       catch(Exception exception) when(exception is not OperationCanceledException)
       {
+         // One file of the changed ones: its failure is its report in the answer, and the other files are still checked.
          Interruption.Current.CheckAndThrow();
          return FileReport.Failure(ToolFailure.Logged(exception, Relative(filePath)));
       }

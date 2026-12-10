@@ -33,6 +33,8 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
    public async Task<object> Run(Func<IBatchedEdit, Task<object>> run, Lifetime lifetime)
    {
       try { return await run(this).ConfigureAwait(false); }
+      // One rename of the batch: its failure is its answer, and RenameBatch stops the later ones when it may have landed.
+      // Once the call's lifetime has ended, as at its timeout, the failure is the whole call's, which ToolCall answers.
       catch(Exception exception) when(lifetime.IsAlive)
       {
          var failure = ToolFailure.Logged(exception, _target.OriginalName);

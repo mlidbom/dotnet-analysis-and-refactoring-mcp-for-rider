@@ -49,6 +49,10 @@ public sealed class SkippedElements
    public void Guard(string label, Action visit) =>
       Guard(() => label, visit);
 
+   /// <summary>
+   ///   Visits one element of a walk: what ReSharper throws there is listed in <see cref="Line"/>, at the end of the
+   ///   answer, and the walk goes on to the next element.
+   /// </summary>
    public void Guard(Func<string> label, Action visit)
    {
       try
@@ -89,7 +93,8 @@ public sealed class SkippedElements
    }
 
    /// <remarks>
-   ///   The element that broke the walk may break its own name, too.
+   ///   The element that broke the walk may break its own name, too. That failure is listed with the element's, in
+   ///   place of its name: the list of what was skipped mustn't lose the rest of the walk.
    /// </remarks>
    static string SafeLabel(Func<string> label)
    {
@@ -99,7 +104,7 @@ public sealed class SkippedElements
       }
       catch(Exception exception) when(exception is not OperationCanceledException)
       {
-         return "<unnamed>";
+         return $"<its name failed too: {exception.GetType().Name}>";
       }
    }
 }
