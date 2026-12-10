@@ -522,8 +522,9 @@ transaction is running (`IPsiTransactions.NoPsiTransactionConstraint`).
 
 ### Position resolution near string literals
 Asking a string literal for references runs ReSharper's language-injection analysis, which NREs in
-`GetRuntimeFeatures` without an ambient `CompilationContextCookie`. `PsiHelpers.ResolveAt` sets the cookie, skips
-literal nodes (`PsiHelpers.IsLiteral`), and falls back to resolving the identifier text by name.
+`GetRuntimeFeatures` without an ambient `CompilationContextCookie`. `PsiHelpers.ResolveAt` sets the cookie and skips
+literal nodes (`PsiHelpers.IsLiteral`). Its fallback, resolving the identifier text by name when ReSharper threw anyway,
+went on 2026-12-10: no Rider's log showed it used.
 
 ### Rolling back a transaction that empties a namespace
 ReSharper's refactorings update the symbol cache inside their PSI transaction (`Caches.Update()`). When a namespace

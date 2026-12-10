@@ -15,7 +15,6 @@ using JetBrains.ReSharper.Psi.CSharp.Tree;
 using JetBrains.ReSharper.Psi.Files;
 using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.Util.dataStructures.TypedIntrinsics;
-using JetBrains.Util.Logging;
 using JetBrains.ReSharper.Psi.Modules;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 
@@ -24,8 +23,6 @@ namespace DotNetAnalysisAndRefactoringMcp;
 public static class PsiHelpers
 {
    public const int MaxSnippetLength = 2000;
-
-   static readonly ILogger Log = Logger.GetLogger(typeof(PsiHelpers));
 
    /// <summary>
    /// Result of a file lookup: found source file, or diagnostic info about why it failed.
@@ -639,7 +636,7 @@ public static class PsiHelpers
          if(!resolved.IsFound)
             return (null, new { error = resolved.Error });
 
-         return ResolveAt(solution, resolved.SourceFile, line, column, kind);
+         return ResolveAt(resolved.SourceFile, line, column);
       }
 
       return (null, new { error = "Provide either 'symbolName' or 'filePath'+'line'+'column'" });
@@ -680,84 +677,32 @@ public static class PsiHelpers
 
    /// <remarks>
    /// Resolving at a position can run ReSharper's language-injection analysis over nearby string literals,
-   /// which reads the ambient compilation context (without one: NRE in GetRuntimeFeatures, observed). If it
-   /// throws anyway, the identifier under the position is resolved by name instead.
+   /// which reads the ambient compilation context (without one: NRE in GetRuntimeFeatures, observed). So it runs in
+   /// the file's own context, and <see cref="ResolveReferences"/> skips literals. Until 2026-12-10, whatever it threw
+   /// anyway was caught, and the identifier under the position resolved by name instead, though no Rider's log showed
+   /// such a failure since that context: a failure is the call's error now, or its batch item's, as any tool's is.
    /// </remarks>
-   static (IDeclaredElement element, object error) ResolveAt(
-      ISolution solution,
-      IPsiSourceFile sourceFile,
-      int line,
-      int column,
-      string kind)
+   static (IDeclaredElement element, object error) ResolveAt(IPsiSourceFile sourceFile, int line, int column)
    {
-      try
-      {
-         using var context = CompilationContexts.For(sourceFile);
-         var (offset, positionError) = DocumentPositions.OffsetOf(sourceFile.Document, line, column);
-         if(positionError != null)
-            return (null, new { error = positionError });
-
-         var node = NodeAt(sourceFile, offset);
-         if(node == null)
-            return (null, new { error = $"No syntax node found at {line}:{column}" });
-
-         var element = GetDeclaredElement(node);
-         if(element != null)
-            return (element, null);
-
-         // Try to extract reference name for a more helpful error message
-         var refName = GetNearestReferenceName(node);
-         if(refName != null)
-            return (null, new { error = $"Cannot resolve symbol '{refName}' at {line}:{column}. It may be from an external/compiled assembly; try symbolName: '{refName}'." });
-
-         return (null, new { error = $"No resolvable symbol found at {line}:{column}" });
-      }
-      catch(Exception exception) when(exception is not OperationCanceledException)
-      {
-         Interruption.Current.CheckAndThrow();
-         // As text: an exception kept keeps loaded every tools build its stack trace runs through.
-         Log.Warn($"DotNetAnalysisAndRefactoringMcp failed to resolve {sourceFile.GetLocation()}:{line}:{column}: {exception}");
-
-         var identifier = IdentifierAt(sourceFile, line, column);
-         var failure = $"ReSharper failed to resolve the reference at {line}:{column} ({exception.GetType().Name})";
-         if(identifier == null)
-            return (null, new { error = $"{failure}. Try symbolName instead." });
-
-         var byName = ResolveSymbolByName(solution, identifier, kind);
-         if(byName.IsFound)
-            return (byName.Element, null);
-
-         if(byName.IsAmbiguous)
-            return (null, AmbiguityError(identifier,
-                                         byName,
-                                         $"{failure}, so '{identifier}' was looked up by name. Pick one by qualified name or 'kind'."));
-
-         return (null, new { error = $"{failure}, and no symbol named '{identifier}' was found by name." });
-      }
-   }
-
-   /// <summary>
-   /// The identifier around a position, read from the document text so that it cannot fail the way PSI can.
-   /// </summary>
-   static string IdentifierAt(IPsiSourceFile sourceFile, int line, int column)
-   {
-      var document = sourceFile.Document;
-      var (offset, positionError) = DocumentPositions.OffsetOf(document, line, column);
+      using var context = CompilationContexts.For(sourceFile);
+      var (offset, positionError) = DocumentPositions.OffsetOf(sourceFile.Document, line, column);
       if(positionError != null)
-         return null;
+         return (null, new { error = positionError });
 
-      var text = document.GetText();
-      var start = offset;
-      while(start > 0 && IsIdentifierChar(text[start - 1]))
-         start--;
+      var node = NodeAt(sourceFile, offset);
+      if(node == null)
+         return (null, new { error = $"No syntax node found at {line}:{column}" });
 
-      var end = offset;
-      while(end < text.Length && IsIdentifierChar(text[end]))
-         end++;
+      var element = GetDeclaredElement(node);
+      if(element != null)
+         return (element, null);
 
-      return end > start ? text.Substring(start, end - start) : null;
+      // Try to extract reference name for a more helpful error message
+      var refName = GetNearestReferenceName(node);
+      if(refName != null)
+         return (null, new { error = $"Cannot resolve symbol '{refName}' at {line}:{column}. It may be from an external/compiled assembly; try symbolName: '{refName}'." });
 
-      static bool IsIdentifierChar(char c) => char.IsLetterOrDigit(c) || c == '_';
+      return (null, new { error = $"No resolvable symbol found at {line}:{column}" });
    }
 
    /// <summary>
@@ -845,31 +790,21 @@ public static class PsiHelpers
 
    /// <remarks>
    /// A string literal's references belong to an injected language (regex, paths, ...), never to the code the
-   /// caller points at, and asking for them runs ReSharper's injection analysis. A node whose references throw
-   /// is stepped over so that its parent still gets a chance.
+   /// caller points at, and asking for them runs ReSharper's injection analysis.
    /// </remarks>
    static IDeclaredElement ResolveReferences(ITreeNode node, TreeOffset position)
    {
       if(IsLiteral(node))
          return null;
 
-      try
+      foreach(var reference in node.GetReferences())
       {
-         foreach(var reference in node.GetReferences())
-         {
-            if(!reference.GetTreeTextRange().Contains(position))
-               continue;
+         if(!reference.GetTreeTextRange().Contains(position))
+            continue;
 
-            var resolved = reference.Resolve();
-            if(resolved.DeclaredElement != null)
-               return resolved.DeclaredElement;
-         }
-      }
-      catch(Exception exception) when(exception is not OperationCanceledException)
-      {
-         Interruption.Current.CheckAndThrow();
-         // As text: an exception kept keeps loaded every tools build its stack trace runs through.
-         Log.Warn($"DotNetAnalysisAndRefactoringMcp stepped over a node whose references failed to resolve: {exception}");
+         var resolved = reference.Resolve();
+         if(resolved.DeclaredElement != null)
+            return resolved.DeclaredElement;
       }
 
       return null;
