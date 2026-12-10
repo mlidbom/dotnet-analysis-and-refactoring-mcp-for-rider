@@ -102,6 +102,18 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A call right after a file is written can miss a Roslyn analyzer's diagnostics and fixes in it** (2026-12-10,
+  `When_applying_a_Roslyn_quick_fix_that_removes_a_file`). Rider's Roslyn worker analyzes a new file some time after
+  ReSharper has it, and the disk sync waits only for ReSharper: once in a run of every specification, `apply_quick_fix`
+  right after the file was written answered "No quick-fixes are available at this position." The specifications now
+  wait until `list_quick_fixes` offers the fix (`TheFixtureAnalyzer.WaitUntilRiderOffers`). Not seen in real use, where a
+  call comes seconds after the write. To do, if it is: have the reads of diagnostics wait until the worker has taken in
+  the backend's changes, as `SourceGeneratorReadiness` waits for its first synchronization.
+- **Desktop Rider asks whether to add a file a fix created to Git, and Royder's edits in that Rider wait for the answer**
+  (2026-12-10). Rider's Git integration asks so in a modal dialog for each file Rider creates in a Git repository, such
+  as one a Roslyn quick-fix adds; until it is answered, Rider's frontend makes no file writable, and every edit there
+  hangs until its caller's deadline. The sandbox has no Git integration since then, as the private Rider had none
+  (`SandboxRiderSettings`). Magnus's Riders ask unless his setting for new files says otherwise.
 - **ReSharper logs "Runtime features are requested with non-explicit UniversalModuleReferenceContext" as an error from
   the tools' calls** (royder-general-catches, 2026-12-10): code that asks ReSharper for a runtime feature with no
   compilation context of its file, the cause of the old NREs in `GetRuntimeFeatures` (CLAUDE.md, "Headless refactorings

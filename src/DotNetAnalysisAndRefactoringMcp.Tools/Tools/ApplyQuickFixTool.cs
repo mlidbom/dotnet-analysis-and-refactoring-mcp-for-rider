@@ -36,7 +36,8 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
       "Omit 'fixId'/'index' to list the available fixes at that position. " +
       "If exactly one fix is available it is applied automatically; otherwise pass 'fixId' " +
       "(the fix's display text, from the listing) or 'index' (0-based) to choose one. " +
-      "Returns { applied, fixId, file, reason?, changedFiles? }.";
+      "Returns { applied, fixId, file, reason?, changedFiles?, addedFiles?, removedFiles? }: the files whose text the " +
+      "fix changed, and those it added to a project or removed from one, as a Roslyn analyzer's fix can.";
 
    public object InputSchema => new
                                 {
@@ -274,10 +275,11 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
                       available
                    };
 
-         // The bulb action owns its write transactions. It can change other files than the one it was found in.
-         var changed = new DocumentsChangedInTransactions(_solution, lifetime);
+         // The bulb action owns its write transactions. It can change other files than the one it was found in, and add
+         // or remove files.
+         var recording = FilesOfAFix.Record(_solution, lifetime);
          chosen.BulbAction.Execute(_solution, textControl);
-         var changedFiles = changed.End().Keys.Select(it => it.Moniker).ToList();
+         var files = recording.End();
 
          return new
                 {
@@ -286,7 +288,9 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
                    text = chosen.Text,
                    file = filePath,
                    usedSyntheticEditor = usedSyntheticControl,
-                   changedFiles
+                   changedFiles = files.Changed,
+                   addedFiles = files.Added,
+                   removedFiles = files.Removed
                 };
       }
       finally

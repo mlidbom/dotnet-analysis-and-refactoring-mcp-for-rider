@@ -229,12 +229,12 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
                   try
                   {
                      var fixScope = ScopeOf(sourceFile, scopeName);
-                     // What the fix changes, in its scope or outside it, as a Roslyn analyzer's fix can.
-                     var changed = new DocumentsChangedInTransactions(_solution, execution.Lifetime);
+                     // What the fix does to files, in its scope or outside it, as a Roslyn analyzer's fix can.
+                     var recording = FilesOfAFix.Record(_solution, execution.Lifetime);
                      using var progress = NullProgressIndicator.Create();
                      scoped.ExecuteAction(_solution, fixScope, info.Highlighting, progress);
                      _solution.GetPsiServices().Caches.Update();
-                     pass.Applied = $"{inspectionId ?? "(no id)"} — \"{text}\": {Changed(changed.End().Count, scopeName)}";
+                     pass.Applied = $"{inspectionId ?? "(no id)"} — \"{text}\": {Changed(recording.End(), scopeName)}";
                   }
                   catch(Exception exception) when(exception is not OperationCanceledException)
                   {
@@ -408,21 +408,25 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
    }
 
    /// <summary>
-   ///   How many files a fix changed. None at a wider scope is the trap Rider's own Fix in solution has too: the fix
-   ///   skips every file in which solution-wide analysis found no such issue, and those results lag a change of
-   ///   settings (seen 2026-11-15: after a new .editorconfig made <c>private</c> redundant, every file was skipped,
-   ///   the one the fix was found in too).
+   ///   How many files a fix changed, and added or removed. None at a wider scope is the trap Rider's own Fix in solution
+   ///   has too: the fix skips every file in which solution-wide analysis found no such issue, and those results lag a
+   ///   change of settings (seen 2026-11-15: after a new .editorconfig made <c>private</c> redundant, every file was
+   ///   skipped, the one the fix was found in too).
    /// </summary>
-   static string Changed(int files, string scopeName) =>
-      files switch
-      {
-         0 when scopeName != "file" => "changed no file. A fix in a wider scope skips the files in which Rider's " +
-                                       "solution-wide analysis found no such issue, and those results lag a change " +
-                                       "of settings, such as an .editorconfig: scope 'file', with filePaths, works meanwhile",
-         0 => "changed no file",
-         1 => "changed 1 file",
-         _ => $"changed {files} files"
-      };
+   static string Changed(FilesOfAFix files, string scopeName)
+   {
+      if(files.Count == 0)
+         return scopeName == "file"
+                   ? "changed no file"
+                   : "changed no file. A fix in a wider scope skips the files in which Rider's solution-wide analysis " +
+                     "found no such issue, and those results lag a change of settings, such as an .editorconfig: scope " +
+                     "'file', with filePaths, works meanwhile";
+
+      var changed = files.Changed.Count == 1 ? "changed 1 file" : $"changed {files.Changed.Count} files";
+      var added = files.Added.Count > 0 ? $", added {files.Added.Count}" : "";
+      var removed = files.Removed.Count > 0 ? $", removed {files.Removed.Count}" : "";
+      return changed + added + removed;
+   }
 
    static object FormatResult(string filePath,
                               string scopeName,
