@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The quick-fixes of the fixture solution's Roslyn analyzer, DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer: a sproj of
+    their own, as a quick-fix needs Roslyn's workspaces, which an analyzer's assembly must not reference (RS1038). The
+    specifications reference it for its DLL, which every copy of the fixture solution gets beside the analyzer's, and
+    which the copy's Shapes.Drawing project names as an analyzer too.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <IsRoslynComponent>true</IsRoslynComponent>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.csproj" />
+  </ItemGroup>
+
+</Project>

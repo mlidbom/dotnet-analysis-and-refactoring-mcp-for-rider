@@ -82,11 +82,12 @@ static class FixtureSolutionCopy
 
    /// <summary>
    ///   What a copy holds, by its path in the copy, and the file it copies: the original's files but Rider's builds,
-   ///   restores and settings, and <see cref="TheFixtureSourceGenerator"/>, built with the specifications, which reference
-   ///   it for this: <c>Shapes.csproj</c> names it, where a copy has it.
+   ///   restores and settings, and in its <c>Analyzers</c> folder <see cref="TheFixtureSourceGenerator"/> and
+   ///   <see cref="TheFixtureAnalyzer"/>, built with the specifications, which reference them for this:
+   ///   <c>Shapes.csproj</c> names the one and <c>Shapes.Drawing.csproj</c> the other, where a copy has them.
    /// </summary>
    /// <remarks>
-   ///   The source generator isn't a sproj of the fixture solution's: Rider runs a source generator only once it is
+   ///   Neither is a sproj of the fixture solution's: Rider runs a source generator or an analyzer only once it is
    ///   built, and a sproj of its own would show in the tools' answers about the solution.
    /// </remarks>
    static Dictionary<string, string> TheFilesOfACopy()
@@ -95,7 +96,8 @@ static class FixtureSolutionCopy
       var files = Directory.GetFiles(original, "*", SearchOption.AllDirectories)
                            .Where(it => !IsRidersOwn(Path.GetRelativePath(original, it)))
                            .ToDictionary(it => Path.GetRelativePath(original, it), it => it, StringComparer.OrdinalIgnoreCase);
-      files[Path.Combine("SourceGenerators", TheFixtureSourceGenerator.AssemblyFileName)] = Path.Combine(AppContext.BaseDirectory, TheFixtureSourceGenerator.AssemblyFileName);
+      foreach(var analyzer in (string[])[TheFixtureSourceGenerator.AssemblyFileName, TheFixtureAnalyzer.AssemblyFileName, TheFixtureAnalyzer.CodeFixesAssemblyFileName])
+         files[Path.Combine("Analyzers", analyzer)] = Path.Combine(AppContext.BaseDirectory, analyzer);
       return files;
    }
 

@@ -25,6 +25,9 @@
     <ProjectReference Include="..\..\tools\DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment\DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.csproj" />
     <!-- For its DLL in the output folder, which every copy of the fixture solution gets as its source generator. -->
     <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator\DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator.csproj" />
+    <!-- For their DLLs too, which every copy of the fixture solution gets as its Roslyn analyzer and its quick-fixes. -->
+    <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.csproj" />
+    <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.CodeFixes\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.CodeFixes.csproj" />
   </ItemGroup>
 
 </Project>
