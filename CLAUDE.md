@@ -675,7 +675,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     FileNotTheEditsResult.cs           # One that, saved, doesn't hold the edit's result: the edit landed at old offsets
     SavedEdit.cs                       # What became of an edit's files once saved: the two above
     FileMoves.cs                       # Files an edit moves, moved on disk after the save; FileMove.cs is one of them
-    Rescans.cs                         # Rider's frontend asked to rescan paths (FileSystemModel.RefreshPaths): answered, unanswered, not asked
+    Rescans.cs                         # Rider's frontend asked to rescan paths (FileSystemModel.RefreshPaths): answered or unanswered
   ToolCallRecords/                     # How long each call took, step by step (see "Call records" above)
     ToolCallRecord.cs                  # One call's record: its steps timed, whether it was an error; a batch's edits' own records
     ToolCallStep.cs                    # The steps a call runs, in order: expand, disk sync, indexing, work, save, file moves
