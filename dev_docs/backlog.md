@@ -1428,10 +1428,10 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
     arguments, `_meta`, deadline and cancellation. That is one concept, now `ReceivedToolCall`
     (`src/Royder.Primary/Transport`), and each of the six is a method whose doc comment works: five private methods of
     `PrimaryRequests`, and `RoutedCall` as `ReceivedToolCall.RoutedTo`. None became an ordinary comment.
-- **Then:** the rest of the list (CA1826), and the optimize-royder worktree merging main,
-  which brings it the LF `.gitattributes` (619a704). After them, the general catches with a `when` filter that CA1031
-  doesn't flag, about 15 outside the host, looked at by the same code standard: each a boundary that reports, or
-  narrowed, or gone.
+- **Outside the host, the list is empty since 2026-12-10:** CA1826 went off for good by Magnus's word (84efc91).
+- **Then:** the optimize-royder worktree merging main, which brings it the LF `.gitattributes` (619a704) and every
+  warning fix. After it, a haigent for the general catches with a `when` filter that CA1031 doesn't flag, about 15
+  outside the host, looked at by the same code standard: each a boundary that reports, or narrowed, or gone.
 - **Each rule still off has a topic of its own, "Fix: <rule>: <its description>",** with what is to happen to its
   warnings, the host's included (Magnus, 2026-12-09, on topic af736f0aad084f69a4f84bfacd553e37, which they replace).
   CA1724, CA1720 and CA1003 are off for good by his word (1da5a64). CA1830 had no warnings left once the string rules
