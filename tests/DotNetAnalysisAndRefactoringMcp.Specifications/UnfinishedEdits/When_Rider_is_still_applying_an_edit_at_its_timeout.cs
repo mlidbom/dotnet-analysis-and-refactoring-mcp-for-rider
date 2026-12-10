@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json.Nodes;
 using Compze.Internals.SystemCE;
 using Compze.Must;
@@ -42,17 +41,6 @@ public class When_Rider_is_still_applying_an_edit_at_its_timeout(TheSandboxWithT
    {
       var answer = sandbox.McpServer.CallWithMeta("rename_symbol", new { symbolName = "Shapes.Drawing.UnfinishedEdits.Stove.Heat", newName = "Warm" },
                                                   new JsonObject { ["dev.magnus.royder/holdTheMainThreadSeconds"] = 8, ["dev.magnus.royder/timeoutSeconds"] = 3 });
-      var waiting = Stopwatch.StartNew();
-      string stove;
-      while(!(stove = StoveAsRiderLeftIt()).ContainsOrdinal("Warm") && waiting.Elapsed < TimeSpan.FromSeconds(30))
-         Thread.Sleep(200);
-      return new Observed(answer, stove);
-
-      // Rider writes it as the rename lands, and holds it against reading meanwhile.
-      string StoveAsRiderLeftIt()
-      {
-         try { return File.ReadAllText(sandbox.PathOf(Stove)); }
-         catch(IOException sharingViolation) when(sharingViolation.HResult == unchecked((int)0x80070020)) { return ""; }
-      }
+      return new Observed(answer, sandbox.TextOnceItHolds(Stove, "Warm"));
    }
 }
