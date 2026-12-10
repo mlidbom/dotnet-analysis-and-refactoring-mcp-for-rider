@@ -9,8 +9,9 @@ using Newtonsoft.Json.Linq;
 namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches;
 
 /// <summary>
-///   A batch item's refactoring and its save. Keeps the refactoring's answer even when a later step fails,
-///   so the caller learns which files Rider changed and whether it could verify the save.
+///   A batch item's refactoring and its save. Whether the save verified the files on disk, which ToolCall tells it,
+///   a failure to save them included, decides whether the batch goes on (<see cref="SaveUnverified"/>). Keeps the
+///   refactoring's answer when another step after it fails, so the caller learns which files Rider changed.
 /// </summary>
 sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : IBatchedEdit
 {
@@ -20,6 +21,7 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
    bool _started;
 
    public JObject Arguments => _target.Arguments;
+   /// <summary>Whether the files on disk may not hold this rename: <see cref="RenameBatch"/> then attempts none of the later ones.</summary>
    public bool SaveUnverified { get; private set; }
 
    public object Apply()
@@ -28,7 +30,7 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
       return _answerBeforeSaving = _refactor();
    }
 
-   public void AfterSave(SavedEdit saved) => SaveUnverified = saved.NotSaved.Count > 0 || saved.NotTheEditsResult.Count > 0;
+   public void AfterSave(SavedEdit saved) => SaveUnverified = !saved.Verified;
 
    public async Task<object> Run(Func<IBatchedEdit, Task<object>> run, Lifetime lifetime)
    {

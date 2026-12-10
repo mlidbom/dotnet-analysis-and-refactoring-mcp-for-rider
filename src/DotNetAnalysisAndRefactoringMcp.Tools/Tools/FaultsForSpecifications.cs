@@ -6,7 +6,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 /// <summary>
 ///   The faults a specification can have a tool call meet, by the call's <c>_meta</c>, in a Rider whose environment
 ///   allows them (<see cref="AllowedVariable"/>): Rider's main thread held as the call's work begins there, ReSharper's
-///   module references taking longer to compute, and a shorter timeout. No other caller's call meets them.
+///   module references taking longer to compute, a shorter timeout, and an edit's save failing. No other caller's call
+///   meets them.
 /// </summary>
 /// <remarks>
 ///   <para>
@@ -38,13 +39,21 @@ sealed class FaultsForSpecifications
    /// <summary>The key, in a call's <c>_meta</c>, of the call's timeout in seconds, instead of <see cref="ToolCall.TimeoutSeconds"/>.</summary>
    public const string TimeoutKey = "dev.magnus.royder/timeoutSeconds";
 
+   /// <summary>
+   ///   The key, in a call's <c>_meta</c>, of <c>true</c> when the call's save of each edit's files is to fail as it
+   ///   begins, after Rider has applied the edit (<see cref="Disk.FailureAfterTheEdit"/>): no Rider's log has shown a save
+   ///   failing, and no way to make one fail is known.
+   /// </summary>
+   public const string FailTheSaveKey = "dev.magnus.royder/failTheSave";
+
    static readonly bool Allowed = Environment.GetEnvironmentVariable(AllowedVariable) == "allowed";
 
-   FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan timeout)
+   FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan timeout, bool failTheSave)
    {
       HoldTheMainThread = holdTheMainThread;
       HoldTheModuleReferences = holdTheModuleReferences;
       Timeout = timeout;
+      FailTheSave = failTheSave;
    }
 
    /// <summary>How long Rider's main thread is held as the call's work begins there: none, but for a specification's call.</summary>
@@ -56,11 +65,15 @@ sealed class FaultsForSpecifications
    /// <summary>How long the call may take before it is answered, whatever its work is still doing.</summary>
    public TimeSpan Timeout { get; }
 
+   /// <summary>Whether the call's save of each edit's files fails as it begins: never, but for a specification's call.</summary>
+   public bool FailTheSave { get; }
+
    /// <summary>The faults the params of a <c>tools/call</c> ask for in their <c>_meta</c>, if this Rider allows them; else none.</summary>
    public static FaultsForSpecifications Of(JObject callParameters) =>
       new(Allowed ? Seconds(callParameters, HoldKey) ?? TimeSpan.Zero : TimeSpan.Zero,
           Allowed ? Seconds(callParameters, HoldTheModuleReferencesKey) ?? TimeSpan.Zero : TimeSpan.Zero,
-          (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds));
+          (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds),
+          Allowed && callParameters?["_meta"]?[FailTheSaveKey] is { Type: JTokenType.Boolean } failTheSave && failTheSave.Value<bool>());
 
    static TimeSpan? Seconds(JObject callParameters, string key) =>
       callParameters?["_meta"]?[key] is { Type: JTokenType.Float or JTokenType.Integer } seconds ? TimeSpan.FromSeconds(seconds.Value<double>()) : null;

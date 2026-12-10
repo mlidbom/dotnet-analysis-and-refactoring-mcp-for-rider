@@ -408,6 +408,10 @@ minutes on Rider's main thread, in `MakeWritable`, waiting for Rider's frontend,
 - Both answers carry `_meta` `dev.magnus.royder/unfinishedEdit`, and edit tools' definitions carry
   `dev.magnus.royder/editsFiles`: the primary reads them. It compiles `EditCall.cs` and `CallersDeadline.cs` in.
 - The primary: see "Call and removal behavior" in `dev_docs/headless-royder/standalone-primary.md`.
+- A failure in the call's save of an edit's files, or in moving them, comes once Rider has applied the edit: the answer
+  is the edit's result with a WARNING that names the failure and the files to check on disk (`FailureAfterTheEdit`),
+  not the tool's error, and a batch attempts no rename after it (`SavedEdit.Verified`). Until 2026-12-10 a single
+  edit's call was answered as the tool's error. A specification's call can have its save fail (`FaultsForSpecifications`).
 
 ### What an edit waits for before it begins (`ReadinessForAnEdit`, since 2026-12-03)
 
@@ -673,7 +677,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     SafeWrite.cs                       # IntelliJ's safe write, by which the frontend saves a file: name~ beside it, the file empty until written
     DocumentNotSaved.cs                # One that Rider hadn't saved in time, and how its file differed, for the note
     FileNotTheEditsResult.cs           # One that, saved, doesn't hold the edit's result: the edit landed at old offsets
-    SavedEdit.cs                       # What became of an edit's files once saved: the two above
+    SavedEdit.cs                       # What became of an edit's files once saved: the two above, or the failure below
+    FailureAfterTheEdit.cs             # A failure in saving or moving an edit's files, after Rider applied it: a WARNING with its result
     FileMoves.cs                       # Files an edit moves, moved on disk after the save; FileMove.cs is one of them
     Rescans.cs                         # Rider's frontend asked to rescan paths (FileSystemModel.RefreshPaths): answered or unanswered
   ToolCallRecords/                     # How long each call took, step by step (see "Call records" above)

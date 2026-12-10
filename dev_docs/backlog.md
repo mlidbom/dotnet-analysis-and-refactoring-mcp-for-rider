@@ -1443,10 +1443,12 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   a failure to narrow to. What took judgment:
   - **`SkippedElements.SafeLabel`** swallowed a label's own failure as `<unnamed>`, a guard reporting nothing: it lists
     it now, `<its name failed too: ExceptionType>`.
-  - **After an edit's work,** a failure in the save or the file moves answers a single edit's call with the tool's
-    error alone, though the edit landed, as every failure there already did; a batch's rename keeps its result with a
-    warning. The reconcile and the rescan add two ways there, neither in the logs. A `bug:` comment in
-    `ToolCall.RunInSyncWithDisk` says so.
+  - **After an edit's work,** a failure in the save or the file moves answered a single edit's call with the tool's
+    error alone, though the edit landed, as every failure there already did, and the reconcile and the rescan added two
+    ways there. By royder-agent-rep's decision, `ToolCall.SavedAndMoved` is now the one boundary there: the answer is
+    the edit's result with a WARNING that names the failure and the files to check on disk (`FailureAfterTheEdit`), and
+    a batch learns of it through `IBatchedEdit.AfterSave` (`SavedEdit.Verified`), attempting no rename after it. A
+    fault for specifications fails the save (`dev.magnus.royder/failTheSave`), for a single rename and a batch's.
   - **`SharedRiderHost.OpenAsync`'s `catch when(newlyLaunched)`** cleans up and rethrows: no catch-all.
 - **Each rule still off has a topic of its own, "Fix: <rule>: <its description>",** with what is to happen to its
   warnings, the host's included (Magnus, 2026-12-09, on topic af736f0aad084f69a4f84bfacd553e37, which they replace).
