@@ -22,8 +22,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///   project model, and changed ones Rider's copies, some time after.
 /// </summary>
 /// <remarks>
-///   It queues them (debounced by 200 ms) and returns. Without a frontend, or when it doesn't answer in time, a request
-///   does nothing, and whatever checks the result afterwards still sees what wasn't rescanned.
+///   It queues them (debounced by 200 ms) and returns. When it doesn't answer in time, a request does nothing, and
+///   whatever checks the result afterwards still sees what wasn't rescanned.
 /// </remarks>
 sealed class Rescans(ISolution solution, IShellLocks locks)
 {
@@ -37,34 +37,26 @@ sealed class Rescans(ISolution solution, IShellLocks locks)
    /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and waits for its answer, up to <see cref="RefreshTimeout"/>.</summary>
    public async Task<Rescan> Request(Lifetime lifetime, IReadOnlyCollection<string> paths)
    {
-      try
+      var refresh = _locks.Tasks.StartNew(lifetime,
+                                          Scheduling.MainGuard,
+                                          () =>
+                                          {
+                                             var request = new RdFsRefreshRequest([.. paths.Select(it => VirtualFileSystemPath.Parse(it, InteractionContext.SolutionContext).ToRd())], false);
+
+                                             return _solution.GetProtocolSolution().GetFileSystemModel().RefreshPaths.Start(lifetime, request).AsTask();
+                                          });
+
+      var asked = Stopwatch.StartNew();
+      // Whether it ended, not how: awaited, a failed one throws its failure.
+      if(await refresh.EndsWithin(RefreshTimeout).ConfigureAwait(false))
       {
-         var refresh = _locks.Tasks.StartNew(lifetime,
-                                             Scheduling.MainGuard,
-                                             () =>
-                                             {
-                                                var request = new RdFsRefreshRequest([.. paths.Select(it => VirtualFileSystemPath.Parse(it, InteractionContext.SolutionContext).ToRd())], false);
-
-                                                return _solution.GetProtocolSolution().GetFileSystemModel().RefreshPaths.Start(lifetime, request).AsTask();
-                                             });
-
-         var asked = Stopwatch.StartNew();
-         // Whether it ended, not how: awaited, a failed one throws its failure.
-         if(await refresh.EndsWithin(RefreshTimeout).ConfigureAwait(false))
-         {
-            await refresh.ConfigureAwait(false);
-            Log.Verbose($"Rider's frontend answered a rescan of {paths.Count} paths in {asked.ElapsedMilliseconds} ms.");
-            return Rescan.Answered;
-         }
-
-         Log.Warn($"Rider's frontend didn't answer a rescan of {paths.Count} paths within {RefreshTimeout.TotalSeconds} s.");
-         return Rescan.Unanswered;
+         await refresh.ConfigureAwait(false);
+         Log.Verbose($"Rider's frontend answered a rescan of {paths.Count} paths in {asked.ElapsedMilliseconds} ms.");
+         return Rescan.Answered;
       }
-      catch(Exception exception) when(exception is not OperationCanceledException)
-      {
-         Log.Warn(exception, ExceptionOrigin.Algorithmic, "DotNetAnalysisAndRefactoringMcp could not ask Rider to rescan changed files");
-         return Rescan.NotAsked;
-      }
+
+      Log.Warn($"Rider's frontend didn't answer a rescan of {paths.Count} paths within {RefreshTimeout.TotalSeconds} s.");
+      return Rescan.Unanswered;
    }
 }
 
@@ -79,8 +71,5 @@ enum Rescan
    ///   files a rename had just saved, and the next edit then waited on it for good; or its backend's main thread, which
    ///   sends the request, was.
    /// </summary>
-   Unanswered,
-
-   /// <summary>The request couldn't be made, which the log says why.</summary>
-   NotAsked
+   Unanswered
 }

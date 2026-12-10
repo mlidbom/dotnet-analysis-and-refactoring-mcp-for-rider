@@ -189,6 +189,9 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var saves = savesTheEdit && edits;
       var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
       var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
+      //bug: a failure from here on, in the save or the file moves, answers a single edit's call with the tool's error
+      //   alone, though the edit has landed: the agent reads that it failed. PreparedRename answers a batch's rename with
+      //   its result and a warning instead; a single edit should be answered so too. Not in the Riders' logs on 2026-12-10.
       var saved = edit == null
                      ? SavedEdit.Nothing
                      : await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);

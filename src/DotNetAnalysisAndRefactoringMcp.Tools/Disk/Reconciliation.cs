@@ -11,7 +11,6 @@ using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using JetBrains.Util;
-using JetBrains.Util.Logging;
 
 namespace DotNetAnalysisAndRefactoringMcp.Disk;
 
@@ -27,36 +26,25 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 /// </remarks>
 sealed class Reconciliation(ISolution solution, IShellLocks locks)
 {
-   static readonly ILogger Log = Logger.GetLogger<Reconciliation>();
-
    /// <summary>
    ///   Reconciles <paramref name="documents"/> with disk on the main thread under the write lock. They are taken, and
    ///   whether each has unsaved edits is asked, there, so an edit made since the caller looked is never overwritten.
    /// </summary>
-   public async Task Reconcile(Lifetime lifetime, Func<IEnumerable<IDocument>> documents)
-   {
-      try
-      {
-         await locks.ExecuteOrQueueReadLockAsync(lifetime,
-                                                 "DotNetAnalysisAndRefactoringMcp.Reconciliation",
-                                                 () =>
+   public async Task Reconcile(Lifetime lifetime, Func<IEnumerable<IDocument>> documents) =>
+      await locks.ExecuteOrQueueReadLockAsync(lifetime,
+                                              "DotNetAnalysisAndRefactoringMcp.Reconciliation",
+                                              () =>
+                                              {
+                                                 locks.ExecuteWithWriteLock(() =>
                                                  {
-                                                    locks.ExecuteWithWriteLock(() =>
-                                                    {
-                                                       if(solution.TryGetComponent<IDocumentStorageHelpers>() is not DocumentOperationsImpl operations)
-                                                          return;
+                                                    if(solution.TryGetComponent<IDocumentStorageHelpers>() is not DocumentOperationsImpl operations)
+                                                       return;
 
-                                                       foreach(var document in documents())
-                                                          if(File.Exists(document.Moniker) && !operations.IsDocumentUnsaved(document))
-                                                             operations.SynchronizeDocumentContentsWithStorage(document, VirtualFileSystemPath.Parse(document.Moniker, InteractionContext.SolutionContext));
+                                                    foreach(var document in documents())
+                                                       if(File.Exists(document.Moniker) && !operations.IsDocumentUnsaved(document))
+                                                          operations.SynchronizeDocumentContentsWithStorage(document, VirtualFileSystemPath.Parse(document.Moniker, InteractionContext.SolutionContext));
 
-                                                       solution.GetPsiServices().Files.CommitAllDocuments();
-                                                    });
-                                                 }).ConfigureAwait(false);
-      }
-      catch(Exception exception) when(exception is not OperationCanceledException)
-      {
-         Log.Warn(exception, ExceptionOrigin.Algorithmic, "DotNetAnalysisAndRefactoringMcp could not reconcile changed files with disk");
-      }
-   }
+                                                    solution.GetPsiServices().Files.CommitAllDocuments();
+                                                 });
+                                              }).ConfigureAwait(false);
 }
