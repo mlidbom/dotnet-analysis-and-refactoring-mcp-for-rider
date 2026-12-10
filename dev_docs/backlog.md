@@ -102,6 +102,14 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **ReSharper logs "Runtime features are requested with non-explicit UniversalModuleReferenceContext" as an error from
+  the tools' calls** (royder-general-catches, 2026-12-10): code that asks ReSharper for a runtime feature with no
+  compilation context of its file, the cause of the old NREs in `GetRuntimeFeatures` (CLAUDE.md, "Headless refactorings
+  need a CompilationContextCookie"). `Signature.DefaultValueOf`'s, 812 in the everyday Rider's log of 2026-12-09, has
+  its context since 48b64a8. Left: `RenameSymbolTool.Rename`'s call of `RenameRefactoringService.CheckRenameAvailability`,
+  134 in one sandbox run of the specifications; `Signature.ParameterOf` decoding a compiled parameter's type, 4, with no
+  source file to take a context from; and about 800 more in that everyday log, from paths not yet traced. For a haigent:
+  trace each path from the stack the log gives it, and give it its file's context (`CompilationContexts.For`).
 - **Possibly: a dry run of `move_type_to_namespace` that empties a namespace declared in two or more files splits it in
   ReSharper's symbol cache** (royder-nested-namespace-move, 2026-12-10, unreproduced). The dry run runs Rider's Move to
   Another Namespace and rolls it back, as `rename_symbol`'s dry run of a namespace did until 2026-12-10. When the move
