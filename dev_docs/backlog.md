@@ -1429,9 +1429,25 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
     (`src/Royder.Primary/Transport`), and each of the six is a method whose doc comment works: five private methods of
     `PrimaryRequests`, and `RoutedCall` as `ReceivedToolCall.RoutedTo`. None became an ordinary comment.
 - **Outside the host, the list is empty since 2026-12-10:** CA1826 went off for good by Magnus's word (84efc91).
-- **Then:** the optimize-royder worktree merging main, which brings it the LF `.gitattributes` (619a704) and every
-  warning fix. After it, a haigent for the general catches with a `when` filter that CA1031 doesn't flag, about 15
-  outside the host, looked at by the same code standard: each a boundary that reports, or narrowed, or gone.
+- **Done on 2026-12-10: the general catches with a `when` filter, 18,** outside the host, which CA1031 doesn't flag,
+  by the same code standard (haigent `royder-general-catches`). Four were "just in case", and went:
+  `Reconciliation.Reconcile` and `Rescans.Request`, which logged and went on, the rescan as `Rescan.NotAsked`, gone with
+  it; `PsiHelpers.ResolveAt`'s fallback by name and `ResolveReferences`' node stepped over, both for the NRE in
+  `GetRuntimeFeatures` whose causes v0.12.0 removed. The Riders' logs kept on 2026-12-10, the everyday, private and
+  sandbox ones, showed none of the four catching anything, over about 1,600 rescans and 90 reconciles after a save:
+  their failures are the call's error now, or a batch rename's. Fourteen stay, each a place where a failure is surfaced:
+  the guard of one unit of a walk or batch, `SkippedElements` three times, `ToolBatchItem.Isolated`,
+  `PreparedRename.Run`, `ApplySuggestionsTool`'s fix type and `GetFileErrorsTool`'s file and node; a request's handler,
+  the primary's `PrimaryControlPipe.Answer`, `PrimaryRequests.Answer` and `.WithLateEditOutcomes`; a loop that logs,
+  `ToolCatalogEvents`' refresh and `ManagedWorktrees`' cache check and worktree maintenance. None narrowed: no log had
+  a failure to narrow to. What took judgment:
+  - **`SkippedElements.SafeLabel`** swallowed a label's own failure as `<unnamed>`, a guard reporting nothing: it lists
+    it now, `<its name failed too: ExceptionType>`.
+  - **After an edit's work,** a failure in the save or the file moves answers a single edit's call with the tool's
+    error alone, though the edit landed, as every failure there already did; a batch's rename keeps its result with a
+    warning. The reconcile and the rescan add two ways there, neither in the logs. A `bug:` comment in
+    `ToolCall.RunInSyncWithDisk` says so.
+  - **`SharedRiderHost.OpenAsync`'s `catch when(newlyLaunched)`** cleans up and rethrows: no catch-all.
 - **Each rule still off has a topic of its own, "Fix: <rule>: <its description>",** with what is to happen to its
   warnings, the host's included (Magnus, 2026-12-09, on topic af736f0aad084f69a4f84bfacd553e37, which they replace).
   CA1724, CA1720 and CA1003 are off for good by his word (1da5a64). CA1830 had no warnings left once the string rules
