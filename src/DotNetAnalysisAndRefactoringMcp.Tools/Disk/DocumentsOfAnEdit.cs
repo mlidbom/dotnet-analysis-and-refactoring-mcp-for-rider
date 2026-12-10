@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using DotNetAnalysisAndRefactoringMcp.Threading;
 using JetBrains.DocumentManagers;
 using JetBrains.DocumentManagers.Transactions;
@@ -50,6 +51,9 @@ sealed class DocumentsOfAnEdit
 
    /// <summary>The documents unsaved as the edit began.</summary>
    public List<IDocument> UnsavedAsItBegan { get; }
+
+   /// <summary>The files of the documents the edit has changed, by their paths, without ending the record.</summary>
+   public IReadOnlyList<string> ChangedFiles => _editsTexts.Locked(it => it.Keys.Select(document => document.Moniker).ToList());
 
    /// <summary>Ends the record, and returns the documents the edit changed, each with the text it gave it.</summary>
    public Dictionary<IDocument, string> ChangedByIt()

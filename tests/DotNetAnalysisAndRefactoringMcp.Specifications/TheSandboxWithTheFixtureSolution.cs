@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using Compze.Internals.SystemCE;
@@ -154,6 +155,27 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
 
    /// <summary>The full path of a file of the fixture solution's copy, given its path within the solution.</summary>
    public string PathOf(string pathInTheSolution) => Path.GetFullPath(Path.Combine(_solutionFolder, pathInTheSolution));
+
+   /// <summary>
+   ///   The text of a file of the fixture solution's copy, given its path within the solution, once it holds
+   ///   <paramref name="text"/>, or as it is after 30 seconds: for an edit that Rider writes after the call has answered,
+   ///   such as one still being applied at the call's timeout, or one whose save the call didn't wait for.
+   /// </summary>
+   public string TextOnceItHolds(string pathInTheSolution, string text)
+   {
+      var waiting = Stopwatch.StartNew();
+      string held;
+      while(!(held = TextAsRiderLeftIt()).ContainsOrdinal(text) && waiting.Elapsed < TimeSpan.FromSeconds(30))
+         Thread.Sleep(200);
+      return held;
+
+      // Rider writes it as the edit lands, and holds it against reading meanwhile.
+      string TextAsRiderLeftIt()
+      {
+         try { return File.ReadAllText(PathOf(pathInTheSolution)); }
+         catch(IOException sharingViolation) when(sharingViolation.HResult == unchecked((int)0x80070020)) { return ""; }
+      }
+   }
 
    /// <summary>
    ///   Waits until a file that uses the other sproj and the framework has no errors: only then are the sprojs loaded and

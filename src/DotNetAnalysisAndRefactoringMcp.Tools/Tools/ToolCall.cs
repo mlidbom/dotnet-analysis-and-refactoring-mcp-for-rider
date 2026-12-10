@@ -189,20 +189,42 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var saves = savesTheEdit && edits;
       var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
       var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
-      //bug: a failure from here on, in the save or the file moves, answers a single edit's call with the tool's error
-      //   alone, though the edit has landed: the agent reads that it failed. PreparedRename answers a batch's rename with
-      //   its result and a warning instead; a single edit should be answered so too. Not in the Riders' logs on 2026-12-10.
-      var saved = edit == null
-                     ? SavedEdit.Nothing
-                     : await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);
+      var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record).ConfigureAwait(false);
       afterSave?.Invoke(saved);
-      var moved = _tool is IMcpFileMovingTool mover && saves
-                     ? await record.TimedAsync(ToolCallStep.FileMoves,
-                                               () => new FileMoves(_solution.Solution, _locks).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
-                                   .ConfigureAwait(false)
-                     : [];
 
       return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, saved)], JsonFormat.IsAskedFor(arguments));
+   }
+
+   /// <summary>
+   ///   What became of the files <paramref name="edit"/> changed: saved, and moved where the tool moves them, with what
+   ///   became of each move. Rider has applied the edit by then, so a failure in either is the saved edit's
+   ///   <see cref="SavedEdit.Failure"/>, which the answer warns of, with the edit's result: as the tool's error, it would
+   ///   tell the agent that the edit failed.
+   /// </summary>
+   async Task<(SavedEdit Saved, List<string> Moved)> SavedAndMoved(DocumentsOfAnEdit edit, McpToolExecution execution, ToolCallRecord record)
+   {
+      var lifetime = execution.Lifetime;
+      var mover = _tool as IMcpFileMovingTool;
+      SavedEdit saved = null;
+      try
+      {
+         if(_faults.FailTheSave)
+            throw new InvalidOperationException("the save failed as it began, as the specification's call asked");
+         saved = await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);
+         var moved = mover == null
+                        ? []
+                        : await record.TimedAsync(ToolCallStep.FileMoves,
+                                                  () => new FileMoves(_solution.Solution, _locks).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
+                                      .ConfigureAwait(false);
+         return (saved, moved);
+      }
+      // Once the call's lifetime has ended, as at its timeout, AnswerAsync has answered the edit as still being applied.
+      catch(Exception exception) when(lifetime.IsAlive)
+      {
+         var failure = ToolFailure.Logged(exception, saved == null ? "saving this edit's files" : "moving this edit's files");
+         var files = edit.ChangedFiles.Concat(mover?.FileMoves.Select(it => it.To) ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+         return ((saved ?? SavedEdit.Nothing).With(new FailureAfterTheEdit(failure, files)), []);
+      }
    }
 
    /// <summary>The tool's work, on the thread and under the lock its kind asks for.</summary>
@@ -276,6 +298,10 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          notes.Add($"WARNING: {Listed([.. saved.NotTheEditsResult.Select(it => it.File)])} on disk {(saved.NotTheEditsResult.Count == 1 ? "doesn't" : "don't")} hold this edit's result: "
                  + "Rider applied it to a copy that hadn't taken in a change on disk yet, at the wrong places. Check and fix the file before going on. "
                  + string.Join("; ", saved.NotTheEditsResult.Take(3).Select(it => $"{_solution.Root.Relative(it.File)} differs {it.HowTheFileDiffers}")));
+
+      if(saved.Failure != null)
+         notes.Add($"WARNING: Rider applied this edit, but Royder couldn't verify that the files on disk hold it ({saved.Failure.Line}). "
+                 + $"Check {(saved.Failure.Files.Count == 0 ? "the files this answer names" : Listed(saved.Failure.Files))} on disk before going on.");
 
       if(indexingAsTheWorkBegan)
          notes.Add("(index still building — results may be incomplete)");
