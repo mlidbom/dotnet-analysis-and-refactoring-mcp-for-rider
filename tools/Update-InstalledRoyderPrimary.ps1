@@ -11,9 +11,25 @@ param([Parameter(Mandatory)][string]$PackageDirectory,
       # refusing until they have closed by themselves. Their agents' next calls open them again, cold.
       [switch]$CloseOpenProjects,
       # The sign-in task that runs the primary. Another one for a scratch installation, which mustn't touch the everyday one.
-      [string]$TaskName = 'RoyderPrimary')
+      [string]$TaskName = 'RoyderPrimary',
+      # How long to go on trying, every 30 seconds, while the primary refuses for projects open or not yet closed, which
+      # close after 30 idle minutes. 0, the default, tries once.
+      [int]$MinutesToWaitForTheManagedProjectsToClose = 0)
 
 $ErrorActionPreference = 'Stop'
+if ($MinutesToWaitForTheManagedProjectsToClose -gt 0) {
+   $until = (Get-Date).AddMinutes($MinutesToWaitForTheManagedProjectsToClose)
+   $once = @{} + $PSBoundParameters
+   $once.Remove('MinutesToWaitForTheManagedProjectsToClose')
+   while ($true) {
+      try { & $PSCommandPath @once; return }
+      catch {
+         # A primary before 2026-11-24's answered its /health with a 500 when the private Rider's reset the connection.
+         if ($_.Exception.Message -notmatch 'managed projects open|has not drained|HttpClient.Timeout|500 \(Internal Server Error\)' -or (Get-Date) -gt $until) { throw }
+         Start-Sleep -Seconds 30
+      }
+   }
+}
 . "$PSScriptRoot/RoyderFolders.ps1"
 $package = (Get-Item -LiteralPath $PackageDirectory).FullName
 if (!$SettingsFile) {

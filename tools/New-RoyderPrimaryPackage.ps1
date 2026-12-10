@@ -13,8 +13,9 @@
    own tools build.
    A package of the commit with its catalog, built by an earlier run, such as to verify it before installing it, is used
    as it is.
-   Update-InstalledRoyderPrimary.ps1 refuses while the primary has a managed project open; -Install retries it until
-   they have closed, which they do after 30 idle minutes.
+   Update-InstalledRoyderPrimary.ps1 refuses while the primary has a managed project open; -Install has it go on trying
+   until they have closed, which they do after 30 idle minutes. A package built before installs the same way:
+   Update-InstalledRoyderPrimary.ps1 -PackageDirectory <package> -MinutesToWaitForTheManagedProjectsToClose 60.
 #>
 [CmdletBinding()]
 param([string]$PackagesFolder,
@@ -76,14 +77,6 @@ elseif (Test-Path -LiteralPath $package) { throw "$package exists without a cata
 else { New-Package }
 
 if ($Install) {
-   $until = (Get-Date).AddMinutes($MinutesToWaitForTheManagedProjectsToClose)
-   while ($true) {
-      try { & "$PSScriptRoot/Update-InstalledRoyderPrimary.ps1" -PackageDirectory $package; break }
-      catch {
-         # A primary before 2026-11-24's answered its /health with a 500 when the private Rider's reset the connection.
-         if ($_.Exception.Message -notmatch 'managed projects open|has not drained|HttpClient.Timeout|500 \(Internal Server Error\)' -or (Get-Date) -gt $until) { throw }
-         Start-Sleep -Seconds 30
-      }
-   }
+   & "$PSScriptRoot/Update-InstalledRoyderPrimary.ps1" -PackageDirectory $package -MinutesToWaitForTheManagedProjectsToClose $MinutesToWaitForTheManagedProjectsToClose
    Write-Host "Installed $commit"
 }

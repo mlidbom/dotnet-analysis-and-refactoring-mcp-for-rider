@@ -159,8 +159,10 @@ It stages the package in its own temporary folder, `Royder/packaging`, and moves
 private Rider rather than verifying the desktop's build. It uses ports other than the running primary's (24930, 24931
 and 24941) and a profile directory of its own beside the settings, about 600 MB, deleted afterwards with them. `catalogFile`,
 `assetsDirectory` and `toolsBuild` are the package's, and it names no `toolsFolder`, so the capture checks the
-package's own build. The update refuses while the primary has a managed project open; `-Install` retries it until
-they have closed, which they do after 30 idle minutes (`idleSeconds`), for an hour at most.
+package's own build. The update refuses while the primary has a managed project open; `-Install` has it retry until
+they have closed, which they do after 30 idle minutes (`idleSeconds`), for an hour at most. A package built before
+installs the same way: `Update-InstalledRoyderPrimary.ps1 -PackageDirectory <package>
+-MinutesToWaitForTheManagedProjectsToClose 60`.
 `Update-InstalledRoyderPrimary.ps1 -CloseOpenProjects` doesn't wait: the previous primary closes them as it stops,
 once the calls in flight are answered, and their agents' next calls open them again, cold. Projects in a journal
 whose private Rider runs nothing any more, its run stopped or failed with no process left, count as closed.
