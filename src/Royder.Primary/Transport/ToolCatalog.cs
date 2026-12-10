@@ -1,3 +1,4 @@
+using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Hosting.Launcher;
@@ -41,7 +42,7 @@ sealed class ToolCatalog
       var temporary = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
       try
       {
-         await File.WriteAllTextAsync(temporary, manifest.ToString(Formatting.Indented), cancel).caf();
+         FileReplacement.WriteThroughToTheDisk(temporary, Encoding.UTF8.GetBytes(manifest.ToString(Formatting.Indented)));
          FileReplacement.Replace(temporary, target);
       }
       finally { File.Delete(temporary); }

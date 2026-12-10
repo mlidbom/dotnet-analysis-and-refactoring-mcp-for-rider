@@ -19,6 +19,24 @@ namespace Royder.Primary.Hosting.Launcher;
 /// </remarks>
 public static class FileReplacement
 {
+   /// <summary>
+   ///   Writes <paramref name="content"/> to the file at <paramref name="path"/>, a replacement to be, and returns once
+   ///   it is on the disk.
+   /// </summary>
+   /// <remarks>
+   ///   A replacement's content must be on the disk before <see cref="Replace"/> renames it. NTFS journals the rename, not
+   ///   the content, so a crash after the rename and before Windows wrote the content out leaves the target at its new
+   ///   length, all zeros. On 2026-12-10 a blue screen 3 seconds after a write left the private Rider's
+   ///   <c>worktrees.json</c> and its run's <c>state.json</c> so, and the primary failed to start from 03:17 until they
+   ///   were moved aside at 03:47.
+   /// </remarks>
+   public static void WriteThroughToTheDisk(string path, byte[] content)
+   {
+      using var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 1, FileOptions.WriteThrough);
+      file.Write(content, 0, content.Length);
+      file.Flush(flushToDisk: true);
+   }
+
    /// <summary>Moves <paramref name="replacement"/> to <paramref name="target"/>, replacing the file there.</summary>
    /// <exception cref="IOException">With the Windows error as its <see cref="Exception.HResult"/>'s low word.</exception>
    public static void Replace(string replacement, string target)

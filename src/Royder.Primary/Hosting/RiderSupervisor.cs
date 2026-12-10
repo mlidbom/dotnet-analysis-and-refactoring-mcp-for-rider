@@ -26,7 +26,7 @@ internal sealed class RiderSupervisor(SharedRiderSettings settings)
       var pending = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
       try
       {
-         File.WriteAllBytes(pending, JsonSerializer.SerializeToUtf8Bytes(value));
+         FileReplacement.WriteThroughToTheDisk(pending, JsonSerializer.SerializeToUtf8Bytes(value));
          FileReplacement.Replace(pending, path);
       }
       finally { File.Delete(pending); }

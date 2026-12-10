@@ -46,7 +46,7 @@ sealed class WorktreeJournal(string profile)
    void Save()
    {
       var pending = _path + ".pending";
-      File.WriteAllText(pending, JsonSerializer.Serialize(_projects.Values));
+      FileReplacement.WriteThroughToTheDisk(pending, JsonSerializer.SerializeToUtf8Bytes(_projects.Values));
       FileReplacement.Replace(pending, _path);
    }
 

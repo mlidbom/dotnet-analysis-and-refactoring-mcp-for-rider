@@ -78,6 +78,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- After the machine crashed, the standalone primary failed to start, and every call was refused, until its private
+  Rider's records were moved aside: the crash had left them full of zeros. Each record is now on the disk before it
+  replaces the one before it, so a crash leaves the one or the other.
 - `rename_symbol` could do only part of a namespace's rename or move after a dry run of it: the move of a namespace
   changed the files that declare it and left the declarations of the two namespaces nested in it, in files of their
   own, as they were, and another such move changed one file of five. The dry run ran ReSharper's refactoring and rolled

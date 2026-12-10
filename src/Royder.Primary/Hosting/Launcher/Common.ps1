@@ -10,8 +10,8 @@ function Get-TcpTable {
 
 function Write-HostJson($Path, $Value) {
    $pending = "$Path.$([guid]::NewGuid().ToString('N')).tmp"
-   [IO.File]::WriteAllText($pending, (ConvertTo-Json -InputObject $Value -Depth 12))
    if (!('Royder.Primary.Hosting.Launcher.FileReplacement' -as [type])) { Add-Type -Path (Join-Path $PSScriptRoot FileReplacement.cs) }
+   [Royder.Primary.Hosting.Launcher.FileReplacement]::WriteThroughToTheDisk($pending, [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $Value -Depth 12)))
    try {
       # Readers that share delete keep their snapshot through the replacement; one that doesn't briefly prevents it.
       $until = [datetime]::UtcNow.AddSeconds(2)
