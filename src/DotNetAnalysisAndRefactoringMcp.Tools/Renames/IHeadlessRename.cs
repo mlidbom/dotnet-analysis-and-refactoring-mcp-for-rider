@@ -16,6 +16,13 @@ interface IHeadlessRename
    bool FoundNothingToRename { get; }
 
    /// <summary>
+   ///   The files <see cref="RenameTheCode"/> would change, predicted from what <see cref="FindTheRenames"/> found, with
+   ///   the conflicts it found too: what a preview of the rename answers, and what an error conflict refuses it with,
+   ///   before it runs. Null for a rename that only a run of it tells, which a preview runs and rolls back.
+   /// </summary>
+   PredictedFiles? PredictTheFiles();
+
+   /// <summary>
    ///   Rewrites the declarations and the usages, in the PSI transaction the caller opened. Whether ReSharper's
    ///   refactoring reports that it succeeded.
    /// </summary>

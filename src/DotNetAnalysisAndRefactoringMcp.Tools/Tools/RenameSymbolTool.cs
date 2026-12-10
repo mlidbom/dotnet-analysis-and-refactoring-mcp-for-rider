@@ -179,6 +179,9 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
          if(workflow.FoundNothingToRename)
             return new { error = $"No applicable renames were produced for '{request.OldName}'." };
 
+         if(TheAnswerBeforeItRuns() is {} answer)
+            return answer;
+
          renamedTheCode = transaction.Run(workflow.RenameTheCode);
          outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, SolutionRoot.Of(_solution));
          if(outcome.IsRefused)
@@ -193,6 +196,18 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       if(followFile != null)
          foreach(var file in files.Renamed) followFile(file);
       return outcome.Applied(files, CrefsLeftBehind.After(_solution, request.OldName));
+
+      // The answer of a rename that predicts its files (IHeadlessRename.PredictTheFiles), to a preview or for an error
+      // conflict, given before it runs: its transaction, which changed nothing, has nothing to roll back. Null for one
+      // that runs.
+      string TheAnswerBeforeItRuns()
+      {
+         if(workflow.PredictTheFiles() is not {} predicted) return null;
+         var predictedOutcome = new RenameOutcome(request, workflow.ReadTheConflicts(), predicted, SolutionRoot.Of(_solution));
+         return request.IsADryRun ? predictedOutcome.Previewed()
+              : predictedOutcome.IsRefused ? predictedOutcome.Refused()
+              : null;
+      }
    }
 
    /// <summary>

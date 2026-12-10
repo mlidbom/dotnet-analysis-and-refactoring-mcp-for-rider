@@ -33,6 +33,12 @@ sealed class RenameOutcome
    /// </remarks>
    readonly IReadOnlyList<string> _changedFiles;
 
+   /// <summary>
+   ///   The line that says what the <see cref="_changedFiles"/> are predicted from, for an outcome predicted before the
+   ///   rename runs (<see cref="PredictedFiles"/>); null for one read from the rename's run.
+   /// </summary>
+   readonly string? _whatTheFilesArePredictedFrom;
+
    readonly SolutionRoot _root;
 
    /// <summary>
@@ -48,8 +54,16 @@ sealed class RenameOutcome
    }
 
    /// <summary>
-   ///   Whether the rename is refused, and rolled back, for an error conflict (<see cref="RenameConflicts.HasAnError"/>):
-   ///   unless the request is a dry run, or applies the rename despite conflicts.
+   ///   The outcome of <paramref name="request"/> before it runs: its <paramref name="conflicts"/>, and the files
+   ///   <paramref name="predicted"/>, which the answer says are predicted.
+   /// </summary>
+   public RenameOutcome(RenameRequest request, RenameConflicts conflicts, PredictedFiles predicted, SolutionRoot root)
+      : this(request, conflicts, predicted.Files, root) => _whatTheFilesArePredictedFrom = predicted.WhatTheyArePredictedFrom;
+
+   /// <summary>
+   ///   Whether the rename is refused, before it runs or rolled back, for an error conflict
+   ///   (<see cref="RenameConflicts.HasAnError"/>): unless the request is a dry run, or applies the rename despite
+   ///   conflicts.
    /// </summary>
    public bool IsRefused => !_request.IsADryRun && !_request.AppliesDespiteConflicts && _conflicts.HasAnError;
 
@@ -67,8 +81,8 @@ sealed class RenameOutcome
    public string NotCompleted() => Text($"ReSharper's rename of {_request} reported that it failed.", "Changed", []);
 
    /// <summary>
-   ///   The answer for a dry run: what the rename would change, all of which was rolled back, and, with an error conflict,
-   ///   that the rename itself would be <see cref="Refused"/>.
+   ///   The answer for a dry run: what the rename would change, found by a run that was rolled back or predicted without
+   ///   one, and, with an error conflict, that the rename itself would be <see cref="Refused"/>.
    /// </summary>
    public string Previewed() =>
       Text($"Would rename {_request}: a dry run, which changed nothing and renamed no file."
@@ -76,7 +90,7 @@ sealed class RenameOutcome
            "Would change",
            []);
 
-   /// <summary>The answer for a rename that <see cref="IsRefused"/>, and was rolled back.</summary>
+   /// <summary>The answer for a rename that <see cref="IsRefused"/>: rolled back, or refused before it ran.</summary>
    public string Refused() =>
       Text($"Didn't rename {_request}: ReSharper reports an error conflict, such as a usage it can't update correctly, which the rename "
          + "would leave broken. Fix what the conflicts name first, or pass applyDespiteConflicts: true and fix them by hand after.",
@@ -84,14 +98,19 @@ sealed class RenameOutcome
            []);
 
    /// <summary>
-   ///   <paramref name="heading"/>, the conflicts, then the files changed, under <paramref name="verb"/>, each at its
-   ///   path after <paramref name="renamedFiles"/>, and what of the conflicts couldn't be read.
+   ///   <paramref name="heading"/>, what the files are predicted from if they are, the conflicts, then the files changed,
+   ///   under <paramref name="verb"/>, each at its path after <paramref name="renamedFiles"/>, and what of the conflicts
+   ///   couldn't be read.
    /// </summary>
    string Text(string heading, string verb, IReadOnlyList<RenamedFile> renamedFiles)
    {
       var files = FileLines(renamedFiles);
       var filesHeading = files.Count == 0 ? $"{verb} no file." : $"{verb} {files.Count} {(files.Count == 1 ? "file" : "files")}:";
-      List<string> lines = [heading, .. _conflicts.Lines, filesHeading, .. files.Select(it => "  " + it)];
+      List<string> lines = [heading];
+      if(_whatTheFilesArePredictedFrom is {} predictedFrom) lines.Add(predictedFrom);
+      lines.AddRange(_conflicts.Lines);
+      lines.Add(filesHeading);
+      lines.AddRange(files.Select(it => "  " + it));
       if(_conflicts.UnreadableLine is {} unreadable) lines.Add(unreadable);
       return string.Join("\n", lines);
    }

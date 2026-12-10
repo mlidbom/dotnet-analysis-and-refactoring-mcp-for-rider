@@ -63,6 +63,9 @@ sealed class HeadlessTupleElementRename : IHeadlessRename
    /// <summary>Never: the element itself is to be renamed.</summary>
    public bool FoundNothingToRename => false;
 
+   /// <summary>None: a preview runs the rename and rolls it back, and lists the files the run changed.</summary>
+   public PredictedFiles? PredictTheFiles() => null;
+
    /// <summary>
    ///   Renames the element and its uses, in the PSI transaction the caller opened. Whether ReSharper's refactoring
    ///   reports that it succeeded.
