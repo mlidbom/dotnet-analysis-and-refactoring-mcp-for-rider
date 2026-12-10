@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 

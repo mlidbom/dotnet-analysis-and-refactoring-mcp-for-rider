@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 

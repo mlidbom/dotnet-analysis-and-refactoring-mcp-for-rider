@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 

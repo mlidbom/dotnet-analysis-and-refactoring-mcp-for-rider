@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using static DotNetAnalysisAndRefactoringMcp.Specifications.TheFixtureSourceGenerator;

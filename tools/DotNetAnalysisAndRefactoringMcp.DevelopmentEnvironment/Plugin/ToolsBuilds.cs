@@ -1,5 +1,5 @@
 using System.Globalization;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 

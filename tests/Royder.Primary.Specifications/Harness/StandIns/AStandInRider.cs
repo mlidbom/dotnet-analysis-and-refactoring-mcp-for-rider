@@ -1,5 +1,5 @@
 using System.Collections.Concurrent;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Newtonsoft.Json.Linq;
 
 namespace Royder.Primary.Specifications.Harness.StandIns;

@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.Serving.Routing;
 using System.Net.Sockets;
 using DotNetAnalysisAndRefactoringMcp.Tools;

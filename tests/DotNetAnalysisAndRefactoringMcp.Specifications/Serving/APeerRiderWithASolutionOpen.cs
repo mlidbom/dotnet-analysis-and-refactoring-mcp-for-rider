@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.Serving;

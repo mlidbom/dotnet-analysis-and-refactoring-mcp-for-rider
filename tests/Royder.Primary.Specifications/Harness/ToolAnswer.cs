@@ -1,4 +1,4 @@
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 
 namespace Royder.Primary.Specifications.Harness;
 

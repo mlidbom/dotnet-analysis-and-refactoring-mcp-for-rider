@@ -6,7 +6,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Royder.Primary.Transport;
 using Royder.Primary.Worktrees;
 using Compze.Threading.Tasks;

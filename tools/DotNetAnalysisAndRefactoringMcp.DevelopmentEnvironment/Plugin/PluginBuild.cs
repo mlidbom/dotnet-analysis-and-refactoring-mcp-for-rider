@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 

@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json.Nodes;
-using Compze.Internals.SystemCE;
+using Compze.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
