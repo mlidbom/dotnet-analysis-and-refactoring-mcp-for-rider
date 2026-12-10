@@ -5,23 +5,46 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
 /// <summary>
 ///   The few settings the <see cref="SandboxRider"/> needs so that nothing waits for a human: it exits without asking
-///   for confirmation, and it trusts the solutions it's given without the "Trust and open?" dialog.
+///   for confirmation, it trusts the solutions it's given without the "Trust and open?" dialog, and it has no Git
+///   integration, which asks whether to add a file to Git.
 /// </summary>
 /// <remarks>
 ///   Rider writes its settings files when it exits, over whatever was written meanwhile, so these are written only
-///   while the sandbox isn't running.
+///   while the sandbox isn't running.<br/>
+///   Rider's Git integration asks whether to add each file Rider creates in a Git repository to Git, such as the file
+///   a Roslyn quick-fix adds, in a modal dialog. On the sandbox's hidden desktop nobody answers it, and until it is
+///   answered Rider's frontend makes no file writable: every edit after it hung (2026-12-10). The standalone primary's
+///   private Rider has no Git integration either.
 /// </remarks>
 sealed class SandboxRiderSettings
 {
+   readonly string _configurationFolder;
    readonly string _optionsFolder;
 
-   public SandboxRiderSettings(string configurationFolder) => _optionsFolder = Path.Combine(configurationFolder, "options");
+   public SandboxRiderSettings(string configurationFolder)
+   {
+      _configurationFolder = configurationFolder;
+      _optionsFolder = Path.Combine(configurationFolder, "options");
+   }
 
    public void Write(IReadOnlyList<string> trustedFolders)
    {
       Directory.CreateDirectory(_optionsFolder);
       Update("ide.general.xml", "GeneralSettings", component => SetOption(component, "confirmExit", "false"));
       Update(TrustedPathsFile, "Trusted.Paths.Settings", component => TrustEverythingUnder(component, trustedFolders));
+      Disable(GitIntegration);
+   }
+
+   /// <summary>The id of Rider's Git integration, the plugin that asks whether to add a file to Git.</summary>
+   const string GitIntegration = "Git4Idea";
+
+   /// <summary>Adds <paramref name="pluginId"/> to the plugins Rider leaves out at its start, keeping the others listed there.</summary>
+   void Disable(string pluginId)
+   {
+      var file = Path.Combine(_configurationFolder, "disabled_plugins.txt");
+      var disabled = File.Exists(file) ? File.ReadAllLines(file).ToList() : [];
+      if(disabled.Contains(pluginId)) return;
+      File.WriteAllLines(file, [..disabled, pluginId]);
    }
 
    /// <summary>Whether the settings written last trust <paramref name="path"/>: one of the folders they trust holds it.</summary>
