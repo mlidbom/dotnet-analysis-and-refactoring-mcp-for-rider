@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using JetBrains.DocumentModel;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
@@ -57,12 +58,12 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
    public Task<object> ExecuteAsync(JObject arguments, McpToolExecution execution) =>
       execution.ReadThenMain<object>(scope =>
       {
-         var result = Prepare(arguments);
+         var result = Prepare(arguments, execution.Lifetime);
 
          return result is Func<object> apply ? execution.ThenOnMainThread(scope, apply) : scope.Value(result);
       });
 
-   object Prepare(JObject arguments)
+   object Prepare(JObject arguments, Lifetime lifetime)
    {
       // ----- input -----
       var filePath = arguments["filePath"]?.ToString();
@@ -159,7 +160,7 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
       }
 
       // ----- apply the chosen fix -----
-      Func<object> apply = () => ApplyFix(chosen, document, sourceFile, filePath, available);
+      Func<object> apply = () => ApplyFix(chosen, document, filePath, available, lifetime);
 
       return apply;
    }
@@ -240,9 +241,9 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
    object ApplyFix(
       Candidate chosen,
       IDocument document,
-      IPsiSourceFile sourceFile,
       string filePath,
-      List<object> available)
+      List<object> available,
+      Lifetime lifetime)
    {
       // Reuse an already-open text control for this document if there is one; otherwise create a synthetic,
       // short-lived control. What throws, here or in the fix, reaches the host's boundary, which answers with the
@@ -273,15 +274,10 @@ public class ApplyQuickFixTool : IMcpAsyncTool, IMcpEditTool
                       available
                    };
 
-         // Snapshot the document text so we can report whether the file actually changed.
-         var before = document.GetText();
-
-         // The bulb action owns its write transactions.
+         // The bulb action owns its write transactions. It can change other files than the one it was found in.
+         var changed = new DocumentsChangedInTransactions(_solution, lifetime);
          chosen.BulbAction.Execute(_solution, textControl);
-
-         var changedFiles = new List<string>();
-         if(!string.Equals(before, document.GetText(), StringComparison.Ordinal))
-            changedFiles.Add(filePath);
+         var changedFiles = changed.End().Keys.Select(it => it.Moniker).ToList();
 
          return new
                 {

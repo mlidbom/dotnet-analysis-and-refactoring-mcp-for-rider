@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using JetBrains.Application;
 using JetBrains.Application.Changes;
 using JetBrains.Application.Threading;
@@ -228,11 +229,12 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
                   try
                   {
                      var fixScope = ScopeOf(sourceFile, scopeName);
-                     var documents = DocumentStamps.Of(fixScope);
+                     // What the fix changes, in its scope or outside it, as a Roslyn analyzer's fix can.
+                     var changed = new DocumentsChangedInTransactions(_solution, execution.Lifetime);
                      using var progress = NullProgressIndicator.Create();
                      scoped.ExecuteAction(_solution, fixScope, info.Highlighting, progress);
                      _solution.GetPsiServices().Caches.Update();
-                     pass.Applied = $"{inspectionId ?? "(no id)"} — \"{text}\": {Changed(documents.ChangedCount, scopeName)}";
+                     pass.Applied = $"{inspectionId ?? "(no id)"} — \"{text}\": {Changed(changed.End().Count, scopeName)}";
                   }
                   catch(Exception exception) when(exception is not OperationCanceledException)
                   {
@@ -421,25 +423,6 @@ public class ApplySuggestionsTool : IMcpAsyncTool, IMcpEditTool
          1 => "changed 1 file",
          _ => $"changed {files} files"
       };
-
-   /// <summary>The modification stamps of a scope's documents, to tell how many of them a fix changed.</summary>
-   sealed class DocumentStamps
-   {
-      readonly List<(IDocument Document, ModificationStamp Stamp)> _before;
-
-      DocumentStamps(List<(IDocument Document, ModificationStamp Stamp)> before) => _before = before;
-
-      public static DocumentStamps Of(Scope scope)
-      {
-         var before = new List<(IDocument Document, ModificationStamp Stamp)>();
-         using var progress = NullProgressIndicator.Create();
-         foreach(var file in scope.GetSourceFilesToProcess(progress))
-            before.Add((file.Document, file.Document.LastModificationStamp));
-         return new DocumentStamps(before);
-      }
-
-      public int ChangedCount => _before.Count(it => !it.Document.LastModificationStamp.Equals(it.Stamp));
-   }
 
    static object FormatResult(string filePath,
                               string scopeName,

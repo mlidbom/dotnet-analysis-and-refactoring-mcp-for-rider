@@ -673,6 +673,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     DiskText.cs                        # Whether a file on disk holds a document's text (line endings, BOM aside)
     UnsavedDocuments.cs                # An edit's documents saved before the answer: through Rider's frontend, waited for
     DocumentsOfAnEdit.cs               # The documents unsaved as an edit begins, and a record of those it changes, with their texts
+    DocumentsChangedInTransactions.cs  # That record: the documents changed in document transactions, whichever files; apply_quick_fix's and apply_suggestions' changed files too
     FileSave.cs                        # Rider's save of an edit's text to a file, looked at on disk (FileSaveState): done, writing, not begun, another text
     SafeWrite.cs                       # IntelliJ's safe write, by which the frontend saves a file: name~ beside it, the file empty until written
     DocumentNotSaved.cs                # One that Rider hadn't saved in time, and how its file differed, for the note

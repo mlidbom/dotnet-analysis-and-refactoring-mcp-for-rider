@@ -78,6 +78,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- `apply_quick_fix` answered `"changedFiles": []` for a fix that changed another file than the one it was found in,
+  such as ReSharper's Make public at a call of a private method declared elsewhere, or a Roslyn analyzer's fix that adds
+  a line to another file. It lists every file the fix changed now. `apply_suggestions` counted only the files of its
+  scope, and now counts every file a fix changed too.
 - After the machine crashed, the standalone primary failed to start, and every call was refused, until its private
   Rider's records were moved aside: the crash had left them full of zeros. Each record is now on the disk before it
   replaces the one before it, so a crash leaves the one or the other.
