@@ -102,12 +102,14 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **A namespace's move by `rename_symbol` left two nested namespaces behind** (specifications-no-longer-named-contracts,
-  2026-12-09, in a worktree of `~/.claude`). By position, line 7 column 46 of
-  `src/cfprojs/AgentHarnesses/AgentHarnesses.Specifications/Runs/TheContractOfARun/When_a_run_is_ended.cs`, newName
-  `AgentHarnesses.Specifications.Runs.OfEveryAgentHarness.ARun`: the dry run listed 10 files, the two that declare
-  `…TheContractOfARun.OnClaudeCodeInMemory` and `…OnCodexInMemory` among them; the rename changed 8, leaving those two.
-  The same call for the sibling `…TheContractOfTheListingOfRuns` moved its two nested namespaces. Unreproduced so far.
+- **Possibly: a dry run of `move_type_to_namespace` that empties a namespace declared in two or more files splits it in
+  ReSharper's symbol cache** (royder-nested-namespace-move, 2026-12-10, unreproduced). The dry run runs Rider's Move to
+  Another Namespace and rolls it back, as `rename_symbol`'s dry run of a namespace did until 2026-12-10. When the move
+  leaves the old namespace with no declaration, as for a type declared in two files and alone in its namespace,
+  ReSharper's rollback of its symbol cache can give the namespace's files two namespace objects, after which the
+  namespace lists only some of its files, and repeated rollbacks break every refactoring until the solution is reopened
+  (CLAUDE.md, "Rolling back a transaction that empties a namespace"). To check: such a dry run, several times, then
+  `browse_namespace` of the old namespace.
 - **Possibly: a call that times out leaves ReSharper's search running** (royder-disposal-warnings, 2026-12-09). Every
   search in the tools gets a `NullProgressIndicator`, which nothing cancels. `NullProgressIndicator.CreateCancellable(lifetime)`
   with the call's lifetime might stop it. Unchecked: whether `McpToolExecution`'s interruption of a read already stops it.

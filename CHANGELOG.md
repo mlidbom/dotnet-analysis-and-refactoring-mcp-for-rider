@@ -78,6 +78,14 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` could do only part of a namespace's rename or move after a dry run of it: the move of a namespace
+  changed the files that declare it and left the declarations of the two namespaces nested in it, in files of their
+  own, as they were, and another such move changed one file of five. The dry run ran ReSharper's refactoring and rolled
+  it back, and the rollback could split the namespace in ReSharper's symbol cache, which then listed only some of its
+  files; repeated dry runs could break every later rename, with a NullReferenceException, until the solution was
+  reopened. A namespace's dry run now runs nothing: its answer lists the files predicted from the namespace's
+  declarations and the references to it, and says so, with ReSharper's conflicts. An error conflict refuses the rename
+  before it runs. Other renames' dry runs still run and roll back.
 - The standalone primary keeps the solution its private Rider has open, or is opening, for a worktree. A call naming
   files and no solution goes to that solution when it lists the files' projects, though another solution of the
   worktree fits the files more closely by where it lies. A call for another of the worktree's solutions is refused at

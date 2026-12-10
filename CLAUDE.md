@@ -252,7 +252,7 @@ Mutation-capable tools (main-thread execution, with dispatch controlled by the m
 
 | Tool | Marker | Description |
 |------|--------|-------------|
-| `rename_symbol` | `IMcpMainThreadTool` | Semantic solution-wide rename via `RenameRefactoring`, a namespace's via `RenameNamespaceWorkflow`, a tuple element's via `RenameTupleComponentWorkflow` (`Renames/IHeadlessRename`). Takes one rename or a `renames` batch, with a separate transaction for each item and rollback for `dryRun` |
+| `rename_symbol` | `IMcpMainThreadTool` | Semantic solution-wide rename via `RenameRefactoring`, a namespace's via `RenameNamespaceWorkflow`, a tuple element's via `RenameTupleComponentWorkflow` (`Renames/IHeadlessRename`). Takes one rename or a `renames` batch, with a separate transaction for each item and rollback for `dryRun`, but for a namespace's, which predicts its files and runs nothing (`Renames/PredictedFiles`) |
 | `move_type_to_namespace` | `IMcpMainThreadTool` | `MoveToNamespaceWorkflow` headless; checks the declaration moved, adds usings for extension-method callers, moves the file to its namespace's folder |
 | `generate_members` | `IMcpWriteTool` | Generate members via `GeneratorWorkflowFactory`; relies on the framework's auto-commit transaction |
 | `apply_quick_fix` | `IMcpAsyncTool` | Apply a bulb action via `BulbActionExecutor` (which self-transacts) |
@@ -525,6 +525,18 @@ Asking a string literal for references runs ReSharper's language-injection analy
 `GetRuntimeFeatures` without an ambient `CompilationContextCookie`. `PsiHelpers.ResolveAt` sets the cookie, skips
 literal nodes (`PsiHelpers.IsLiteral`), and falls back to resolving the identifier text by name.
 
+### Rolling back a transaction that empties a namespace
+ReSharper's refactorings update the symbol cache inside their PSI transaction (`Caches.Update()`). When a namespace
+loses every declaration there, as in a rename or move of it, the rollback (`TrieRollback`) rebuilds it a file at a
+time: some files' parts get the namespace object their declarations remember, which a part holds weakly, others a new
+one. The namespace ends up split, its `GetSourceFiles()` lists only some of its files, and repeated rollbacks break
+every later refactoring with a NullReferenceException in `SourceTypeNamesCatalog.Remove`. Dropping the files' symbols
+afterwards (`IPsiSourceFileCache.Drop`) throws too, a KeyNotFoundException in `CaseInsensitiveNamespaceRegistrar`, and
+editing the files doesn't heal it; reopening the solution does. So a namespace's rename is never rolled back: its
+preview predicts the files (`Renames/HeadlessNamespaceRename`, 2026-12-10). A split shows in `browse_namespace` of the
+namespace as a nested namespace or a type missing, or a type listed many times, and in a namespace's rename preview as
+fewer files than declare the namespace.
+
 ### Decompiled sources
 `DecompiledSource` calls `IMetadataTranslator.TranslateTopLevelTypeElement` with the user's `TranslatorOptions`.
 Method bodies only when `DecompilerSettings.DecompilerLegalNoticeAccepted` is set; otherwise a metadata view.
@@ -627,11 +639,12 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
     IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
-    HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings
+    HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
     CrefsLeftBehind.cs                 # The crefs a rename left with the old name, which no reference resolves to code
     RenameRequest.cs                   # What the call asks: the symbol, the new name, dry run, despite conflicts
     RenameConflicts.cs                 # The conflicts ReSharper reported, a line each, and whether one is an error
+    PredictedFiles.cs                  # The files a rename would change, predicted without running it: a namespace's preview
     RenameOutcome.cs                   # What a rename reported and changed: its answer, renamed, previewed or refused
     RenamedFile.cs                     # A file a rename renamed with its type: from, to, and its line in the answer
     FileNotRenamed.cs                  # A file named after a renamed type that Rider refused to rename with it
