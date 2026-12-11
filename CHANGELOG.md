@@ -80,6 +80,12 @@ plugin is a fork of.
 
 - `apply_quick_fix` answered `"changedFiles": []` for a fix that changed another file than the one it was found in,
   such as ReSharper's Make public at a call of a private method declared elsewhere, or a Roslyn analyzer's fix that adds
+- `rename_symbol` wrote the old name out for two elements of one tuple, `Same((Freezing: Frost, Freezing: Frost))`,
+  which doesn't compile, when they were named after the renamed symbol, as in `Same((Freezing, Freezing))`. Rider's
+  Rename writes the old name out for an element C# names after the symbol, where the tuple's type is inferred, as a
+  generic method's type argument is, so that code that reads the element by that name still compiles; but C# names no
+  element by a name two have. Those elements are left with no name written now, and the answer lists by file and line
+  the elements whose old name the rename did write out.
   a line to another file, and for a Roslyn fix that adds a file or removes one, such as one that adds a class in a file
   of its own. It lists every file the fix changed now, and the files it added and removed in `addedFiles` and
   `removedFiles`. `apply_suggestions` counted only the files of its scope, and now counts every file a fix changed,

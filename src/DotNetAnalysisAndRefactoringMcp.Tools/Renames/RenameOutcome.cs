@@ -41,24 +41,32 @@ sealed class RenameOutcome
 
    readonly SolutionRoot _root;
 
+   /// <summary>The lines of <see cref="ImplicitlyNamedTupleElements.Lines"/>: the tuple elements' names the rename wrote out and kept.</summary>
+   readonly IReadOnlyList<string> _tupleElementNamesWrittenOut;
+
    /// <summary>
-   ///   The outcome of <paramref name="request"/>: its <paramref name="conflicts"/>, and
-   ///   <paramref name="changedFiles"/>. Read inside the rename's transaction, before a rollback.
+   ///   The outcome of <paramref name="request"/>: its <paramref name="conflicts"/>, <paramref name="changedFiles"/>, and
+   ///   the names of <paramref name="tupleElements"/> it wrote out. Read inside the rename's transaction, before a
+   ///   rollback.
    /// </summary>
-   public RenameOutcome(RenameRequest request, RenameConflicts conflicts, IEnumerable<IPsiSourceFile> changedFiles, SolutionRoot root)
-   {
-      _request = request;
-      _conflicts = conflicts;
-      _changedFiles = [.. changedFiles.Select(it => it.GetLocation().FullPath).Where(it => it.Length > 0).Distinct()];
-      _root = root;
-   }
+   public RenameOutcome(RenameRequest request, RenameConflicts conflicts, IEnumerable<IPsiSourceFile> changedFiles, ImplicitlyNamedTupleElements tupleElements, SolutionRoot root)
+      : this(request, conflicts, changedFiles, [.. tupleElements.Lines()], root) {}
 
    /// <summary>
    ///   The outcome of <paramref name="request"/> before it runs: its <paramref name="conflicts"/>, and the files
    ///   <paramref name="predicted"/>, which the answer says are predicted.
    /// </summary>
    public RenameOutcome(RenameRequest request, RenameConflicts conflicts, PredictedFiles predicted, SolutionRoot root)
-      : this(request, conflicts, predicted.Files, root) => _whatTheFilesArePredictedFrom = predicted.WhatTheyArePredictedFrom;
+      : this(request, conflicts, predicted.Files, [], root) => _whatTheFilesArePredictedFrom = predicted.WhatTheyArePredictedFrom;
+
+   RenameOutcome(RenameRequest request, RenameConflicts conflicts, IEnumerable<IPsiSourceFile> changedFiles, IReadOnlyList<string> tupleElementNamesWrittenOut, SolutionRoot root)
+   {
+      _request = request;
+      _conflicts = conflicts;
+      _changedFiles = [.. changedFiles.Select(it => it.GetLocation().FullPath).Where(it => it.Length > 0).Distinct()];
+      _tupleElementNamesWrittenOut = tupleElementNamesWrittenOut;
+      _root = root;
+   }
 
    /// <summary>
    ///   Whether the rename is refused, before it runs or rolled back, for an error conflict
@@ -69,13 +77,14 @@ sealed class RenameOutcome
 
    /// <summary>
    ///   The answer for a rename that was applied: the files it changed, each at its path after the renames of
-   ///   <paramref name="files"/>, a warning for each of those Rider refused to rename, and the
-   ///   <paramref name="crefsLeftBehind"/>.
+   ///   <paramref name="files"/>, a warning for each of those Rider refused to rename, the
+   ///   <paramref name="crefsLeftBehind"/>, and the tuple elements' names it wrote out.
    /// </summary>
    public string Applied(FilesNamedAfterTheRenamedTypes files, CrefsLeftBehind crefsLeftBehind) =>
       string.Join("\n", [Text($"Renamed {_request}.", "Changed", files.Renamed),
                          .. files.NotRenamed.Select(it => it.LineIn(_root)),
-                         .. crefsLeftBehind.Lines()]);
+                         .. crefsLeftBehind.Lines(),
+                         .. _tupleElementNamesWrittenOut]);
 
    /// <summary>The answer for a rename ReSharper's refactoring reported failing: what it changed nonetheless.</summary>
    public string NotCompleted() => Text($"ReSharper's rename of {_request} reported that it failed.", "Changed", []);
@@ -85,10 +94,11 @@ sealed class RenameOutcome
    ///   one, and, with an error conflict, that the rename itself would be <see cref="Refused"/>.
    /// </summary>
    public string Previewed() =>
-      Text($"Would rename {_request}: a dry run, which changed nothing and renamed no file."
-         + (_conflicts.HasAnError ? " For the error conflict, the rename would be refused unless applyDespiteConflicts is true." : ""),
-           "Would change",
-           []);
+      string.Join("\n", [Text($"Would rename {_request}: a dry run, which changed nothing and renamed no file."
+                            + (_conflicts.HasAnError ? " For the error conflict, the rename would be refused unless applyDespiteConflicts is true." : ""),
+                              "Would change",
+                              []),
+                         .. _tupleElementNamesWrittenOut]);
 
    /// <summary>The answer for a rename that <see cref="IsRefused"/>: rolled back, or refused before it ran.</summary>
    public string Refused() =>

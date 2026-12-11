@@ -182,8 +182,10 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
          if(TheAnswerBeforeItRuns() is {} answer)
             return answer;
 
+         var tupleElements = ImplicitlyNamedTupleElements.Before(_solution, request.OldName);
          renamedTheCode = transaction.Run(workflow.RenameTheCode);
-         outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, SolutionRoot.Of(_solution));
+         transaction.Run(tupleElements.TakeOutTheNamesCSharpDidntGive);
+         outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, tupleElements, SolutionRoot.Of(_solution));
          if(outcome.IsRefused)
             return outcome.Refused();
          transaction.Complete();

@@ -648,6 +648,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
     CrefsLeftBehind.cs                 # The crefs a rename left with the old name, which no reference resolves to code
+    ImplicitlyNamedTupleElements.cs    # Tuple elements C# names after what a rename renames: the old name Rider writes out, taken out where C# named none
+    ImplicitlyNamedTupleElement.cs     # One such element, (Freezing, Boiling)'s first: whether C# names it, whether the rename wrote its name
     RenameRequest.cs                   # What the call asks: the symbol, the new name, dry run, despite conflicts
     RenameConflicts.cs                 # The conflicts ReSharper reported, a line each, and whether one is an error
     PredictedFiles.cs                  # The files a rename would change, predicted without running it: a namespace's preview
