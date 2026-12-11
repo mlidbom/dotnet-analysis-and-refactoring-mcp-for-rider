@@ -14,6 +14,8 @@
    - tests/headless/verify_answer_deadline.py: a tool call is answered by the deadline while a slow Rider goes on.
    - tests/headless/verify_record_replacement.ps1: the private Rider's launcher replaces its records while readers have
      them open.
+   - tests/headless/verify_profile_lock.ps1: the launcher takes the private Rider's profile for locked only while the
+     JVM that locked it may still run, not when another process has its id.
 
    The two Python checks run the primary built from the working tree, with stand-ins for desktop Rider, serving the
    pinned catalog that -Settings names. The checks that need a Rider, such as verify_on_demand.py, take minutes and stay
@@ -52,4 +54,5 @@ Invoke-Check 'specifications' { dotnet test $specifications -c Release --no-buil
 Invoke-Check 'cold-discovery' { python -B (Join-Path $headless verify_cold_discovery.py) --primary $primary --settings $Settings }
 Invoke-Check 'answer-deadline' { python -B (Join-Path $headless verify_answer_deadline.py) --primary $primary --settings $Settings }
 Invoke-Check 'record-replacement' { pwsh -NoProfile -File (Join-Path $headless verify_record_replacement.ps1) }
+Invoke-Check 'profile-lock' { pwsh -NoProfile -File (Join-Path $headless verify_profile_lock.ps1) }
 Write-Host "The standalone primary passed the checks that need no Rider. Logs: $logs"

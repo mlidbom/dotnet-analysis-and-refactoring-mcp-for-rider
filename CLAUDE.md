@@ -784,7 +784,7 @@ change, which needs a Rider restart anyway. Neither the analyzers nor the doc fi
 
 `tools/Test-RoyderPrimaryWithoutRider.ps1` runs the primary's checks that need no Rider, in about 30 seconds: its
 specifications, `tests/Royder.Primary.Specifications`, and the headless checks with stand-ins for Rider,
-`verify_cold_discovery.py`, `verify_answer_deadline.py` and `verify_record_replacement.ps1`. `New-RoyderPrimaryPackage.ps1`
+`verify_cold_discovery.py`, `verify_answer_deadline.py`, `verify_record_replacement.ps1` and `verify_profile_lock.ps1`. `New-RoyderPrimaryPackage.ps1`
 runs it before it packages, and packages nothing when one fails. The specifications wire the primary as `Program.cs`
 does, with `PrimaryServices.AddPrimary`, and replace only what can't run in a test: the desktop Riders are a stand-in
 HTTP server at the port the settings name, and the private Rider is a stand-in `IPrivateRider` that serves each open

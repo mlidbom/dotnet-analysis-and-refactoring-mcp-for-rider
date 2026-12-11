@@ -325,6 +325,9 @@ which `New-RoyderPrimaryPackage.ps1` runs first, and which runs alone too. Until
   call Rider answers in time passes its answer on.
 - `tests/headless/verify_record_replacement.ps1`: the private Rider's launcher replaces its records while readers have
   them open.
+- `tests/headless/verify_profile_lock.ps1`: the launcher takes the private Rider's profile for locked only while the JVM
+  that locked it may still run. On 2026-12-11, after the machine's restart, another process had the id of the JVM the
+  restart killed, and the launcher refused every private Rider start.
 
 The two Python checks run the primary built from the working tree against stand-ins for desktop Rider, with the
 installed settings' pinned catalog (`-Settings` names others).
