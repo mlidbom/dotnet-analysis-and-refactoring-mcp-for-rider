@@ -166,6 +166,8 @@ plugin is a fork of.
   its constructor, its `AppendLiteral` and each `AppendFormatted` overload. It found none, as ReSharper's search reads
   only the files that hold the member's name, which no `$"…"` does. A handler member's search now reads the
   interpolated strings of every file that can see it, too.
+- `find_usages` gives a usage in a doc comment, such as a `cref`, the line it is on. It gave the line the doc comment
+  begins on.
 
 ## [0.15.1]
 

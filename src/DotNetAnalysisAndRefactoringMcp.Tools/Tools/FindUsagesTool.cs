@@ -142,7 +142,7 @@ public class FindUsagesTool : IMcpAlwaysLoadedTool
                if(excludeTests && IsTest(projectName, Relative(filePath)))
                   return FindExecution.Continue;
 
-               var refRange = TreeNodeExtensions.GetDocumentRange(refNode);
+               var refRange = refNode.GetContainingFile().GetDocumentRange(reference.Reference.GetTreeTextRange());
                if(refRange.IsValid())
                {
                   var (refLine, refCol) = PsiHelpers.GetLineColumn(refRange.StartOffset);
