@@ -230,7 +230,7 @@ writes it, under `Royder`, so that cleaning that out is safe. Never a temporary 
 | `find_usages` | Find all references to a symbol (uses `IFinder.FindReferences()`) |
 | `get_symbol_info` | Get detailed symbol info: kind, type, params, docs, base types, declaration location |
 | `find_implementations` | Find implementations of interfaces/abstract classes and overrides of virtual members |
-| `get_file_errors` | Compile errors and unresolved references from the PSI tree; deduped, capped, `changedSince` git mode |
+| `get_file_errors` | Syntax errors and unresolved references from the PSI tree, not every compile error; deduped, capped, `changedSince` git mode |
 | `search_symbol` | Search symbols by name (substring match) across the solution |
 | `go_to_definition` | Navigate from a usage site or symbol name to the declaration location; a JSON form of every declaration a name stands for |
 | `get_solution_structure` | List all projects, target frameworks, and project-to-project references |

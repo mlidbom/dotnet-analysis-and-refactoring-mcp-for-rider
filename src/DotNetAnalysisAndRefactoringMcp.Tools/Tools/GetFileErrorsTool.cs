@@ -46,7 +46,8 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
    public ToolAnnotations Annotations => ToolAnnotations.ReadOnly;
 
    public string Description =>
-      "Fast compile check: syntax errors and unresolved references in a file, from the PSI tree. " +
+      "Fast check for syntax errors and unresolved references in a file, from the PSI tree: not every compile error, " +
+      "such as a type mismatch or two tuple elements of one name, which get_diagnostics, or inspect_code with changedSince, reports. " +
       "Each unresolved reference is reported once, at its outermost unresolved qualifier; one in a doc comment, such as a cref, " +
       "is a warning, as the compiler's CS1574 is. Errors come first, " +
       "capped by 'maxDiagnostics'. Pass 'filePaths' to check several files, or 'changedSince' (a git ref) / " +
