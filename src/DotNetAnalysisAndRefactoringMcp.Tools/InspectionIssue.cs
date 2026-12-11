@@ -63,13 +63,11 @@ public sealed class InspectionIssue
    ///   that is right; nothing when nothing is known.
    /// </summary>
    /// <remarks>
-   ///   ReSharper 2026.3 resolves no C# 14 cref to an extension block's member, <c>extension(Rope).Inches</c>, which
-   ///   the compiler resolves (from agentharness-facades, 2026-11-26). It reports one as <c>InvalidXmlDocComment</c>,
-   ///   or in a project that generates its documentation file, as the compiler's <c>CS1574</c>.
+   ///   The <see cref="CrefsReSharperDoesntResolve"/>, of which it names one: a cref to an extension block's member,
+   ///   which ReSharper reports as <c>InvalidXmlDocComment</c>, or in a project that generates its documentation file,
+   ///   as the compiler's <c>CS1574</c>.
    /// </remarks>
-   public string? KnownMistake => IsAnUnresolvedCrefToAnExtensionBlocksMember
-                                     ? "ReSharper 2026.3 resolves no cref to an extension block's member, such as extension(T).Member: only a build that generates the documentation file checks this one"
-                                     : null;
+   public string? KnownMistake => IsAnUnresolvedCrefToAnExtensionBlocksMember ? CrefsReSharperDoesntResolve.ToAnExtensionBlocksMember : null;
 
    bool IsAnUnresolvedCrefToAnExtensionBlocksMember =>
       (InspectionId == "InvalidXmlDocComment" || InspectionId.StartsWith("CSharpWarnings::CS1574", StringComparison.Ordinal))

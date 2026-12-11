@@ -117,6 +117,10 @@ plugin is a fork of.
   `[LibraryImport]` method, in a solution whose code style has namespaces file-scoped. Such a move could fail, dry runs
   too, with an `ArgumentOutOfRangeException`: the tool made the generator's part file-scoped too, which isn't on disk.
   The answer names such a part by its generator, as the other tools do.
+- `get_file_errors` gives a cref ReSharper doesn't resolve as a warning, as the compiler's CS1574 is, at the cref,
+  and says when it is one ReSharper is known to get wrong, as `get_diagnostics` does. It gave each as an error at the
+  start of its doc comment, the last of them only, so the check of changed files listed crefs the build resolves,
+  such as `extension(T).Member` and some to a type nested in the enclosing type.
 - `find_usages` and the incoming call tree of `get_call_hierarchy` find the calls of a method declared in a C# 14
   extension block when asked by its name or at its declaration. They found none: a call refers to the static method
   the method compiles to, and only a question asked at a call found the calls.

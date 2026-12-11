@@ -47,7 +47,8 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
 
    public string Description =>
       "Fast compile check: syntax errors and unresolved references in a file, from the PSI tree. " +
-      "Each unresolved reference is reported once, at its outermost unresolved qualifier; errors come first, " +
+      "Each unresolved reference is reported once, at its outermost unresolved qualifier; an unresolved cref is a warning, " +
+      "as the compiler's CS1574 is. Errors come first, " +
       "capped by 'maxDiagnostics'. Pass 'filePaths' to check several files, or 'changedSince' (a git ref) / " +
       "'changed: true' to check every changed source file in one call (errors only).";
 
@@ -237,12 +238,20 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
          if(IsNoFailure(errorType))
             continue;
 
-         var severity = errorType == ResolveErrorType.DYNAMIC ? "warning" : "error";
          var name = reference.GetName();
+         if(IsInADocComment(node))
+         {
+            report.AddUnresolvedCref(reference, name);
+            continue;
+         }
+
+         var severity = errorType == ResolveErrorType.DYNAMIC ? "warning" : "error";
          var unverified = MayBeGenerated(node, name) ? " (unverified: may be source-generated)" : "";
          report.AddUnresolved(node, severity, $"Cannot resolve symbol '{name}'{unverified}");
       }
    }
+
+   static bool IsInADocComment(ITreeNode node) => node is IDocCommentBlock || node.GetContainingNode<IDocCommentBlock>() != null;
 
    /// <summary>
    ///   Whether a reference that didn't resolve to an element failed nonetheless: not when resolving it is pointless, nor
@@ -327,6 +336,37 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
 
          _unresolvedAt[(entry.Line, entry.Column)] = entry;
          _entries.Add(entry);
+      }
+
+      /// <summary>
+      ///   A cref that ReSharper doesn't resolve, at the name it doesn't resolve, as a warning: the compiler's
+      ///   <c>CS1574</c> is one, given only where the documentation file is generated, and ReSharper fails on some crefs
+      ///   that the compiler resolves (<see cref="CrefsReSharperDoesntResolve"/>).
+      /// </summary>
+      /// <remarks>
+      ///   Until 2026-12-11 each was an error at the start of its doc comment, which listed only the last of them: a check
+      ///   of the changed files listed crefs of Cloyt's that its build resolves, as errors.
+      /// </remarks>
+      public void AddUnresolvedCref(IReference reference, string name)
+      {
+         var range = reference.GetDocumentRange();
+         if(!range.IsValid())
+            return;
+
+         var (line, column) = PsiHelpers.GetLineColumn(range.StartOffset);
+         var knownMistake = CrefsReSharperDoesntResolve.IsToAnExtensionBlocksMember(name) ? $" ({CrefsReSharperDoesntResolve.ToAnExtensionBlocksMember})" : "";
+         var message = $"Cannot resolve symbol '{name}' in a cref{knownMistake}";
+         if(_entries.Any(it => it.Line == line && it.Column == column && it.Message == message))
+            return;
+
+         _entries.Add(new DiagnosticEntry
+                      {
+                         Severity = "warning",
+                         Message = message,
+                         Line = line,
+                         Column = column,
+                         Text = PsiHelpers.LineText(range.Document, line).Trim()
+                      });
       }
 
       public void InspectionFailed(Exception exception)
