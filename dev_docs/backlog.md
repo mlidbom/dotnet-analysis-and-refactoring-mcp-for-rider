@@ -1536,3 +1536,13 @@ already, unverified.
   hour, and 0.5–1.3 in the ten-second lines with the machine at 90% or more, when builds and test hosts held 2–9.
   Worked out by matching the recorder's busiest process ids to the process ids in Rider's backend and Roslyn worker log
   file names: the desktop Rider's log folder, the private Rider's `runs/*/log`, the sandbox's.
+- **Solution-wide analysis on demand in the private Rider, and solution-wide cleanup** (deferred, Magnus, 2026-12-11,
+  topic ff89f87a73d34abba9c36d71285a2c88). Royder has `inspect_code` over the solution, `apply_suggestions` at
+  `scope: solution` and `format_file` in `cleanup` mode, with three gaps: the private Rider runs no solution-wide
+  analysis (`HostProfile.ps1`'s `AnalysisEnabled`), `apply_suggestions` can't apply its inspections' fixes (Known bugs),
+  and `format_file` takes files only and runs ReSharper's built-in Full Cleanup, not the solution's own profile. The
+  first could be closed in the tools: an `inspect_code` argument setting `AnalysisEnabled` back for its one solution, in
+  memory, unverified whether ReSharper starts the pass without a reopen. Deferred because no aigent has asked for any of
+  it: one report, on 2026-11-17, before the analysis went off, and none in the 12 days since; `format_file` had no call
+  in the 30 days to 2026-12-11. A first pass costs about 3 processors for 1 to 7 minutes per solution; its memory
+  wasn't measured. Reopen when an aigent asks for solution-wide inspections, or for cleanup beyond a list of files.
