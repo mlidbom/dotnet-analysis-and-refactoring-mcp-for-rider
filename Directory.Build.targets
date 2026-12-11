@@ -10,4 +10,6 @@
    <PropertyGroup Condition="'$(ErrorLog)' == '' And !$(MSBuildProjectDirectory.Contains('\FixtureSolution\')) And !$(MSBuildProjectDirectory.Contains('\experiments\'))">
       <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'warnings-of-the-last-compile.sarif')),version=1</ErrorLog>
    </PropertyGroup>
+   <Import Project="LongPathSupportOfEveryProgram.targets" />
+   <Import Project="LongPathsOfTheMachine.targets" />
 </Project>

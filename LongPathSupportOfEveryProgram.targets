@@ -1,0 +1,24 @@
+<Project>
+   <!-- Every program of the build declares long-path support in its manifest, longPathAware: Windows lets a program start
+        another at a path of 260 characters or more only if the program that asks declares it, and the start names the program
+        to Windows directly. Measured in Cloyt on 2026-12-11: the same .NET code started a program at a 332-character path
+        when hosted by dotnet.exe, which declares it, and was refused as its own exe, which declared nothing. Royder's
+        standalone primary starts git, PowerShell and Rider in worktrees whose names can be as long as a sentence. So no
+        sname, folder or worktree is named shorter for a path: a program built anywhere starts and runs.
+        A program with no manifest of its own gets LongPathSupportOfEveryProgram.manifest beside this: the manifest the C#
+        compiler gives a program by default, with the declaration. A program with a manifest of its own declares it there:
+        its build fails until it does.
+        Set as the build begins, before the manifest is read, where the program's OutputType is known however its packages
+        set it: xUnit's makes each sproj of specifications a program.
+        Taken from Cloyt's src/cfprojs (C:\Dev\Cloyt), whose specification When_starting_a_program_at_a_long_path proves
+        the measurement; imported from Directory.Build.targets. -->
+   <Target Name="DeclareLongPathSupportInTheManifestOfTheProgram" BeforeTargets="PrepareForBuild"
+           Condition="'$(OutputType)' == 'Exe' Or '$(OutputType)' == 'WinExe'">
+      <PropertyGroup>
+         <ApplicationManifest Condition="'$(ApplicationManifest)' == ''">$(MSBuildThisFileDirectory)LongPathSupportOfEveryProgram.manifest</ApplicationManifest>
+         <ManifestOfTheProgram>$([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(ApplicationManifest)'))</ManifestOfTheProgram>
+      </PropertyGroup>
+      <Error Condition="!$([System.IO.File]::ReadAllText('$(ManifestOfTheProgram)').Contains('longPathAware'))"
+             Text="$(MSBuildProjectName) is a program with a manifest of its own, $(ManifestOfTheProgram), which doesn't declare long-path support. Add it inside its &lt;assembly&gt;: &lt;application xmlns=&quot;urn:schemas-microsoft-com:asm.v3&quot;&gt;&lt;windowsSettings&gt;&lt;longPathAware xmlns=&quot;http://schemas.microsoft.com/SMI/2016/WindowsSettings&quot;&gt;true&lt;/longPathAware&gt;&lt;/windowsSettings&gt;&lt;/application&gt;. Every program of the build declares it, so that it starts programs at any length of path ($(MSBuildThisFileFullPath))." />
+   </Target>
+</Project>

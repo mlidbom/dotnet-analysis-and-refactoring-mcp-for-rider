@@ -1,0 +1,22 @@
+<Project>
+   <!-- The build stops on a machine whose Windows doesn't have long paths switched on, saying which setting is missing, what
+        it is for, and the command that sets it. Windows' LongPathsEnabled, under
+        HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem, lets a program that declares long-path support, as each
+        program of this build does (LongPathSupportOfEveryProgram.targets), work with paths of 260 characters or more: without
+        it, a build in a worktree with a long name, in a sproj with a long sname, fails, and so do the programs built there.
+        So no sname, folder or worktree name is shortened to stay under the limit: the machine is set once, instead.
+        It reads the setting, by a property function that starts nothing, and never changes it: setting it takes an elevated
+        prompt, once a machine.
+        Git's core.longpaths isn't checked here: git needs it as it checks files out, not the build, and reading it would take
+        a process, or a parse of git's configuration files, in every build of every sproj.
+        Not on Linux, where CI builds: it has no such setting.
+        Taken from Cloyt's src/cfprojs (C:\Dev\Cloyt); imported from Directory.Build.targets. -->
+   <PropertyGroup Condition="'$(OS)' == 'Windows_NT'">
+      <!-- Windows' setting as this machine has it: 1 when long paths are switched on. A build may be given another, as a
+           specification of this check is. -->
+      <TheMachinesLongPathsEnabled Condition="'$(TheMachinesLongPathsEnabled)' == ''">$([MSBuild]::GetRegistryValue('HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem', 'LongPathsEnabled'))</TheMachinesLongPathsEnabled>
+   </PropertyGroup>
+   <Target Name="AssertTheMachineHasLongPathsSwitchedOn" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT' And '$(TheMachinesLongPathsEnabled)' != '1'">
+      <Error Text="This machine's Windows doesn't have long paths switched on: LongPathsEnabled, under HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem, is '$(TheMachinesLongPathsEnabled)', not 1. It lets a program that declares long-path support, as each program of this build does, work with paths of 260 characters or more: without it, a build in a worktree with a long name fails, and so do the programs built there. Set it once on this machine, from a PowerShell run as administrator: New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem' -Name LongPathsEnabled -Value 1 -PropertyType DWORD -Force. Shorten no name to get under the limit ($(MSBuildThisFileFullPath))." />
+   </Target>
+</Project>
