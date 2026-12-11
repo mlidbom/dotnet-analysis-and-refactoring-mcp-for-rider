@@ -2,6 +2,8 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Threading;
+using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
+using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.Application;
 using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
@@ -27,6 +29,8 @@ public sealed class McpToolExecution
    readonly IReadConstraint _committed;
    readonly ISolution _solution;
    readonly TimeSpan _holdTheMainThread;
+   readonly CallersDeadline _deadline;
+   readonly ToolCallRecord _call;
 
    /// <summary>
    ///   Whether the call's work has begun on Rider's main thread, or was cancelled before it began: whichever comes first,
@@ -37,20 +41,29 @@ public sealed class McpToolExecution
    /// <summary>
    ///   The execution of a call to a tool in <paramref name="solution"/>, for as long as <paramref name="lifetime"/> lives.
    ///   As its work begins on Rider's main thread, it holds that thread for <paramref name="holdTheMainThread"/>: no time
-   ///   at all, but for a specification's call (<see cref="Tools.FaultsForSpecifications"/>).
+   ///   at all, but for a specification's call (<see cref="Tools.FaultsForSpecifications"/>). Its caller gives up at
+   ///   <paramref name="deadline"/>, counted by the clock of the <paramref name="call"/>'s record.
    /// </summary>
-   public McpToolExecution(Lifetime lifetime, IShellLocks locks, ISolution solution, TimeSpan holdTheMainThread)
+   internal McpToolExecution(Lifetime lifetime, IShellLocks locks, ISolution solution, TimeSpan holdTheMainThread, CallersDeadline deadline, ToolCallRecord call)
    {
       Lifetime = lifetime;
       _locks = locks;
       _solution = solution;
       _holdTheMainThread = holdTheMainThread;
+      _deadline = deadline;
+      _call = call;
       // Not `new AllDocumentsAreCommittedReadConstraint(...)`: that class is internal from Rider 2026.3 on.
       _committed = solution.GetPsiServices().Files.AllDocumentsAreCommittedConstraint;
    }
 
    /// <summary>The call's lifetime: it ends once the call is answered, or has timed out, and stops the work still queued.</summary>
    public Lifetime Lifetime { get; }
+
+   /// <summary>
+   ///   How long the caller still waits for the answer (<see cref="CallersDeadline"/>): work that would go on longer, such
+   ///   as an inspection of many files, stops before then and answers what it has.
+   /// </summary>
+   public TimeSpan LeftOfTheCallersDeadline => _deadline.Within - _call.SinceItBegan;
 
    /// <summary>
    ///   Makes sure the call's work never begins on Rider's main thread, unless it already has. Whether it never will:

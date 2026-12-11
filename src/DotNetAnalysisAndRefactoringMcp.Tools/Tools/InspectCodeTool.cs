@@ -47,8 +47,11 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 /// </remarks>
 public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
 {
-   /// <summary>Within the host's 120 seconds per call, so that what was inspected by then is answered.</summary>
-   static readonly TimeSpan HowLongInspectingMayTake = TimeSpan.FromSeconds(100);
+   /// <summary>Within the host's 120 seconds per call, for a caller that waits longer than that.</summary>
+   static readonly TimeSpan LongestInspection = TimeSpan.FromSeconds(100);
+
+   /// <summary>The time before the caller's deadline left for ending the inspection and writing the answer.</summary>
+   static readonly TimeSpan ForTheAnswer = TimeSpan.FromSeconds(5);
 
    const int DefaultMaxResults = 200;
 
@@ -66,8 +69,8 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
       "ref) or 'changed: true' to inspect every source file changed since then, committed or not, and untracked ones. " +
       "Filter with minSeverity " +
       "('error'|'warning'|'suggestion'|'hint', default 'warning') and inspectionIds. Prints the count per inspection, " +
-      "then rg-style 'line:column severity id: message' lines per file, up to maxResults. Stops after 100 s and answers " +
-      "what it inspected by then. Inspections that need solution-wide analysis, such as UnusedMember.Global, are in when " +
+      "then rg-style 'line:column severity id: message' lines per file, up to maxResults. Stops 5 s before the caller's " +
+      "deadline, about 50 s after the call, and answers what it inspected by then.Inspections that need solution-wide analysis, such as UnusedMember.Global, are in when " +
       "Rider's solution-wide analysis is on and complete; the answer says. Issues are as Inspect Code reports them: some " +
       "inspections report once per declaration where get_diagnostics reports each occurrence.";
 
@@ -153,7 +156,7 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
                                            })
                      .ConfigureAwait(false);
 
-      var finished = await Task.WhenAny(done.Task, Task.Delay(HowLongInspectingMayTake, call.Lifetime)).ConfigureAwait(false) == done.Task;
+      var finished = await Task.WhenAny(done.Task, Task.Delay(HowLongInspectingMayTake(execution), call.Lifetime)).ConfigureAwait(false) == done.Task;
       if(!finished) inspection.Terminate();
 
       return scopeLabel + Answer(issues.ToList(),
@@ -169,7 +172,23 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
    }
 
    /// <summary>
-   ///   The answer to an inspection of <paramref name="scope"/>: the <paramref name="issues"/> it found at
+   ///   How long the inspection may go on from now: until <see cref="ForTheAnswer"/> before the caller's deadline, so
+   ///   that the caller gets what was inspected by then, and at most <see cref="LongestInspection"/>.
+   /// </summary>
+   /// <remarks>
+   ///   Until 2026-12-11 it was 100 s whatever the deadline: an inspection of 270 changed files went on past the
+   ///   standalone primary's 55 s, which answered that Rider hadn't answered, and its caller got none of the issues.
+   /// </remarks>
+   static TimeSpan HowLongInspectingMayTake(McpToolExecution execution)
+   {
+      var beforeTheDeadline = execution.LeftOfTheCallersDeadline - ForTheAnswer;
+      return beforeTheDeadline < TimeSpan.Zero ? TimeSpan.Zero
+             : beforeTheDeadline < LongestInspection ? beforeTheDeadline
+             : LongestInspection;
+   }
+
+   /// <summary>
+   ///   The answer to an inspection of <paramref name="scope"/>:the <paramref name="issues"/> it found at
    ///   <paramref name="minSeverity"/> or above, counted by inspection, and the first <paramref name="maxResults"/> of
    ///   them by file. Its first lines say how long it <paramref name="took"/>; whether it <paramref name="finished"/>, or
    ///   stopped having inspected <paramref name="inspected"/> files, a count it has only when it inspected them one by

@@ -80,6 +80,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- `inspect_code` stops 5 seconds before its caller's deadline, about 50 seconds after the call, and answers what it
+  inspected by then. It went on for 100 seconds: an inspection of 270 changed files went past the standalone primary's
+  55, which answered only that Rider hadn't answered
 - `rename_symbol` wrote the old name out for two elements of one tuple, `Same((Freezing: Frost, Freezing: Frost))`,
   which doesn't compile, when they were named after the renamed symbol, as in `Same((Freezing, Freezing))`. Rider's
   Rename writes the old name out for an element C# names after the symbol, where the tuple's type is inferred, as a

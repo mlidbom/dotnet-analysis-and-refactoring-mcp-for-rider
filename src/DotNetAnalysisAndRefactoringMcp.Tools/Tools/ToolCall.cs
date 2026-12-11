@@ -66,7 +66,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    async Task<string> AnswerAsync(JObject arguments, ToolCallRecord record)
    {
       using var request = Lifetime.Define(_solution.Lifetime, $"DotNetAnalysisAndRefactoringMcp.{_tool.Name}");
-      var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution, _faults.HoldTheMainThread);
+      var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution, _faults.HoldTheMainThread, _deadline, record);
       var task = RunAsync(arguments, execution, record);
       // A call that times out goes on until it notices its lifetime ended, on the build it started on.
       var running = _solution.KeepTheBuildLoaded();
