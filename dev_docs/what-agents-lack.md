@@ -129,7 +129,7 @@ What went live, in UTC, so that `mine.py daily` can be read against it:
   text search every spelling, comments and namesakes included; `go_to_definition` and `get_symbol_source` the
   declaration alone; `find_usages` only the references; `list_symbols_in_file` an outline before a whole-file read.
   It leaves the choice to the agent, as Magnus wants (2026-11-22). Codex's `AGENTS.md` was regenerated from it.
-  `tooling-owner` trimmed the path-scoped C# rule to what the tool-use rule lacks. `~/.claude` commits `8c0518f1`
+  `cloyt-owner-rep` trimmed the path-scoped C# rule to what the tool-use rule lacks. `~/.claude` commits `8c0518f1`
   and `10bcc9bd`.
 
 Each reaches sessions started after it. A session started earlier keeps the old instructions until it restarts.

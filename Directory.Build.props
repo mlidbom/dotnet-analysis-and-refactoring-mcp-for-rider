@@ -2,7 +2,7 @@
    <!-- Shared by every sproj of ReSharperMcp.sln. Not by the fixture solution, whose code the specifications ask the tools
         about as it is, nor by the experiments, which no build of the solution reaches. -->
    <PropertyGroup Condition="!$(MSBuildProjectDirectory.Contains('\FixtureSolution\')) And !$(MSBuildProjectDirectory.Contains('\experiments\'))">
-      <!-- Every analyzer rule .NET has, at its recommended severity: the strictest level, as Compze and the tooling build at
+      <!-- Every analyzer rule .NET has, at its recommended severity: the strictest level, as Compze and Cloyt build at
            (Magnus, 2026-12-08). The rules turned off, each with why, are in .editorconfig. A warning is no error: work in
            progress builds and runs with warnings, and `everyday deploy` and the `warnings` command of the development tools
            refuse any (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings). Errors on warnings push

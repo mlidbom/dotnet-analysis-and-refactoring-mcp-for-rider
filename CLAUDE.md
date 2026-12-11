@@ -276,7 +276,7 @@ before any of the following changes, so it can add a specification first (2026-1
   `symbol-linker`. Since its 6b28821 the linker opens such a declaration's file: the file named `hintName` under the
   node named `generator` in Rider's project model, at `line` and `column`, so it relies on those four of generated
   declarations in `go_to_definition` and of generated types in `browse_namespace`. Since its 84bd64d, of 2026-11-27,
-  it links qualified names and namespaces as Cloyd's chat does, so it reads `qualifiedName`, `file`, `line`, `column`
+  it links qualified names and namespaces as Cloyt's chat does, so it reads `qualifiedName`, `file`, `line`, `column`
   and `nestedTypes` of `browse_namespace`'s types too;
 - `/health`'s `solutions[].path`: since its 5ed07e1 it calls no `list_solutions`, and calls a tool only once `/health`
   lists the absolute path of the solution file Rider has open, which it passes as `solutionName`;

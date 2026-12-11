@@ -1,6 +1,6 @@
 namespace Shapes.Drawing.Ledgers;
 
-/// <summary>What can happen to a ledger, nested by how the events relate, as in ClaudeTooling's tevents.</summary>
+/// <summary>What can happen to a ledger, nested by how the events relate, as in Cloyt's tevents.</summary>
 public interface ILedgerEvent
 {
    /// <summary>The ledger's data: each event here is the whole new value of one of its properties.</summary>

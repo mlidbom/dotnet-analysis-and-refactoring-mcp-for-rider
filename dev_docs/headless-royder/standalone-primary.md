@@ -205,7 +205,7 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   that the solution is still opening, how long the warm-up has run and what it waits for, such as Rider indexing it,
   and only the warm-up continues. A lookup Rider is still working on answers that it goes on in Rider. The 60 seconds
   is Claude Code's default per-request limit for an HTTP server; `MCP_TOOL_TIMEOUT`, or a `timeout` on the server's
-  entry in `.mcp.json`, raises it. The tooling owner kept the default (2026-11-24): "still opening, retry" tells an
+  entry in `.mcp.json`, raises it. cloyt-owner-rep kept the default (2026-11-24): "still opening, retry" tells an
   agent more than a long wait.
 - An edit is never answered as failed, or unanswered, while it can still land (since 2026-12-03; CLAUDE.md's "An edit
   that runs out of time"). The primary gives the tools what is left of its deadline in the call's `_meta`, and they
@@ -272,7 +272,7 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 - `close_worktree` closes an agent project and waits for its workers: it answers `Closed` once the project's backend
   and the processes that backend started have exited, so the folder is free. By `answerWithinSeconds` it answers
   `Still closing` instead, and the close goes on; a second call answers once it is done. Unused agent projects close after 30 minutes (`idleSeconds`), and the private Rider with the last of them: an agent calling every 10 to 20 minutes otherwise met a cold start nearly every time.
-  ClaudeTooling's `worktree remove` calls it and tells its answers apart by how they begin, `Closed:`, `Still closing`
+  Cloyt's `worktree remove` calls it and tells its answers apart by how they begin, `Closed:`, `Still closing`
   and `Nothing to close`, so a rewording breaks the removal until the answer carries its state as structured content.
   A close of a worktree still opening cancels the open, waits until it has ended, and answers `Closed:` when its cleanup
   closed the project it had opened (`PendingWorktree.CancelledForAClose`). Until 2026-12-10 it then looked for a

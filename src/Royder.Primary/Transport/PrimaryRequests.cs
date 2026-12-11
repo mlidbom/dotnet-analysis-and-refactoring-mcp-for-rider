@@ -303,7 +303,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    ///   seconds, of closes that had in fact freed the folder: they could not tell whether to remove it.
    /// </remarks>
    /// <remarks>
-   ///   ClaudeTooling's <c>worktree remove</c> calls it before removing a worktree, and tells the answers apart by how
+   ///   Cloyt's <c>worktree remove</c> calls it before removing a worktree, and tells the answers apart by how
    ///   they begin: <c>Closed:</c>, <c>Still closing</c> and <c>Nothing to close</c> (2026-11-26). Keep those beginnings
    ///   until the answer carries its state as structured content, which the backlog has.
    /// </remarks>

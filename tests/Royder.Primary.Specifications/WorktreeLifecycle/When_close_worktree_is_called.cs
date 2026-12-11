@@ -9,7 +9,7 @@ using Royder.Primary.Specifications.Harness.StandIns;
 namespace Royder.Primary.Specifications.WorktreeLifecycle;
 
 /// <summary>
-///   <c>close_worktree</c>, which ClaudeTooling's <c>worktree remove</c> calls before it removes a worktree, telling its
+///   <c>close_worktree</c>, which Cloyt's <c>worktree remove</c> calls before it removes a worktree, telling its
 ///   answers apart by how they begin.
 /// </summary>
 public class When_close_worktree_is_called : APrimaryWithStandInRiders

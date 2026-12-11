@@ -1,6 +1,6 @@
 namespace Shapes.Drawing.Lookups;
 
-/// <summary>Finds a name in a list by its index, as ClaudeTooling's AigentsToResume finds an aigent.</summary>
+/// <summary>Finds a name in a list by its index, as Cloyt's AigentsToResume finds an aigent.</summary>
 public static class NameLookup
 {
    public static (bool Found, string? Name) Find(IReadOnlyList<string> names, int index) =>

@@ -199,7 +199,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 - **`move_type_to_namespace` throws inside ReSharper's Move on a type a source generator writes part of** (half fixed
   2026-12-08: nothing is changed now, and the answer says how to move it by hand).
   - **Seen:** cloyd-testings-namespaces, 2026-12-07, `JobOfAnIde`; cfprojs-and-the-operating-system-layer, 2026-12-08,
-    `ProcessOpenedForReading`; and the tooling owner's `StartingTheServer` of 2026-11-19 (in the namespace rename's
+    `ProcessOpenedForReading`; and cloyt-owner-rep's `StartingTheServer` of 2026-11-19 (in the namespace rename's
     entry below). All three are partial classes with `[LibraryImport]` methods. Not parallel moves: the private Rider's
     log shows the calls one after another. The call answered `ArgumentOutOfRangeException: length ('-409') must be a
     non-negative value`, from `MoveToNamespaceRefactoring.Execute` → `ResolveImagesRepository.BindReferences` →
@@ -355,7 +355,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   the desktop Riders' 81 databases logged no such error. Since `911f4c5` the answers say so and the primary reopens the
   solution with new caches (`CorruptedCaches`), so the harm is a cold reopen; a corrupted cache also left implicit
   global usings unresolved, hundreds of false errors in `get_diagnostics`. The cause, shown on 2026-11-28 and told to
-  tooling-owner, whose fix it is: ClaudeTooling's `OpenHandlesOfTheMachine`, which `who-holds`, the hub's reviews of
+  cloyt-owner-rep, whose fix it is: Cloyt's `OpenHandlesOfTheMachine`, which `who-holds`, the hub's reviews of
   worktrees, archiving and its specifications run, copies every process's file handles to name them. Rider's
   `leveldb.dll` creates a table with write access and no sharing, and reopens it to read sharing only reading, so a copy
   still open when the writer closes refuses the reopen ("being used by another process"), and the database fails for
@@ -410,7 +410,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   none with less left; and an edit begun and still running at the deadline is answered as such, with where it may
   land, and how it ended in the next answer for its worktree. Not done: dispatching an edit only with, say, 30 s left,
   so that a begun edit is answered by its own result more often.
-- **`close_worktree` says its outcome only in words** (tooling-owner, 2026-11-26, not urgent). ClaudeTooling's
+- **`close_worktree` says its outcome only in words** (cloyt-owner-rep, 2026-11-26, not urgent). Cloyt's
   `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `C:\Dev\Cloyt`) calls it by a plain `tools/call` before
   removing a worktree, asks again up to 5 times while the answer is `Still closing`, and tells the answers apart only
   by how they begin: `Closed:`, `Still closing`, `Nothing to close`. Wanted: `structuredContent` beside the text,
@@ -496,7 +496,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   3. **A tool that reverts Rider's copy to the disk,** asked for by the session: only on Magnus's word, as its
      description says, since the unsaved edits may be his.
 
-- **`apply_suggestions` applies nothing for an inspection of solution-wide analysis** (the owner, ClaudeTooling,
+- **`apply_suggestions` applies nothing for an inspection of solution-wide analysis** (cloyt-owner-rep, ClaudeTooling,
   2026-11-17). `inspect_code` listed 54 `MemberCanBePrivate.Global` warnings, with solution-wide analysis complete;
   `apply_suggestions` with that id, at file or solution scope, answered "nothing to apply" in a file that had one, so
   they were made private by hand. Its fixes are found through the file's daemon, which doesn't run the solution-wide
@@ -558,7 +558,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 - **`move_type_to_namespace` breaks a reference that an earlier move left compiling, and says nothing** (two cases, in
   `~/.claude`'s ClaudeTooling solution). Each move compiled; a later one broke it with CS0234, and neither reported a
   problem.
-  - The tooling owner's rename of `ClaudeTooling.ResidentServer` to `ClaudeTooling.Hub` (2026-11-19/20): one move
+  - cloyt-owner-rep's rename of `ClaudeTooling.ResidentServer` to `ClaudeTooling.Hub` (2026-11-19/20): one move
     shortened a qualification to `Hub.ActivityOfTheServer`, and a later move broke it, without rewriting that
     reference. `get_file_errors` had reported no errors after the first move.
   - gpt-collaborators' split of `ClaudesSetupForCodex.McpServers` (2026-11-21, `~/.claude` d8a1a02), the smallest
@@ -671,7 +671,7 @@ that costs them. `optimize-royder`, the Claude session in this checkout, owns th
    load Royder's deferred navigation tools.
 3. **Fix from the top of the list:** a tool's answer, a missing capability, or the instructions and descriptions.
    First: the instructions and the loading of the navigation tools. The rule involved is in `~/.claude`, with
-   `tooling-owner`. `mine.py daily` measures the effect.
+   `cloyt-owner-rep`. `mine.py daily` measures the effect.
 
    *The first fix went live on 2026-11-24, from 00:20 to 00:26 local time.* Royder's handshake instructions name the
    tool for each kind of lookup, Claude Code loads the four navigation tools at a session's start, and the
@@ -679,9 +679,9 @@ that costs them. `optimize-royder`, the Claude session in this checkout, owns th
    Next: read `mine.py daily` for 24–26 November against 0–4% before. If the share stays low, read the new sessions'
    lookups as text to see why. The probes' agents give a first look at that.
    Magnus passed the rule's part on to `optimize-royder` on 2026-11-24 and dropped it from his list: optimize-royder's
-   change to the C# paragraph of `~/.claude/rules/030-proactive-tool-use.md` (c35aff8f), and tooling-owner's trim of
+   change to the C# paragraph of `~/.claude/rules/030-proactive-tool-use.md` (c35aff8f), and cloyt-owner-rep's trim of
    `rules/claude-tooling/csharp-code-intelligence.md` (10bcc9bd). Judging them by this measurement is optimize-royder's.
-   A change to the rules themselves still goes through `tooling-owner`.
+   A change to the rules themselves still goes through `cloyt-owner-rep`.
 4. **Check each fix:** probes taken from the mined episodes, run by fresh agents with free choice, before and after;
    and the mined figures over the following days. The probes stay, as a guard against regressions.
 
@@ -717,14 +717,14 @@ Found while doing this, to fix:
   `DeclaredElementEqualityComparer` now, and a node whose member has overloads carries its signature. Its outgoing
   tree also missed every call an expression-bodied member makes: it read the member's block `Body`, which such a
   member hasn't. Deployed and checked on the everyday Royder: `StringBuilder.Insert` by name gives all 18 overloads;
-  `tooling-owner` was told that its C# rule's "Ours shows one overload of a compiled method" is stale. Left open: a
+  `cloyt-owner-rep` was told that its C# rule's "Ours shows one overload of a compiled method" is stale. Left open: a
   parameter list in the name doesn't pick one overload, since `SymbolName` strips it.
 - *Done 2026-11-24:* **a compiled member's signature lost its arrays, and no signature showed `ref`, `out`, `params`
   or defaults** (seen on `StringBuilder.Insert` while checking the overloads above): `Insert(index:Int32, value:)`
   for the `char[]` overload, so an agent writing a call to one overload went to Sherlock. `Signature.Of` writes
   compiled members' types in C#, a parameter's modifiers before its name, `this` on an extension method's receiver,
   and a default value after its type. `symbol-linker`, whose picker shows the JSON `signature`, was told first;
-  `tooling-owner` is to be told once it is deployed, since its C# rule still sends agents to Sherlock for them.
+  `cloyt-owner-rep` is to be told once it is deployed, since its C# rule still sends agents to Sherlock for them.
 - *Done 2026-11-24:* **`get_symbol_source` answers in text** ("Next" item 4 above): a declaration's whole lines,
   numbered, under `Name — path:first-last` (`DeclarationSource`), cut at a line past 20,000 characters.
 - *Done 2026-11-24:* **`list_symbols_in_file` lost a type's nesting after a generic method:** in Compze's
@@ -763,7 +763,7 @@ Found while doing this, to fix:
     worktree `git worktree remove` had unregistered while its backend held the folder, and one deleted while open. So
     each open ran out its four minutes though Rider had the solution ready in seconds. Now an open verifies its own
     backend only, and the timeout names the backends it couldn't verify.
-  - **`close_worktree` refused a worktree Git no longer lists** (from tooling-owner): "Expected a configured main
+  - **`close_worktree` refused a worktree Git no longer lists** (from cloyt-owner-rep): "Expected a configured main
     checkout or one of its linked worktrees.". Now it closes what Royder has open for the solution;
     `verify_on_demand.py --check-unregistered-close` checks it.
   - **`RiderProcessIdentity.IsAlive` threw "Access is denied"** for a reused PID now held by a process this user may not
@@ -958,7 +958,7 @@ The rest, in this order:
    moved.
 3. **The `.mcp.json` key,** `dotnet-analysis-and-refactoring` → `royder`, in every project. Both keys reach the same
    URL, so it can roll out project by project. It renames every tool prefix, to `mcp__royder__find_usages` and so on,
-   so permission settings, rules and skills that name the tools change with it: the tooling owner's part.
+   so permission settings, rules and skills that name the tools change with it: cloyt-owner-rep's part.
 4. **The port variable,** `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT`: a new name, no fallback, and a line in
    `CHANGELOG.md`.
 5. **The GitHub repository's name,** on Magnus's word. GitHub redirects the old URLs.
@@ -968,10 +968,10 @@ The rest, in this order:
 
 ## Coordinated Rider restarts
 
-Magnus, 2026-11-19: Claude sessions will survive Rider restarts, and a tool in the tooling project, driven by the hub,
+Magnus, 2026-11-19: Claude sessions will survive Rider restarts, and a tool in Cloyt, driven by its hub,
 will restart Rider and put its solutions back on their virtual desktops. Agents are told why Royder is gone, and he
 gets a prompt he can deny. Restarts can then happen almost any time, and an agent may request one, such as after a host
-change. The design is the tooling's, in `C:\Dev\Cloyt\dev_docs\restarting-the-ides.md`. It reads `/health` before a restart,
+change. The design is Cloyt's, in `C:\Dev\Cloyt\dev_docs\restarting-the-ides.md`. It reads `/health` before a restart,
 for the solutions that were open, and after, for when they are indexed again. The development tools' `Screen/` code
 for the virtual desktops, which it might have reused, is gone since 2026-11-26, when the sandbox moved to a desktop
 nobody sees; git has it. What it means for Royder, talked over with its session,
@@ -1061,7 +1061,7 @@ What is known (2026-11-19):
   make. Publishing the headless mode is another matter: the command line tools are free, so it would give anyone the
   whole of Royder without a JetBrains license. Their terms get checked before it is ever published.
 
-The tooling owner's requirements for the design (2026-11-19). Its subagents in worktrees build with `dotnet build`
+cloyt-owner-rep's requirements for the design (2026-11-19). Its subagents in worktrees build with `dotnet build`
 today, and go without Royder:
 
 1. **The same tools, routed by path.** A subagent calls the same `mcp__dotnet-analysis-and-refactoring` tools with a
@@ -1078,7 +1078,7 @@ today, and go without Royder:
 5. **Separate from Magnus's Rider.** A host never writes into the solution's `.idea` folder or the user settings his
    Rider reads, so the two don't fight over the main checkout.
 
-It offers the hub, ClaudeTooling's resident server, which already runs long-lived processes for agents such as
+It offers the hub, Cloyt's resident server, which already runs long-lived processes for agents such as
 session hosts, as the owner of the hosts' lifecycle: ours to weigh against Royder owning it. It matters most when no
 Rider is open, and so no primary to route through.
 
@@ -1089,7 +1089,7 @@ The spike, before any design:
 2. Measured on this repository and on a large solution, such as JAStudio or Compze: the time from start until indexed,
    cold and with caches, and the memory it holds.
 3. A report to Magnus, with what a design would be: how agents start and stop a host, which port each gets, how a
-   call reaches it, how it meets the tooling owner's requirements, and what of the tools moves behind a seam between
+   call reaches it, how it meets cloyt-owner-rep's requirements, and what of the tools moves behind a seam between
    the two hosts.
 
 The spike's first round, 2026-11-22, by the Codex helpers, each on an independent
@@ -1388,10 +1388,10 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   `try` whose `finally` disposes of it: `SandboxTurn.TryToTake` does so; a suppression says why where that can't be.
 - **Done on 2026-12-09: CA2007, 179.** The standalone primary's 165 and its 43 `ConfigureAwait`s await through
   Compze's `caf()`: it moved to .NET 11 for it, and Compze.Threading 0.22.0-alpha. `src/Royder.Primary`'s
-  `BannedSymbols.ConfigureAwaitThatCafReplaces.txt`, copied from the tooling's, bans the `ConfigureAwait`s it replaces, an
+  `BannedSymbols.ConfigureAwaitThatCafReplaces.txt`, copied from Cloyt's, bans the `ConfigureAwait`s it replaces, an
   error there (RS0030), all but the launcher's `ConnectedRiderRequest.cs`, which Add-Type compiles. The tools' 14, all
   in `DiskSync`, say `ConfigureAwait(false)`, as their other awaits do: nothing after them needs the thread they began
-  on. The tooling's `~/.claude/tools/AwaitThroughCaf.cs` made the `caf()` fix from the build's CA2007 lines; by hand:
+  on. Cloyt's `tools/AwaitThroughCaf.cs` made the `caf()` fix from the build's CA2007 lines; by hand:
   Program.cs's `await using` names its disposal `appDisposal`, since a `_` declared in a top-level statement takes
   every other file's discards. CA2000 couldn't follow a disposable through `caf()` into a `using` declaration, where it
   follows `ConfigureAwait(false)`: 4 `#pragma`s, until Compze.Threading 0.24.1-alpha's suppressor took that shape too
@@ -1400,8 +1400,8 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   Comparisons are ordinal, ignoring case where the code meant to; numbers are formatted and parsed by the invariant
   culture. The .NET 11 sprojs compare through Compze.Internals.SystemCE's helpers (`StartsWithOrdinal` and the like),
   which the primary, the development environment and both specification sprojs reference directly; the plugin's tools,
-  on .NET Framework, write the comparison out. The tooling's `~/.claude/tools/SpecifyStringComparison.cs` spelled out
-  the flagged calls from the build's warnings, and `~/.claude/tools/UseSystemCEStringHelpers.cs` then shortened them to
+  on .NET Framework, write the comparison out. Cloyt's `tools/SpecifyStringComparison.cs` spelled out
+  the flagged calls from the build's warnings, and `tools/UseSystemCEStringHelpers.cs` then shortened them to
   the helpers. By hand: `using System;` in two of the tools' files, which have no implicit usings. CA1308's
   `ToLowerInvariant`s were all for ignoring case: an agent's word for an argument goes through `EnumArgument.ValueOf`.
   The one suppression: CA2249 in `SolutionLocation.HasPathSegment`, a file both the tools and the primary compile.
@@ -1493,9 +1493,9 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
 
-## Windows-only code behind interfaces, with the tooling's
+## Windows-only code behind interfaces, with Cloyt's
 
-Magnus, 2026-12-09, topic b7375a8876954e3baa78bcde50765b69: the tooling is "NOT intended to be windows only.
+Magnus, 2026-12-09, topic b7375a8876954e3baa78bcde50765b69: Cloyt is "NOT intended to be windows only.
 Eventually I want it to run on linux and macs", so Windows-specific code goes behind replaceable interfaces in cfprojs,
 and is avoided where it isn't needed. Royder's part (topic 56b7e081e45a40879b18a96b3b33535f): the standalone primary's
 job objects, port owners, file replacement, file identity, socket hand-over, http.sys port and sign-in task, and the
@@ -1532,7 +1532,7 @@ already, unverified.
   Solution-wide analysis makes a full pass over about 2,600 files at each open, roughly 3 processors for 1–2 minutes.
   Over the evening the whole private Rider averaged about 1.3 processors. A shorter idle close is no answer either:
   10 minutes gave agents a cold start nearly every call. The stall recorder's log confirmed it on 2026-11-25 (asked by
-  tooling-owner): from 11-24 16:00 to 11-25 06:40 the private Rider averaged 0.3–1.3 of the 32 logical processors per
+  cloyt-owner-rep): from 11-24 16:00 to 11-25 06:40 the private Rider averaged 0.3–1.3 of the 32 logical processors per
   hour, and 0.5–1.3 in the ten-second lines with the machine at 90% or more, when builds and test hosts held 2–9.
   Worked out by matching the recorder's busiest process ids to the process ids in Rider's backend and Roslyn worker log
   file names: the desktop Rider's log folder, the private Rider's `runs/*/log`, the sandbox's.

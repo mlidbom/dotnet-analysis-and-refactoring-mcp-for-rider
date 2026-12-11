@@ -14,7 +14,7 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Warnings;
 ///   The warnings of a build are those it reported, which MSBuild's file logger wrote, and, for each sproj it didn't
 ///   compile, those its last compile reported (<see cref="WarningsOfTheLastCompile"/>). What MSBuild reports of a sproj
 ///   it didn't compile, such as NuGet's warnings of its packages, it reports in every build, so the file logger has
-///   them either way. Taken from the tooling's <c>src/WarningsOfEverySproj.psm1</c>, as that from Compze's C-Build.
+///   them either way. Taken from Cloyt's <c>src/WarningsOfEverySproj.psm1</c>, as that from Compze's C-Build.
 /// </remarks>
 public sealed partial class WarningsOfEverySproj
 {

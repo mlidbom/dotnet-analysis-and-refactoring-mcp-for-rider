@@ -52,7 +52,7 @@ dotnet_diagnostic.CA1063.severity = none # We do NOT use unmanaged resources, no
 dotnet_diagnostic.CA1816.severity = none # We do NOT use unmanaged resources, nor use finalizers, nor are we willing to add a ton of complexity to every Disposable class just on the off chance that an inheritors does so.
 dotnet_diagnostic.CA1064.severity = none # We create a lot of specific exceptions to help debugging, they are not for public consumption. We decide which to make part of our public API
 
-#Off by Magnus's decision for the tooling (2026-12-09, topic af736f0aad084f69a4f84bfacd553e37), which holds here too
+#Off by Magnus's decision for Cloyt (2026-12-09, topic af736f0aad084f69a4f84bfacd553e37), which holds here too
 dotnet_diagnostic.CA1034.severity = none # Nested types should not be visible: our code standards nest types.
 dotnet_diagnostic.CA1062.severity = none # Validate arguments of public methods: nullable reference types already do that job.
 dotnet_diagnostic.CA1032.severity = none # Implement standard exception constructors: as CA1064, our exceptions are made for debugging, not for public consumption.
