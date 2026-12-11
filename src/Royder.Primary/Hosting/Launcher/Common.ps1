@@ -73,6 +73,18 @@ function Get-ProcessIdentity([Diagnostics.Process]$Process) {
    if ($started) { @{ pid = $Process.Id; started = $started.ToUniversalTime().Ticks; name = $Process.ProcessName } }
 }
 
+# Whether a JVM may still hold the Rider profile whose config/.lock is at $LockPath: the JVM that takes a profile writes
+# its process id there. The file outlives a JVM that was killed, as at the machine's restart, and Windows then gives
+# that id to other processes: only one started before the file was last written can be the JVM that wrote it. On
+# 2026-12-11, after a restart, a Peers.exe with the id of the JVM the restart killed refused every private Rider start.
+function Test-ProfileLockedByAJvm([string]$LockPath) {
+   if (![IO.File]::Exists($LockPath)) { return $false }
+   $lockingPid = 0
+   if (![int]::TryParse([IO.File]::ReadAllText($LockPath).Trim(), [ref]$lockingPid)) { return $true }
+   $process = Get-Process -Id $lockingPid -ErrorAction SilentlyContinue
+   [bool]($process -and $process.StartTime -and $process.StartTime -le [IO.File]::GetLastWriteTime($LockPath))
+}
+
 function Get-ExperimentPorts($Plan) {
    @([int]$Plan.remoteDevPort) + @($Plan.royderPort..($Plan.royderPort + 9))
 }

@@ -21,10 +21,8 @@ try {
    }
    Assert-PortsFree $plan
    $previousLock = Join-Path $plan.profile config/.lock
-   if ($plan.Contains('managedAssets') -and [IO.File]::Exists($previousLock)) {
-      $previousPid = 0
-      if (![int]::TryParse([IO.File]::ReadAllText($previousLock).Trim(), [ref]$previousPid) -or
-          (Get-Process -Id $previousPid -ErrorAction SilentlyContinue)) { throw "The private Rider config is locked. Inspect $previousLock before launching a JVM." }
+   if ($plan.Contains('managedAssets') -and (Test-ProfileLockedByAJvm $previousLock)) {
+      throw "The private Rider config is locked. Inspect $previousLock before launching a JVM."
    }
    foreach ($name in 'JAVA_TOOL_OPTIONS','JDK_JAVA_OPTIONS','_JAVA_OPTIONS') { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
    foreach ($setting in $plan.environment.GetEnumerator()) { [Environment]::SetEnvironmentVariable($setting.Key,$setting.Value) }
