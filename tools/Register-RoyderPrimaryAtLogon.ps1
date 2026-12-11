@@ -52,5 +52,9 @@ $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -Ru
 # Registering the task anew leaves its running instances running: during a hand-over, both primaries'.
 $triggers = if ($HandOver) { @($atSignIn) } else { @($atSignIn, $everyMinute) }
 $instances = if ($HandOver) { 'Parallel' } else { 'IgnoreNew' }
-$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances $instances -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+# Priority 4 runs the primary, and the private Rider it starts, as a program the user starts runs: normal processor,
+# memory and I/O priority. Task Scheduler's default, 7, ran them all at below normal processor priority, memory
+# priority 2 and low I/O (seen 2026-12-11): under builds' load their working sets were trimmed and they waited on the page
+# file, as the DbPool service's task did until compze-owner-rep found it.
+$settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances $instances -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -Priority 4
 Register-ScheduledTask -TaskName $name -TaskPath '\' -Description $description -Action $action -Trigger $triggers -Principal $principal -Settings $settings -Force | Select-Object TaskName,State
