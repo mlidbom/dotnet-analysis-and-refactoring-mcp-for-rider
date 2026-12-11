@@ -30,5 +30,8 @@ public class When_checking_a_cref_to_an_extension_blocks_member(TheSandboxWithTh
    ///   error, at the start of its doc comment, and said nothing of ReSharper's mistake.
    /// </summary>
    [XF] public void the_file_errors_give_it_as_a_warning_at_the_cref_saying_that_ReSharper_gets_it_wrong() =>
-      _fileErrors.Must().Contain($"8:66 warning: Cannot resolve symbol 'extension' in a cref ({TheKnownMistake}");
+      _fileErrors.Must().Contain($"8:66 warning: Cannot resolve symbol 'extension' in a doc comment ({TheKnownMistake}");
+
+   /// <summary>Until 2026-12-11 every name of a cref that ReSharper didn't resolve was listed, the ones after the first too.</summary>
+   [XF] public void and_not_the_name_of_the_member_after_it() => _fileErrors.Must().NotContain("'Inches'");
 }

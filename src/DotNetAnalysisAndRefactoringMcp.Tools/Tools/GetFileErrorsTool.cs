@@ -47,8 +47,8 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
 
    public string Description =>
       "Fast compile check: syntax errors and unresolved references in a file, from the PSI tree. " +
-      "Each unresolved reference is reported once, at its outermost unresolved qualifier; an unresolved cref is a warning, " +
-      "as the compiler's CS1574 is. Errors come first, " +
+      "Each unresolved reference is reported once, at its outermost unresolved qualifier; one in a doc comment, such as a cref, " +
+      "is a warning, as the compiler's CS1574 is. Errors come first, " +
       "capped by 'maxDiagnostics'. Pass 'filePaths' to check several files, or 'changedSince' (a git ref) / " +
       "'changed: true' to check every changed source file in one call (errors only).";
 
@@ -241,7 +241,7 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
          var name = reference.GetName();
          if(IsInADocComment(node))
          {
-            report.AddUnresolvedCref(reference, name);
+            report.AddUnresolvedInADocComment(reference, name);
             continue;
          }
 
@@ -304,6 +304,9 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
    {
       readonly List<DiagnosticEntry> _entries = new List<DiagnosticEntry>();
       readonly Dictionary<(int, int), DiagnosticEntry> _unresolvedAt = new Dictionary<(int, int), DiagnosticEntry>();
+
+      /// <summary>By the line, and where on it the attribute's value begins: the first name in it not resolved.</summary>
+      readonly Dictionary<(int, int), DiagnosticEntry> _unresolvedInAttributeValue = new Dictionary<(int, int), DiagnosticEntry>();
       readonly Dictionary<string, int> _inspectionFailures = new Dictionary<string, int>();
       string _failure;
 
@@ -339,34 +342,43 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
       }
 
       /// <summary>
-      ///   A cref that ReSharper doesn't resolve, at the name it doesn't resolve, as a warning: the compiler's
+      ///   A name in a doc comment that ReSharper doesn't resolve, such as a cref's, as a warning: the compiler's
       ///   <c>CS1574</c> is one, given only where the documentation file is generated, and ReSharper fails on some crefs
-      ///   that the compiler resolves (<see cref="CrefsReSharperDoesntResolve"/>).
+      ///   that the compiler resolves (<see cref="CrefsReSharperDoesntResolve"/>). Of an attribute's value, such as
+      ///   <c>Archive.MovingIn.Done</c>, only the first name it doesn't resolve, at that name: the names after it can't
+      ///   resolve once it doesn't.
       /// </summary>
       /// <remarks>
       ///   Until 2026-12-11 each was an error at the start of its doc comment, which listed only the last of them: a check
       ///   of the changed files listed crefs of Cloyt's that its build resolves, as errors.
       /// </remarks>
-      public void AddUnresolvedCref(IReference reference, string name)
+      public void AddUnresolvedInADocComment(IReference reference, string name)
       {
          var range = reference.GetDocumentRange();
          if(!range.IsValid())
             return;
 
          var (line, column) = PsiHelpers.GetLineColumn(range.StartOffset);
-         var knownMistake = CrefsReSharperDoesntResolve.IsToAnExtensionBlocksMember(name) ? $" ({CrefsReSharperDoesntResolve.ToAnExtensionBlocksMember})" : "";
-         var message = $"Cannot resolve symbol '{name}' in a cref{knownMistake}";
-         if(_entries.Any(it => it.Line == line && it.Column == column && it.Message == message))
-            return;
+         var lineText = PsiHelpers.LineText(range.Document, line);
+         var attributeValue = (line, lineText.LastIndexOf("=\"", Math.Min(column - 1, lineText.Length - 1), StringComparison.Ordinal));
+         if(_unresolvedInAttributeValue.TryGetValue(attributeValue, out var first))
+         {
+            if(first.Column <= column)
+               return;
+            _entries.Remove(first);
+         }
 
-         _entries.Add(new DiagnosticEntry
-                      {
-                         Severity = "warning",
-                         Message = message,
-                         Line = line,
-                         Column = column,
-                         Text = PsiHelpers.LineText(range.Document, line).Trim()
-                      });
+         var knownMistake = CrefsReSharperDoesntResolve.IsToAnExtensionBlocksMember(name) ? $" ({CrefsReSharperDoesntResolve.ToAnExtensionBlocksMember})" : "";
+         var entry = new DiagnosticEntry
+                     {
+                        Severity = "warning",
+                        Message = $"Cannot resolve symbol '{name}' in a doc comment{knownMistake}",
+                        Line = line,
+                        Column = column,
+                        Text = lineText.Trim()
+                     };
+         _unresolvedInAttributeValue[attributeValue] = entry;
+         _entries.Add(entry);
       }
 
       public void InspectionFailed(Exception exception)

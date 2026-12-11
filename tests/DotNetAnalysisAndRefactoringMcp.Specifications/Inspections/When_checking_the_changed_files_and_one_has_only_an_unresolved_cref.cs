@@ -18,7 +18,7 @@ public class When_checking_the_changed_files_and_one_has_only_an_unresolved_cref
 
    readonly Observed _the = Once.Result(() => Observe(sandbox));
 
-   [XF] public void the_file_alone_has_the_cref_as_a_warning() => _the.FileErrors.Must().Contain("warning: Cannot resolve symbol 'extension' in a cref");
+   [XF] public void the_file_alone_has_the_cref_as_a_warning() => _the.FileErrors.Must().Contain("warning: Cannot resolve symbol 'extension' in a doc comment");
 
    [XF] public void the_check_of_the_changed_files_leaves_the_file_out() => _the.ChangedFilesErrors.Must().NotContain("RopeKnots.cs");
 
