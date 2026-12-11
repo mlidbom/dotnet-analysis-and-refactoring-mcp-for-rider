@@ -1500,9 +1500,11 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
     for both haigents' changes to the primary, none of which a caller sees, and the deploy of 6b4448f's tools change,
     which its specification run covers.
   - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
-- **Central package management,** `Directory.Packages.props` with transitive pinning, so that every sproj resolves each
-  Compze package at one version. Since the string rules, five sprojs name Compze versions of their own, and an upgrade
-  has to raise each one; `C-Get-CompzeUpgradeReport` recommends it too. With the next haigent that upgrades Compze.
+- **Central package management,** a `Directory.Packages.props`, so that every sproj resolves each Compze package at one
+  version. The sprojs that reference Compze name its versions themselves, and Compze's upgrade command,
+  `C-Upgrade-CompzePackages` (the `upgrading-compze-packages` skill), raises only the versions a
+  `Directory.Packages.props` names: until then it upgrades nothing here, and each sproj's versions are raised by hand.
+  Transitive pinning with it is Magnus's to decide: recommend it then. With the next haigent that upgrades Compze.
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
 
