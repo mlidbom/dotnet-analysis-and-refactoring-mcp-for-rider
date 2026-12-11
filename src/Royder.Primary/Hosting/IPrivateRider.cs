@@ -25,6 +25,10 @@ interface IPrivateRider
    ///   <paramref name="discard"/>, as for a worktree Git removed or replaced. Returns once its backend and the
    ///   processes that backend started have exited.
    /// </summary>
+   /// <remarks>
+   ///   A close that keeps the private settings is refused while the solution file is gone: the private Rider saves
+   ///   nothing for a project whose solution disappeared, and only discards it.
+   /// </remarks>
    Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation);
 
    /// <summary>Stops the private Rider, if it runs.</summary>

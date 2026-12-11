@@ -281,13 +281,22 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       finally { _changes.Release(); }
    }
 
+   /// <summary>
+   ///   Closes <paramref name="worktree"/>'s project in the private Rider, discarding its private settings when Git removed
+   ///   or replaced the worktree, <paramref name="discard"/>, or its solution file is gone.
+   /// </summary>
+   /// <remarks>
+   ///   The private Rider refuses to save a project whose solution file is gone ("Solution disappeared; discard the
+   ///   original open instance"). Until 2026-12-11 such a close was retried, saving, every few seconds: for six hours for
+   ///   a ClaudeTooling worktree whose branch renamed its solution, until the worktree was removed.
+   /// </remarks>
    async Task Close(ManagedWorktree worktree, bool discard, CancellationToken cancel)
    {
       worktree.BeginClose();
       var started = clock.GetTimestamp();
       try
       {
-         await host.CloseAsync(worktree.SolutionPath, discard, cancel).caf();
+         await host.CloseAsync(worktree.SolutionPath, discard || worktree.SolutionFileIsGone, cancel).caf();
          if(_open.Count == 1) await host.StopAsync(cancel).caf();
          journal.Closed(worktree.Registration);
          _open.TryRemove(worktree.Registration.Root, out _);
@@ -329,7 +338,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
                                    (!item.Ready || item.NeedsReopening || item.IdleFor >= TimeSpan.FromSeconds(settings.IdleSeconds))))
                      await Close(item, discard, stoppingToken).caf();
                }
-               catch(Exception ex) when(!stoppingToken.IsCancellationRequested) { log.LogWarning("Worktree maintenance: {Reason}", ex.Message); }
+               catch(Exception ex) when(!stoppingToken.IsCancellationRequested) { log.LogWarning("Worktree maintenance of {Solution}: {Reason}", item.SolutionPath, ex.Message); }
             }
          }
          finally { _changes.Release(); }

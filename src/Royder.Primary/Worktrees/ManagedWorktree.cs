@@ -50,8 +50,8 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
    }
 
    /// <summary>
-   ///   Whether the solution file was written since Rider had it open and ready. Rider's model of the solution can't be
-   ///   trusted then, and the project is reopened.
+   ///   Whether the solution file was written, or deleted, since Rider had it open and ready. Rider's model of the solution
+   ///   can't be trusted then, and the project is reopened.
    /// </summary>
    /// <remarks>
    ///   On 2026-11-24 the private Rider took in a project added to a worktree's <c>.slnx</c> by reloading the solution
@@ -68,9 +68,15 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
       get
       {
          var written = SolutionFileWritten();
-         return _activity.Locked(it => it.Ready && written != null && written != it.SolutionFileWrittenWhenReady);
+         return _activity.Locked(it => it.Ready && written != it.SolutionFileWrittenWhenReady);
       }
    }
+
+   /// <summary>
+   ///   Whether its solution file no longer exists, as after a branch renamed or deleted it: the private Rider refuses to
+   ///   save the project's private settings then, and its close discards them.
+   /// </summary>
+   public bool SolutionFileIsGone => !File.Exists(SolutionPath);
 
    /// <summary>
    ///   Whether Rider's caches of the solution are corrupted, as its health said (<c>cachesCorrupted</c>): Rider stores

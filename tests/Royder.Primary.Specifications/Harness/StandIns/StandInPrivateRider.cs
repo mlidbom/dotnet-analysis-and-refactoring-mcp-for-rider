@@ -32,7 +32,10 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    /// <summary>The solutions the primary had it open, in order.</summary>
    public string[] Opened => [.._opened];
 
-   /// <summary>The closes the primary asked for, in order.</summary>
+   /// <summary>
+   ///   The closes the primary asked for, in order, those it refused included: as the private Rider does, it refuses a
+   ///   close that keeps the private settings of a solution whose file is gone.
+   /// </summary>
    public Closing[] Closed => [.._closed];
 
    public int HealthPolls => Volatile.Read(ref _healthPolls);
@@ -83,6 +86,8 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    public async Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation)
    {
       _closed.Enqueue(new Closing(solutionPath, discard));
+      if(!discard && !File.Exists(solutionPath))
+         throw new InvalidOperationException("Private Rider close failed: Private Rider close returned HTTP 409: Solution disappeared; discard the original open instance");
       _open.TryRemove(solutionPath, out _);
       await EndsTheBackendOf(solutionPath);
    }
