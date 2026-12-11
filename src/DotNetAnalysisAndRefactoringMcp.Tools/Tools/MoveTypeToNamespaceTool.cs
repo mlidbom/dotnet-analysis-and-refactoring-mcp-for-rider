@@ -118,7 +118,7 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
       var module = type.Module;
       var extensionCallers = ExtensionMethodCallers(type);
       var affected = FilesReferencing(type).Concat(extensionCallers).Concat(SourceFilesOf(type))
-                                           .Select(it => it.GetLocation().FullPath).Distinct().OrderBy(it => it, StringComparer.Ordinal).ToList();
+                                           .Select(GeneratedFile.NameOrPathOf).Distinct().OrderBy(it => it, StringComparer.Ordinal).ToList();
 
       var driver = new RefactoringDriverWithConflicts(new RefactoringDriverStorage());
       var psiServices = _solution.GetPsiServices();
@@ -139,8 +139,8 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
                    };
 
          usingsAdded = [.. extensionCallers.Where(it => AddUsing(it, newNamespace!)).Select(it => it.GetLocation().FullPath)];
-         madeFileScoped = [.. SourceFilesOf(moved).Where(MakeFileScopedAsTheStyleHasIt).Select(it => it.GetLocation().FullPath)];
-         toMove = [.. SourceFilesOf(moved).Where(it => HoldsOnlyTypesIn(it, newNamespace!)).Select(it => it.ToProjectFile()).Where(it => it != null)];
+         madeFileScoped = [.. FilesWrittenByHandOf(moved).Where(MakeFileScopedAsTheStyleHasIt).Select(it => it.GetLocation().FullPath)];
+         toMove = [.. FilesWrittenByHandOf(moved).Where(it => HoldsOnlyTypesIn(it, newNamespace!)).Select(it => it.ToProjectFile()).Where(it => it != null)];
          transaction.Complete();
       }
 
@@ -243,7 +243,7 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
          ReferenceSearch.Find(method, result =>
          {
             if(result is FindResultReference reference && reference.Reference.GetTreeNode().GetSourceFile() is {} file
-                                                       && file.PrimaryPsiLanguage.Is<CSharpLanguage>())
+                                                       && file.PrimaryPsiLanguage.Is<CSharpLanguage>() && GeneratedFile.Of(file) == null)
                files.Add(file);
             return FindExecution.Continue;
          });
@@ -273,6 +273,19 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
    }
 
    static List<IPsiSourceFile> SourceFilesOf(IDeclaredElement element) => [.. element.GetSourceFiles()];
+
+   /// <summary>
+   ///   The files of <paramref name="type"/> that the tool may change after the move, as it makes a namespace file-scoped
+   ///   or moves a file to its namespace's folder: those on disk, not a part a source generator writes.
+   /// </summary>
+   /// <remarks>
+   ///   A source generator's part is Rider's copy, in memory, of what the generator wrote, which it writes anew for the
+   ///   type's new namespace. Until 2026-12-11 the tool made such a part's namespace file-scoped, as the solution's style
+   ///   had it, and ReSharper threw an <see cref="ArgumentOutOfRangeException"/> as it deleted the block's braces from the
+   ///   part's document: every move, dry runs too, of Cloyt's <c>GitCommand</c>, a partial class with a
+   ///   <c>[LibraryImport]</c> method, in a solution whose style is file-scoped.
+   /// </remarks>
+   static IEnumerable<IPsiSourceFile> FilesWrittenByHandOf(ITypeElement type) => SourceFilesOf(type).Where(it => GeneratedFile.Of(it) == null);
 
    static List<IPsiSourceFile> FilesReferencing(ITypeElement type)
    {
