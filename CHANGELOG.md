@@ -162,6 +162,10 @@ plugin is a fork of.
 - A peer's solution in `/health` says why its health failed, as `healthFailed`, when it failed for another reason than
   the peer not answering at once, and the top-level `indexing` then reads true, as for a solution of the Rider's own
   whose health failed. It said only `reachable: false`, and the reason went to the log at Verbose.
+- `find_usages` lists the calls the compiler makes to an interpolated string handler for each `$"…"` converted to it:
+  its constructor, its `AppendLiteral` and each `AppendFormatted` overload. It found none, as ReSharper's search reads
+  only the files that hold the member's name, which no `$"…"` does. A handler member's search now reads the
+  interpolated strings of every file that can see it, too.
 
 ## [0.15.1]
 

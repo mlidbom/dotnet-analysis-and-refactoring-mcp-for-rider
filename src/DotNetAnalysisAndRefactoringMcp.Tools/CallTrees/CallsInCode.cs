@@ -22,7 +22,8 @@ namespace DotNetAnalysisAndRefactoringMcp.CallTrees;
 ///   function's body, which runs as a callee of its own. A lambda's body is the callee's: it is written there, to be run
 ///   by what it is passed to.
 ///   <br/>Not yet the calls C# makes without their being written: <c>Dispose</c> at the end of a <c>using</c>,
-///   <c>GetEnumerator</c> in a <c>foreach</c>, <c>Deconstruct</c>, an implicit conversion. Nor a delegate's
+///   <c>GetEnumerator</c> in a <c>foreach</c>, <c>Deconstruct</c>, an implicit conversion, an interpolated string
+///   handler's for a <c>$"…"</c> (<see cref="HandlerCallsInInterpolatedStrings"/>, which find_usages lists). Nor a delegate's
 ///   <c>Invoke</c>: what it runs is known only when it runs.
 /// </remarks>
 public static class CallsInCode

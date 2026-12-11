@@ -1,7 +1,9 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using JetBrains.Application.Progress;
 using JetBrains.ReSharper.Psi;
+using JetBrains.ReSharper.Psi.Resolve;
 using JetBrains.ReSharper.Psi.Search;
 
 namespace DotNetAnalysisAndRefactoringMcp;
@@ -25,13 +27,17 @@ public static class ReferenceSearch
    /// <summary>
    ///   Hands <paramref name="consume"/> each reference to <paramref name="element"/> that ReSharper finds in the
    ///   solution's code, until it answers <see cref="FindExecution.Stop"/>: for a C# 14 extension block's member,
-   ///   the references to each of its <see cref="ExtensionBlockMember.FormsOf">forms</see>.
+   ///   the references to each of its <see cref="ExtensionBlockMember.FormsOf">forms</see>, and for a member of an
+   ///   interpolated string handler, its <see cref="HandlerCallsInInterpolatedStrings">calls in interpolated strings</see>
+   ///   too.
    /// </summary>
    public static void Find(IDeclaredElement element, Func<FindResult, FindExecution> consume)
    {
       var stopped = false;
+      var found = new HashSet<IReference>();
       var consumer = new FindResultConsumer(result =>
       {
+         if(result is FindResultReference reference) found.Add(reference.Reference);
          var execution = consume(result);
          stopped = execution == FindExecution.Stop;
          return execution;
@@ -46,6 +52,11 @@ public static class ReferenceSearch
          //   2.2 s for the first; it calls the consumer on several threads at once, which would have to be serialized.
          form.GetPsiServices().SingleThreadedFinder.FindReferences(form, FilesThatCanReferTo(form), consumer, progress);
       }
+
+      if(!stopped && HandlerCallsInInterpolatedStrings.CanReach(element))
+         HandlerCallsInInterpolatedStrings.Find(element,
+                                                FilesThatCanReferTo(element),
+                                                reference => found.Contains(reference) ? FindExecution.Continue : consume(new FindResultReference(reference, element)));
    }
 
    /// <summary>
