@@ -4,8 +4,8 @@ This repository is Magnus's fork of Joshua Light's plugin, renamed .NET Analysis
 (`mlidbom/dotnet-analysis-and-refactoring-mcp-for-rider`), and since 2026-11-19 called Royder MCP, Royder for short,
 a preliminary name that only the documents use so far (see `CLAUDE.md`). It is a development tool you own: Magnus handed it over on
 2026-11-14, "I will hand you total ownership of it." Change it as you see fit. What it should do better is in
-`dev_docs/backlog.md`, where the tooling owner, the session in `~/.claude` that the other projects' sessions tell what
-it lacks, writes their requests.
+`dev_docs/backlog.md`, where the raigent tooling-owner-rep, in `C:\Dev\Cloyt`, which the other fprojs' aigents tell
+what the tooling lacks, writes their requests.
 
 The plugin is two assemblies: the host, which Rider loads at startup, and the tools, which the host swaps for a newer
 build between calls, without a restart. `dev_docs/swappable-tools.md` says how, and the rules code in the tools

@@ -405,7 +405,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   land, and how it ended in the next answer for its worktree. Not done: dispatching an edit only with, say, 30 s left,
   so that a begun edit is answered by its own result more often.
 - **`close_worktree` says its outcome only in words** (tooling-owner, 2026-11-26, not urgent). ClaudeTooling's
-  `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `~/.claude`) calls it by a plain `tools/call` before
+  `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `C:\Dev\Cloyt`) calls it by a plain `tools/call` before
   removing a worktree, asks again up to 5 times while the answer is `Still closing`, and tells the answers apart only
   by how they begin: `Closed:`, `Still closing`, `Nothing to close`. Wanted: `structuredContent` beside the text,
   `{ "state": "closed" | "stillClosing" | "notOpen" }`, with the tool's `outputSchema`, so that a rewording can't
@@ -925,7 +925,7 @@ Found while doing this, to fix:
   The regression specification restores a linked file in a directory Royder's watcher ignores after a tools
   swap has collected unused documents. Its first named read must find the restored declaration.
 
-The pilot's questions, answers and grading are in `~/.claude/dev_docs/usage/royder-code-understanding-trial.md`;
+The pilot's questions, answers and grading are in `C:\Dev\Cloyt\dev_docs\usage\royder-code-understanding-trial.md`;
 `codex-tooling-owner` maintains the shared usage measurements.
 
 ## The rename to Royder
@@ -965,7 +965,7 @@ The rest, in this order:
 Magnus, 2026-11-19: Claude sessions will survive Rider restarts, and a tool in the tooling project, driven by the hub,
 will restart Rider and put its solutions back on their virtual desktops. Agents are told why Royder is gone, and he
 gets a prompt he can deny. Restarts can then happen almost any time, and an agent may request one, such as after a host
-change. The design is the tooling's, in `~/.claude/dev_docs/restarting-rider.md`. It reads `/health` before a restart,
+change. The design is the tooling's, in `C:\Dev\Cloyt\dev_docs\restarting-the-ides.md`. It reads `/health` before a restart,
 for the solutions that were open, and after, for when they are indexed again. The development tools' `Screen/` code
 for the virtual desktops, which it might have reused, is gone since 2026-11-26, when the sandbox moved to a desktop
 nobody sees; git has it. What it means for Royder, talked over with its session,

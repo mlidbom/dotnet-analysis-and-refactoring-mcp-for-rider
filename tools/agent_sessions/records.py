@@ -7,7 +7,7 @@ shape here: a session, and its tool calls in order, each with what it cost.
 
 A call's cost is counted in tokens of context read: its share of the context that the response making it read, and
 its output, read again by every later response until a compaction or the session's end. That is what each further
-round trip, and each large output, costs a session; ~/.claude/dev_docs/usage holds the measurements behind it.
+round trip, and each large output, costs a session; C:/Dev/Cloyt/dev_docs/usage holds the measurements behind it.
 """
 import glob
 import json

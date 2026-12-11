@@ -49,7 +49,7 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log',type=pathlib.Path)
     ap.add_argument('--physical-mib',required=True,type=float,help='Usable RAM for the logged machine and day')
-    ap.add_argument('--thresholds-file',type=pathlib.Path,default=pathlib.Path.home()/'.claude/src/MachineStalls/Warning/WarningThresholds.cs')
+    ap.add_argument('--thresholds-file',type=pathlib.Path,default=pathlib.Path('C:/Dev/MachineStalls/src/MachineStalls/Warning/WarningThresholds.cs'))
     ap.add_argument('--output',type=pathlib.Path,default=pathlib.Path.cwd())
     a=ap.parse_args()
     data=[json.loads(line) for line in a.log.read_text(encoding='utf-8-sig').splitlines() if line.strip()]

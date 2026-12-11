@@ -22,7 +22,7 @@
   },
   {
     "id": "claude-tooling-session-inbox",
-    "folder": "C:\\Users\\magnu\\.claude",
+    "folder": "C:\\Dev\\Cloyt",
     "question": "In the ClaudeTooling solution, how does a peer message reach a Claude session's inbox? Name the class, the named pipe's name, what the sender writes to it, and what the sender gets back. Answer in a few lines.",
     "facts": ["InboxOfAClaudeSession", "peers-inbox-", "process id|processid", "json", "delivered"],
     "from": "codex owner-codex-2, 2026-11-22 02:12 UTC: HubExecutable, HubPipe and PipeName searched as text"
