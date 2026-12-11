@@ -80,6 +80,11 @@ plugin is a fork of.
 
 ### Fixed
 
+- A batch of `rename_symbol`'s `renames` renames a nested type that a source generator adds to, such as a
+  `[MemoryPackable]` record in `AigentInItsRow.StateInItsRow.cs`. It could answer "The previously resolved symbol ...
+  is no longer available to rename" for each, having tracked the type in the generated part. A nested type's part in
+  the file named after it and its containing types, `Outer.Nested.cs`, is its main declaration in every tool, as a
+  type's in `Type.cs` is, and a part in a generated file comes after the parts in the solution's files
 - `inspect_code` stops 5 seconds before its caller's deadline, about 50 seconds after the call, and answers what it
   inspected by then. It went on for 100 seconds: an inspection of 270 changed files went past the standalone primary's
   55, which answered only that Rider hadn't answered

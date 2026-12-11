@@ -77,18 +77,12 @@ public sealed class DeclarationSite
       WhereDeclared(element) ?? WhereAMemberWithoutADeclarationIsWritten(element);
 
    /// <summary>
-   ///   The site of the element's <see cref="MainDeclaration"/> in a file with a path, or else of its declaration in a
-   ///   <see cref="GeneratedFile"/>; nothing for one with no declaration.
+   ///   The site of the element's <see cref="MainDeclaration"/>: a type declared in parts is at its part in the file named
+   ///   after it, or else in another file with a path, rather than at a part in a <see cref="GeneratedFile"/>; nothing for
+   ///   one with no declaration.
    /// </summary>
    public static DeclarationSite? WhereDeclared(IDeclaredElement element) =>
-      WhereDeclaredInAFileWithAPath(element) ?? MainDeclaration.InOrder(element).Select(Of).FirstOrDefault(it => it?.GeneratedFile != null);
-
-   /// <summary>
-   ///   The site of the element's <see cref="MainDeclaration"/> in a file with a path, or else of its first other one
-   ///   there: a type declared in parts is at its part in the file named after it, rather than at a generated part.
-   /// </summary>
-   static DeclarationSite? WhereDeclaredInAFileWithAPath(IDeclaredElement element) =>
-      MainDeclaration.InOrder(element).Select(Of).FirstOrDefault(it => it is { File.Length: > 0 });
+      MainDeclaration.InOrder(element).Select(Of).FirstOrDefault(it => it != null);
 
    static DeclarationSite? WhereAMemberWithoutADeclarationIsWritten(IDeclaredElement element)
    {

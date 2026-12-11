@@ -39,5 +39,17 @@ public sealed class ShapesSourceGenerator : IIncrementalGenerator
                                         public int Shade() => Ruler.Doubled(25);
                                      }
                                      """);
+         it.AddSource("Swatch.Tint.g.cs", """
+                                          namespace Shapes;
+
+                                          public sealed partial class Swatch
+                                          {
+                                             public sealed partial class Tint
+                                             {
+                                                /// <summary>A member the source generator writes into a nested type whose other part Swatch.Tint.cs declares.</summary>
+                                                public int Depth() => 3;
+                                             }
+                                          }
+                                          """);
       });
 }

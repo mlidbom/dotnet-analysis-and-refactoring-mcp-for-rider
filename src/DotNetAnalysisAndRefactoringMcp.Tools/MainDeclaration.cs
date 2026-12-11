@@ -21,14 +21,39 @@ static class MainDeclaration
    /// <summary>The declaration to show, or nothing for a symbol without one, such as a compiled one.</summary>
    public static IDeclaration? Of(IDeclaredElement element) => InOrder(element).FirstOrDefault();
 
-   /// <summary><paramref name="element"/>'s declarations, the main one first and the rest in ReSharper's order.</summary>
+   /// <summary>
+   ///   <paramref name="element"/>'s declarations: the one in the file named after it first, then those in the other
+   ///   files of the solution, then those in a <see cref="GeneratedFile"/>, each in ReSharper's order.
+   /// </summary>
+   /// <remarks>
+   ///   Until 2026-12-11 a nested type, whose file is named after its containing type too, such as
+   ///   <c>AigentInItsRow.StateInItsRow.cs</c>, had no part in a file named after it, and its main declaration was
+   ///   whichever ReSharper listed first: at times the part MemoryPack's source generator wrote. A batch of renames found
+   ///   no such type again in that file, which has no path, and renamed none of seven.
+   /// </remarks>
    public static IList<IDeclaration> InOrder(IDeclaredElement element)
    {
-      var declarations = element.GetDeclarations();
-      var main = declarations.FirstOrDefault(it => IsInTheFileNamedAfter(element, it));
-      return main == null ? declarations : [main, ..declarations.Where(it => it != main)];
+      var namedAfter = FileNamesOf(element);
+      return [..element.GetDeclarations().OrderBy(it => Rank(it, namedAfter))];
    }
 
-   static bool IsInTheFileNamedAfter(IDeclaredElement element, IDeclaration declaration) =>
-      declaration.GetSourceFile()?.GetLocation().NameWithoutExtension == element.ShortName;
+   /// <summary>Where <paramref name="declaration"/> comes in <see cref="InOrder"/>: lower first.</summary>
+   static int Rank(IDeclaration declaration, IReadOnlyCollection<string> namedAfter) =>
+      declaration.GetSourceFile() is not {} file || GeneratedFile.Of(file) != null ? 2
+    : namedAfter.Contains(file.GetLocation().NameWithoutExtension) ? 0
+    : 1;
+
+   /// <summary>
+   ///   The names, without extension, of the file named after <paramref name="element"/>: its own, and for a nested
+   ///   type its containing types' and its own joined by dots, such as <c>Swatch.Tint</c>.
+   /// </summary>
+   static IReadOnlyCollection<string> FileNamesOf(IDeclaredElement element)
+   {
+      if(element is not ITypeElement { } type || type.GetContainingType() == null) return [element.ShortName];
+
+      var names = new List<string>();
+      for(var containing = type; containing != null; containing = containing.GetContainingType())
+         names.Insert(0, containing.ShortName);
+      return [element.ShortName, string.Join(".", names)];
+   }
 }
