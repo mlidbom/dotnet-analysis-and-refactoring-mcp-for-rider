@@ -269,6 +269,8 @@ before any of the following changes, so it can add a specification first (2026-1
   text of `list_solutions`, `browse_namespace`, `get_symbol_info`'s members section and `go_to_definition` instead.
   Since 2026-11-24 a type declared in parts is at its `MainDeclaration`, the part in the file named after it, as in
   the other tools, not at whichever part ReSharper lists first; the session `symbol-linker` was told first. Since
+  2026-12-11 a nested type's file named after it is `Outer.Nested.cs` too, and a part in a solution's file comes
+  before a generated part; no `symbol-linker` was running to tell, and the JSON's shape is unchanged. Since
   2026-11-24 too, a member's name gives a declaration for each of its overloads, in the order they are declared, and
   every declaration has a `signature`, such as `method Mix(first:string, second:string) : string`: agreed with
   `symbol-linker`, whose picker shows it. Since 2026-11-26 a declaration or type a source generator wrote has `file`
