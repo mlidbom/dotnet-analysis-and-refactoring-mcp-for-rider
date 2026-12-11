@@ -102,6 +102,14 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **`inspect_code` says UnusedMember.Global is left out without solution-wide analysis, and lists one** (2026-12-11).
+  In the standalone primary's private Rider, which runs no solution-wide analysis, `inspect_code` and `get_diagnostics`
+  of Compze.Utilities' `BoolAssert.AssertInterpolatedStringHandler.cs` gave "Method 'AppendFormatted' is never used" for
+  its `AppendFormatted(object?)`, under the note "Solution-wide analysis is off, so its inspections, such as
+  UnusedMember.Global, are left out." `find_usages` finds two calls of it, in `$"…"`s converted to the handler, which
+  ReSharper's finder misses (`HandlerCallsInInterpolatedStrings`): whatever ReSharper runs for UnusedMember.Global
+  without the analysis may search as its finder does. To do: find what ReSharper runs for the .Global usage inspections
+  without solution-wide analysis, and make `inspect_code`'s note and description say what is true of them.
 - **A Codex aigent here misses the end of this repository's rules** (cloyt-owner-rep, 2026-12-11). The
   `AGENTS.override.md` that ClaudesSetupForCodex writes from `CLAUDE.md` and `.claude/rules` is 142,246 bytes, and
   Codex reads only the first 131,072 (`project_doc_max_bytes`). `CLAUDE.md` alone is 74,543 bytes, which every Claude
