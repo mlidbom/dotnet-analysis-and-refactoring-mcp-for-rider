@@ -1,3 +1,3 @@
 - [Royder's product decisions are mine](royder-product-decisions-are-mine.md) — Magnus is a customer with ideas; decide names, design and backlog order, report them
 - [Mention a restart only when one is needed](mention-a-restart-only-when-one-is-needed.md) — no restart talk when the tools already carry every change
-- [Delete the zeroed private Rider profile after 2026-12-11](delete-the-zeroed-private-rider-profile-after-2026-12-11.md) — pending chore, due 2026-12-12
+- [Delete the zeroed private Rider profile after 2026-12-11](delete-the-zeroed-private-rider-profile-after-2026-12-11.md) — pending chore, due 2026-12-12: ask stallrecorder-owner-rep first
