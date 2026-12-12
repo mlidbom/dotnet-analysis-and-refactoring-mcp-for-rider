@@ -67,8 +67,7 @@ sealed class HiddenDesktop : IDisposable
    ///     desktop that exists leaks nothing. Windows destroys a desktop once no process runs on it and none holds it open,
    ///     so until 2026-12-09 every start of a sandbox Rider created its desktop again: once or twice a run of the
    ///     specifications. Created by Cloyt's runs, 5,000 of them had slowed every frame of Magnus's screen from 9.6
-   ///     to 13.0 ms (topic 1831255fa7a948ff955bf723b527eb28). <c>count-the-composition-objects.ps1</c> of the machine
-   ///     stall recorder counts them.
+   ///     to 13.0 ms (topic 1831255fa7a948ff955bf723b527eb28). The machine stall recorder counts them.
    ///   </para>
    ///   <para>
    ///     A process of its own, as none of the development tools' processes, nor the specifications', outlives the sandbox

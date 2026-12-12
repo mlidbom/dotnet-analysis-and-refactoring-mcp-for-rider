@@ -11,7 +11,7 @@ indexing, and the changes the watcher holds.
 Run it on a clone of its own, such as of Compze, never on a checkout anyone works in: it checks out other commits. With
 the sandbox Rider, holding the sandbox turn throughout:
 
-    git clone C:\\Dev\\Compze %TEMP%\\large-change
+    git clone https://github.com/mlidbom/Compze.git %TEMP%\\large-change
     dotnet run --project tools/DotNetAnalysisAndRefactoringMcp.DevelopmentTools -- sandbox run %TEMP%\\large-change\\Compze.AllProjects.slnx \\
         python tests/live_edit_after_large_change.py --solution %TEMP%\\large-change\\Compze.AllProjects.slnx --symbol <a type's qualified name>
 

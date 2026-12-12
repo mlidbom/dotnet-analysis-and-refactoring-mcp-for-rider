@@ -419,7 +419,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   land, and how it ended in the next answer for its worktree. Not done: dispatching an edit only with, say, 30 s left,
   so that a begun edit is answered by its own result more often.
 - **`close_worktree` says its outcome only in words** (cloyt-owner-rep, 2026-11-26, not urgent). Cloyt's
-  `worktree remove` (`RoyderServer.Close`, `AnswerToAClose` in `C:\Dev\Cloyt`) calls it by a plain `tools/call` before
+  `worktree remove` calls it by a plain `tools/call` before
   removing a worktree, asks again up to 5 times while the answer is `Still closing`, and tells the answers apart only
   by how they begin: `Closed:`, `Still closing`, `Nothing to close`. Wanted: `structuredContent` beside the text,
   `{ "state": "closed" | "stillClosing" | "notOpen" }`, with the tool's `outputSchema`, so that a rewording can't
@@ -939,8 +939,8 @@ Found while doing this, to fix:
   The regression specification restores a linked file in a directory Royder's watcher ignores after a tools
   swap has collected unused documents. Its first named read must find the restored declaration.
 
-The pilot's questions, answers and grading are in `C:\Dev\Cloyt\dev_docs\usage\royder-code-understanding-trial.md`;
-`codex-tooling-owner` maintains the shared usage measurements.
+The pilot's questions, answers and grading are among Cloyt's measurements of usage, which `codex-tooling-owner`
+maintains.
 
 ## The rename to Royder
 
@@ -979,7 +979,7 @@ The rest, in this order:
 Magnus, 2026-11-19: Claude sessions will survive Rider restarts, and a tool in Cloyt, driven by its hub,
 will restart Rider and put its solutions back on their virtual desktops. Agents are told why Royder is gone, and he
 gets a prompt he can deny. Restarts can then happen almost any time, and an agent may request one, such as after a host
-change. The design is Cloyt's, in `C:\Dev\Cloyt\dev_docs\restarting-the-ides.md`. It reads `/health` before a restart,
+change. The design is Cloyt's. It reads `/health` before a restart,
 for the solutions that were open, and after, for when they are indexed again. The development tools' `Screen/` code
 for the virtual desktops, which it might have reused, is gone since 2026-11-26, when the sandbox moved to a desktop
 nobody sees; git has it. What it means for Royder, talked over with its session,
@@ -1399,7 +1399,7 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   `BannedSymbols.ConfigureAwaitThatCafReplaces.txt`, copied from Cloyt's, bans the `ConfigureAwait`s it replaces, an
   error there (RS0030), all but the launcher's `ConnectedRiderRequest.cs`, which Add-Type compiles. The tools' 14, all
   in `DiskSync`, say `ConfigureAwait(false)`, as their other awaits do: nothing after them needs the thread they began
-  on. Cloyt's `tools/AwaitThroughCaf.cs` made the `caf()` fix from the build's CA2007 lines; by hand:
+  on. A tool of Cloyt's made the `caf()` fix from the build's CA2007 lines; by hand:
   Program.cs's `await using` names its disposal `appDisposal`, since a `_` declared in a top-level statement takes
   every other file's discards. CA2000 couldn't follow a disposable through `caf()` into a `using` declaration, where it
   follows `ConfigureAwait(false)`: 4 `#pragma`s, until Compze.Threading 0.24.1-alpha's suppressor took that shape too
@@ -1408,8 +1408,8 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   Comparisons are ordinal, ignoring case where the code meant to; numbers are formatted and parsed by the invariant
   culture. The .NET 11 sprojs compare through Compze.Internals.SystemCE's helpers (`StartsWithOrdinal` and the like),
   which the primary, the development environment and both specification sprojs reference directly; the plugin's tools,
-  on .NET Framework, write the comparison out. Cloyt's `tools/SpecifyStringComparison.cs` spelled out
-  the flagged calls from the build's warnings, and `tools/UseSystemCEStringHelpers.cs` then shortened them to
+  on .NET Framework, write the comparison out. A tool of Cloyt's spelled out
+  the flagged calls from the build's warnings, and another then shortened them to
   the helpers. By hand: `using System;` in two of the tools' files, which have no implicit usings. CA1308's
   `ToLowerInvariant`s were all for ignoring case: an agent's word for an argument goes through `EnumArgument.ValueOf`.
   The one suppression: CA2249 in `SolutionLocation.HasPathSegment`, a file both the tools and the primary compile.

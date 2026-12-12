@@ -31,7 +31,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///     and then the caches are waited for.
 ///   </para>
 ///   <para>
-///     Replaces <c>~/.claude/tools/rider_reload_projects.py</c>, which inserts a comment into a project's
+///     Replaces a script of Cloyt's, which inserts a comment into a project's
 ///     <c>nuget.g.props</c> and has the rider MCP lint it, to make Rider's NuGet tracker reload the project.
 ///   </para>
 /// </remarks>

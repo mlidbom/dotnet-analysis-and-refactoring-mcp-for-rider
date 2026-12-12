@@ -5,7 +5,7 @@
         the development tools read these files for the sprojs a build didn't compile
         (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings). Every build writes them, Rider's too, so
         each tells of the last compile, whoever ran it. In SARIF 1.0, which describes only the rules a compile reported:
-        2.1 describes every rule of every analyzer. Taken from Cloyt's src/TheWarningsOfEachCompile.targets. In
+        2.1 describes every rule of every analyzer. Taken from Cloyt's build. In
         .targets, where the intermediate output path is known. -->
    <PropertyGroup Condition="'$(ErrorLog)' == '' And !$(MSBuildProjectDirectory.Contains('\FixtureSolution\')) And !$(MSBuildProjectDirectory.Contains('\experiments\'))">
       <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'warnings-of-the-last-compile.sarif')),version=1</ErrorLog>

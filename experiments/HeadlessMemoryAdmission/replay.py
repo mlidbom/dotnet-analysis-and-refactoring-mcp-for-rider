@@ -1,5 +1,5 @@
 """Replay recorder ten-second summaries; output endpoint decisions and intervals in local time."""
-import argparse, collections, csv, datetime as dt, json, pathlib, re
+import argparse, collections, csv, datetime as dt, json, pathlib
 
 def timestamp(text):
     return dt.datetime.fromisoformat(text)
@@ -49,16 +49,13 @@ def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('log',type=pathlib.Path)
     ap.add_argument('--physical-mib',required=True,type=float,help='Usable RAM for the logged machine and day')
-    ap.add_argument('--thresholds-file',type=pathlib.Path,default=pathlib.Path('C:/Dev/MachineStalls/src/MachineStalls/Warning/WarningThresholds.cs'))
+    # The machine stall recorder's warning thresholds, as they were on 2026-11-22: give its current ones if they changed.
+    ap.add_argument('--memory-yellow-percent',type=float,default=85.0)
+    ap.add_argument('--commit-red-percent',type=float,default=90.0)
     ap.add_argument('--output',type=pathlib.Path,default=pathlib.Path.cwd())
     a=ap.parse_args()
     data=[json.loads(line) for line in a.log.read_text(encoding='utf-8-sig').splitlines() if line.strip()]
-    source=a.thresholds_file.read_text(encoding='utf-8-sig')
-    thresholds={}
-    for name in ('MemoryYellowPercent','CommitRedPercent'):
-        match=re.search(r'public double '+name+r'\s*\{[^}]+\}\s*=\s*([\d.]+);',source)
-        if not match: raise ValueError(f"Check recorder source: unable to read {name} from {a.thresholds_file}")
-        thresholds[name]=float(match.group(1))
+    thresholds={'MemoryYellowPercent':a.memory_yellow_percent,'CommitRedPercent':a.commit_red_percent}
     all_rows=list(replay(data,a.physical_mib,30,True,thresholds))
     with (a.output/'replay-buckets.csv').open('w',newline='',encoding='utf8') as f:
         w=csv.DictWriter(f,fieldnames=list(all_rows[0]));w.writeheader();w.writerows(all_rows)

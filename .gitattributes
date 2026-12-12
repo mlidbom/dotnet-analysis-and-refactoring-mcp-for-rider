@@ -18,5 +18,5 @@
 # Every shared skill is linked as a folder, named shared-*: the glob covers one added later too.
 .claude/skills/shared-* symlink=dir
 
-# The index of the memory its aigents share: each line stands alone (C:/Dev/Cloyt/dev_docs/raigents.md).
+# The index of the memory its aigents share: each line stands alone, as Cloyt keeps it.
 /.aigents/memory/MEMORY.md merge=union

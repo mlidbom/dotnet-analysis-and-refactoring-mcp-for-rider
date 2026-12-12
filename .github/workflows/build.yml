@@ -5,7 +5,7 @@ name: Build
 # machine, not here.
 on:
   push:
-    # A commit of nothing but the memory its aigents share runs no CI (C:/Dev/Cloyt/dev_docs/raigents.md).
+    # A commit of nothing but the memory its aigents share runs no CI.
     paths-ignore: ['.aigents/**']
     branches: [ main ]
   pull_request:

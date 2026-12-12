@@ -10,7 +10,7 @@ namespace Royder.Primary.Worktrees;
 /// <remarks>
 ///   Read from the settings file whenever asked, so that a repository cloned into such a folder, or one added to the
 ///   file, is trusted from the next call. Until 2026-11-26 the primary trusted only the repositories the file named when
-///   it started: a checkout of a new one, C:\Dev\Mavalonia, was refused all day, and adding it cost a restart that closed
+///   it started: a checkout of a new one, Mavalonia, was refused all day, and adding it cost a restart that closed
 ///   every open worktree (Magnus approved the folder, 2026-11-26).
 /// </remarks>
 sealed class TrustedRepositories(string settingsFile)
