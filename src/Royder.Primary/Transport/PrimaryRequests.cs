@@ -104,7 +104,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       {
          await worktrees.YieldToOrdinaryRider(chosen.WorkTree, call.Cancel).caf();
          var edit = EditCall.Of(await catalog.Definition(call.Tool, call.Cancel).caf(), call.Arguments);
-         return await WithLateEditOutcomes(call, chosen.WorkTree, () => AnsweredByTheDeadline(call, ForwardToTheDesktopRiders(call, desktopRiders, chosen.FilePath, edit), edit, chosen.WorkTree, inThePrivateRider: false)).caf();
+         return await WithLateEditOutcomes(call, chosen.WorkTree, () => AnsweredByTheDeadline(call, ForwardToTheDesktopRiders(call, desktopRiders, chosen.FilePath, edit), edit, chosen.WorkTree, inThePrivateRider: null)).caf();
       }
       if(!await catalog.Provides(call.Tool, call.Cancel).caf())
          return Rpc.ToolResult(call.Id, $"No tools build Royder serves provides '{call.Tool}'.", true);
@@ -134,8 +134,10 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
                return Rpc.ToolResult(call.Id, "The named files do not all belong to the selected worktree.", true);
          }
          var edit = EditCall.Of(await catalog.Definition(call.Tool, call.Cancel).caf(), call.Arguments);
+         var waitingSince = call.Deadline.Elapsed;
          var use = await worktrees.Use(worktree, solutionPath, call.Deadline, call.Cancel).caf();
-         return await AnsweredByTheDeadline(call, ForwardToThePrivateRider(call, worktree, solutionPath, use, edit), edit, worktree.Root, inThePrivateRider: true).caf();
+         var inThePrivateRider = new SolutionInThePrivateRider(solutionPath, call.Deadline.Elapsed - waitingSince);
+         return await AnsweredByTheDeadline(call, ForwardToThePrivateRider(call, worktree, solutionPath, use, edit), edit, worktree.Root, inThePrivateRider).caf();
       }
 
       string NotTrusted(string path) =>
@@ -245,21 +247,21 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    ///   and in the private Rider nothing stopped one that hung: on 2026-12-02 a rename hung four minutes on Rider's main
    ///   thread, waiting for Rider's frontend, and could have landed over what the agent did after.
    /// </remarks>
-   async Task<JObject> AnsweredByTheDeadline(ReceivedToolCall call, Task<JObject> forwarded, EditCall? edit, string workTree, bool inThePrivateRider)
+   async Task<JObject> AnsweredByTheDeadline(ReceivedToolCall call, Task<JObject> forwarded, EditCall? edit, string workTree, SolutionInThePrivateRider? inThePrivateRider)
    {
       try { return await call.Deadline.Awaited(forwarded, call.Cancel).caf(); }
       catch(TimeoutException) when(!forwarded.IsCompleted)
       {
          if(edit == null)
             return Rpc.ToolResult(call.Id, $"Rider has not answered within {call.Deadline.Within.TotalSeconds:0} seconds, and MCP clients give up soon after. "
-                                         + "The call goes on in Rider: retry it in a minute.", true);
+                                         + (inThePrivateRider?.RetryALateReadNow(call.Deadline) ?? "The call goes on in Rider: retry it in a minute."), true);
 
          var answered = DateTime.Now;
          var where = WhereItMayLand(edit, workTree);
          _ = forwarded.ContinueWith(ended => outcomes.Record(workTree, LateOutcome(ended, answered, where)), CancellationToken.None,
                                     TaskContinuationOptions.None, TaskScheduler.Default);
          var applying = $"Rider began this edit and is still applying it {call.Deadline.Elapsed.TotalSeconds:0} seconds after Royder took up the call. It may still land, {where}";
-         return Rpc.ToolResult(call.Id, inThePrivateRider
+         return Rpc.ToolResult(call.Id, inThePrivateRider != null
                                            ? $"{applying}, until about {answered + HowLongTheToolsGiveACall - call.Deadline.Elapsed + HowLongEndingThePrivateRiderTakes:HH:mm:ss}: "
                                            + "if Rider is still applying it then, Royder ends its private Rider, and the edit with it, so that none of it can land later. "
                                            + "Change none of those files until then. Royder's next answer for this worktree after then says how it ended."
