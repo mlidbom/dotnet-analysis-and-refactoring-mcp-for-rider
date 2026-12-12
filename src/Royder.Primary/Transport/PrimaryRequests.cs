@@ -114,7 +114,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
       var anchor = chosen?.FilePath ?? explicitPath ?? absolutePaths.FirstOrDefault();
       var registration = anchor == null ? null : worktrees.Registration(anchor);
       if(registration == null) return Rpc.ToolResult(call.Id, anchor == null ? $"{refusal} {PrimaryToolCatalog.OpenOnDemand}" :
-         chosen == null ? $"{refusal} {NotTrusted(anchor)}" : "The managed worktree is no longer registered.", true);
+         chosen == null ? $"{refusal} {NotOpenable(anchor)}" : "The managed worktree is no longer registered.", true);
       return await WithLateEditOutcomes(call, registration.Root, () => InThePrivateRider(registration)).caf();
 
       async Task<JObject> InThePrivateRider(RegisteredWorktree worktree)
@@ -140,8 +140,10 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          return await AnsweredByTheDeadline(call, ForwardToThePrivateRider(call, worktree, solutionPath, use, edit), edit, worktree.Root, inThePrivateRider).caf();
       }
 
-      string NotTrusted(string path) =>
-         $"Royder opens on demand only the checkouts of the repositories its settings trust, and {path} is in none of them: {settings.Trusted.Described}.";
+      string NotOpenable(string path) =>
+         Path.GetDirectoryName(path) is { } folder && !Directory.Exists(folder)
+            ? $"Royder opens on demand only checkouts that exist, and {folder}, the folder of {path}, doesn't: was its worktree removed?"
+            : $"Royder opens on demand only the checkouts of the repositories its settings trust, and {path} is in none of them: {settings.Trusted.Described}.";
    }
 
    /// <summary>

@@ -102,11 +102,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **A call on a path whose folder no longer exists is refused as untrusted** (2026-12-11). A `solutionName` in a
-  linked worktree of MachineStalls, a trusted repository, after the worktree was removed, was answered "Royder opens on
-  demand only the checkouts of the repositories its settings trust, and … is in none of them". `PrimaryRequests` answers
-  `NotTrusted` for every path `worktrees.Registration` finds no worktree for. To do, with the next primary package: when
-  the path's folder doesn't exist, say that instead.
 - **`inspect_code` says UnusedMember.Global is left out without solution-wide analysis, and lists one** (2026-12-11).
   In the standalone primary's private Rider, which runs no solution-wide analysis, `inspect_code` and `get_diagnostics`
   of Compze.Utilities' `BoolAssert.AssertInterpolatedStringHandler.cs` gave "Method 'AppendFormatted' is never used" for

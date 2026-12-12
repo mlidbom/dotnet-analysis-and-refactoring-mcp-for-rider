@@ -109,4 +109,20 @@ public class A_call_naming_a_file : APrimaryWithStandInRiders
 
       [XF] public void is_refused_naming_what_the_primary_trusts() => Answer.Must().Satisfy(RefusedAsUntrusted(_copy));
    }
+
+   /// <summary>Until 2026-12-12 it was refused as untrusted, naming what the primary trusts, which the repository was.</summary>
+   public class in_a_linked_worktree_that_was_removed : A_call_naming_a_file
+   {
+      protected override bool ChangesTheRepositories => true;
+
+      public override async ValueTask InitializeAsync()
+      {
+         await base.InitializeAsync();
+         Repositories.RemoveTheLinkedWorktree();
+         Answer = await CallNamingAFileIn(Repositories.Linked);
+      }
+
+      [XF] public void is_refused_saying_that_the_file_s_folder_does_not_exist() =>
+         Answer.Must().Satisfy(it => it.IsError && it.Text.ContainsOrdinal($"Royder opens on demand only checkouts that exist, and {Repositories.Linked}, the folder of "));
+   }
 }

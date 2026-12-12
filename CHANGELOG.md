@@ -80,6 +80,11 @@ plugin is a fork of.
 
 ### Fixed
 
+- The standalone primary's answer to a call Rider hadn't answered by its deadline says, when the call waited half of
+  it or more for the private Rider to open its solution, how long that took, that the solution is open now, and to
+  retry now. It said to retry in a minute
+- The standalone primary refuses a call on a path whose folder doesn't exist, as in a removed worktree, saying so. It
+  refused it as in no repository its settings trust
 - A batch of `rename_symbol`'s `renames` renames a nested type that a source generator adds to, such as a
   `[MemoryPackable]` record in `AigentInItsRow.StateInItsRow.cs`. It could answer "The previously resolved symbol ...
   is no longer available to rename" for each, having tracked the type in the generated part. A nested type's part in
