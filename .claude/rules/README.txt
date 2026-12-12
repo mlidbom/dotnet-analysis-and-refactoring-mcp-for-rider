@@ -8,9 +8,6 @@ root `CLAUDE.md`.
   branches
 - `path-scoped/` — rules that load only when touching matching files; `01-shared/` holds links into the catalog
 
-**Start here:** [`path-scoped/01-shared/rules-folder.md`](path-scoped/01-shared/rules-folder.md) — how the
-folder is loaded, the include order, and the `name.rationale.txt` rationale-sidecar convention.
-
 **Shared vs local is visible in the names:** everything pulled from the `.claude-shared/` catalog (a git
 worktree; see `.claude-shared/README.md`) sits behind a `…-shared` entry — `01-universal-shared` is a single
 directory symlink to the catalog's universal rules; `path-scoped/01-shared/` holds per-file symlinks to the
