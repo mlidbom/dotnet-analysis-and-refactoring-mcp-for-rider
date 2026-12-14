@@ -102,6 +102,18 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A rename wrote a cref to an extension block's member that doesn't compile** (2026-12-14, from utilities-bux-marked-bx,
+  not reproduced). In Compze.Utilities, `<see cref="TextCE.StringBuilderCE.extension(StringBuilder).AppendInvariant"/>`
+  became `<see cref="Compze.SystemBX.TextBX.StringBuilderBX.extension(System.Text.StringBuilder)(System.Text.StringBuilder).AppendInvariant"/>`,
+  CS1584 (a cref of incorrect syntax), and its file got a `using Compze.SystemBX.TextBX;`. It came from one of three
+  batches: renames of the types `StringCE` and `StringBuilderCE`, which both listed the file as changed, and then of
+  the namespaces `Compze.SystemCE` and `TextCE`, which did too; no answer warned. In that solution ReSharper reports
+  nothing at such a qualified cref, `IntBX.extension(int).By(int)` alike, so it resolves at least its type. In the
+  fixture, a cref `Measuring.TapeMeasures.extension(StringBuilder).AppendFeet` in a type nested in a partial class, on
+  .NET 10 and on .NET 11 with the latest language version, got "Cannot resolve symbol 'TapeMeasures'", and a rename of
+  the type or of its namespace left it as it was, with the warning of a cref left behind. To do, once it reproduces:
+  find which rename writes it, and have the rename write the cref as it was with the new name, or at least warn of a
+  cref whose parameter list follows another.
 - **`inspect_code` says UnusedMember.Global is left out without solution-wide analysis, and lists one** (2026-12-11).
   In the standalone primary's private Rider, which runs no solution-wide analysis, `inspect_code` and `get_diagnostics`
   of Compze.Utilities' `BoolAssert.AssertInterpolatedStringHandler.cs` gave "Method 'AppendFormatted' is never used" for
