@@ -1496,9 +1496,9 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
     which its specification run covers.
   - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
 - **Central package management,** a `Directory.Packages.props`, so that every sproj resolves each Compze package at one
-  version. The sprojs that reference Compze name its versions themselves, and Compze's upgrade command,
-  `C-Upgrade-CompzePackages` (the `upgrading-compze-packages` skill), raises only the versions a
-  `Directory.Packages.props` names: until then it upgrades nothing here, and each sproj's versions are raised by hand.
+  version. The sprojs that reference Compze name its versions themselves, and the `upgrading-compze-packages` skill
+  raises every Compze line of every `Directory.Packages.props` together: until then each sproj's versions are raised
+  by hand.
   Transitive pinning with it is Magnus's to decide: recommend it then. With the next haigent that upgrades Compze.
 - **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
   batch then, and the section goes.
