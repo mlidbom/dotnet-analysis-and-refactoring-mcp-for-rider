@@ -271,7 +271,9 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       if(disk.Stale.Count > 0)
          reasons.Add("Rider's copy of these files differs from disk (unsaved edits in Rider, or Rider has not reloaded the file yet):"
                    + string.Concat(disk.Stale.Select(x => $"\n  {x}"))
-                   + "\nSave or revert unsaved edits in Rider, or re-run in a few seconds.");
+                   + "\nSave or revert unsaved edits in Rider, or re-run in a few seconds. In a checkout Royder opened on demand, "
+                   + "which no desktop Rider has open, nobody can save them: if it persists, close_worktree and warm_worktree, "
+                   + "and Rider reads every file from disk again. reload_projects doesn't.");
       if(disk.Deleted.Count > 0)
          reasons.Add(Deletion(disk.Deleted) + ". Retry the edit.");
       return $"Refused: {_tool.Name} edits Rider's copy of files and saves it.\n" + string.Join("\n", reasons);

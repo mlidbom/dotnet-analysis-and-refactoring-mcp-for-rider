@@ -102,6 +102,16 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **The private Rider didn't take in a change on disk to files a rename had renamed** (2026-12-15, from
+  naming-trial-operating-systems, not reproduced). A batch renamed types of Cloyt's OperatingSystems.Windows with their
+  files, `ExternalJobLaunchClient.cs` and `ExternalJobLaunchServer.cs` among them; the backend logged "Viewing
+  documentModel" for files it renamed. The aigent then changed both files on disk and committed. Every edit after was
+  refused, "Rider's copy of these files differs from disk": the disk sync asked the frontend to rescan them each second
+  for 10 s, and it answered each rescan in 2 ms and took in neither; the frontend logged "Periodic background VFS
+  refresh suppressed: Rider backend is busy". `reload_projects` didn't help; `close_worktree` and `warm_worktree` did.
+  `When_a_file_a_rename_renamed_changes_on_disk_before_the_next_rename` does the same in the sandbox Rider, which takes
+  the change in. Since 2026-12-15 the refusal says to close and warm the worktree. To do: reproduce it in the private
+  Rider (`verify_on_demand.py`), and find whether the frontend holds such a document as unsaved, or an editor owns it.
 - **A rename wrote a cref to an extension block's member that doesn't compile** (2026-12-14, from utilities-bux-marked-bx,
   not reproduced). In Compze.Utilities, `<see cref="TextCE.StringBuilderCE.extension(StringBuilder).AppendInvariant"/>`
   became `<see cref="Compze.SystemBX.TextBX.StringBuilderBX.extension(System.Text.StringBuilder)(System.Text.StringBuilder).AppendInvariant"/>`,
