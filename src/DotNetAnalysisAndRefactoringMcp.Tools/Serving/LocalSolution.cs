@@ -60,7 +60,7 @@ sealed class LocalSolution(IMcpServer server, IMcpSolution solution) : OpenSolut
       try
       {
          health["indexing"] = new Indexing(_solution.Solution).IsRunning;
-         health["pendingDiskChanges"] = _solution.Changes.Count + _solution.DiskSyncState.Locked(it => it.Stale.Count);
+         health["pendingDiskChanges"] = _solution.Changes.Count + _solution.DiskSyncState.Locked(it => it.Stale.Count + it.AwaitingFirstCheck.Count);
          health["cachesCorrupted"] = CorruptedCaches.In(_solution.Solution);
          health["tools"] = _server.ToolsBuilds;
       }

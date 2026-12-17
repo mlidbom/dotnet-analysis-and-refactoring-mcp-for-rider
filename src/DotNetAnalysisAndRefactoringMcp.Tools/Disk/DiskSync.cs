@@ -173,13 +173,11 @@ public sealed class DiskSync
          var changes = _changes.Take();
          foreach(var file in named.Concat(changes.Files.Take(MaxChecked)))
             if(!state.Stale.ContainsKey(file))
-               //refactor: DiskSyncState.Stale holds two things since 4a3cd7f: files still stale after a wait, with
-               //   their disk times, and paths awaiting their first check, as DateTime.MinValue, so that a concurrent
-               //   call checks them too. DiskSyncState should get a set of its own for the paths awaiting a check,
-               //   with the next host change: a change to the host waits for a restart of every Rider.
-               state.Stale.Add(file, DateTime.MinValue);
+               state.AwaitingFirstCheck.Add(file);
 
-         return (changes, new HashSet<string>(state.Stale.Keys, StringComparer.Ordinal));
+         var suspects = new HashSet<string>(state.Stale.Keys, StringComparer.Ordinal);
+         suspects.UnionWith(state.AwaitingFirstCheck);
+         return (changes, suspects);
       });
 
    async Task WatchProjects(McpToolExecution execution)
@@ -289,6 +287,7 @@ public sealed class DiskSync
       {
          foreach(var file in checkedFiles)
          {
+            it.AwaitingFirstCheck.Remove(file);
             it.Stale.Remove(file);
             it.Absent.Remove(file);
          }
