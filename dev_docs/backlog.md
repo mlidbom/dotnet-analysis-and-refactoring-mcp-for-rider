@@ -102,6 +102,17 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A rename misses usages, and says nothing, in projects whose restore Rider hasn't taken in** (2026-12-17, from
+  complete-agentharness-adapters; haigent `royder-takes-in-restores`). The aigent moved `Codex.CodexHome` from the sproj
+  Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
+  reference, which Rider reads from each caller's `obj/project.assets.json`. The private Rider opened the solution at
+  22:48:30, with the callers' files from before the move. The aigent's build restored 66 projects at 22:50:48, and
+  Rider's `RiderNuGetProjectModelFilesTracker` logged those files as changed, and reloaded the projects, only at 22:56:30
+  and 22:57:26: the private Rider restores nothing itself, its frontend hadn't seen the change, and Royder's disk sync
+  ignores `obj`. Between, at 22:55:06 and 22:55:52, `rename_symbol` renamed `CodexHome.MakeItTheHomeOf` and left four
+  callers, which Rider didn't resolve, with no warning. `reload_projects` at 22:56:28 took the restore in.
+  To do: have a call take in a restore before its work, and have a rename warn of usages of the old name in code that
+  Rider doesn't resolve, as it warns of crefs (`CrefsLeftBehind`).
 - **A new worktree's first build of the plugin takes over two minutes** (2026-12-17, from royder-host-warnings). Its
   first `sandbox install`, or run of the specifications, built the plugin in 166 s, Gradle's worker reading 8.4 GB as it
   hashed files; the worktree before took 140 s, then 8.6 s at its next build. Every haigent pays it once, on a machine
