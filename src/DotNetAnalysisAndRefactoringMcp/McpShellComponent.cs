@@ -47,12 +47,9 @@ public class McpShellComponent : IDisposable
             else
                _logger.Info($"MCP peer server started on port {tryPort} (primary on {basePort})");
 
-            // Watchdog: periodically verify the server is responsive
-            var watchdog = new Timer(_ => Watchdog(),
-                                     null,
-                                     TimeSpan.FromSeconds(60),
-                                     TimeSpan.FromSeconds(30));
-            lifetime.OnTermination(() => watchdog.Dispose());
+#pragma warning disable CA2000 //review: OnTermination disposes the watchdog timer when Rider ends the shell lifetime.
+            lifetime.OnTermination(new Timer(_ => Watchdog(), null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(30)));
+#pragma warning restore CA2000
 
             break;
          }

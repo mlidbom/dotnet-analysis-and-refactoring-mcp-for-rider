@@ -55,8 +55,9 @@ public sealed class SwappableTools
       _host = ToolsBuildFolder.HostIdentity(hostAssembly);
       _folders = [new ToolsBuildFolder(FirstFolder), new ToolsBuildFolder(PluginsOwnFolder(hostAssembly))];
 
-      var looking = new Timer(_ => LookForANewBuild(), null, LookEvery, LookEvery);
-      lifetime.OnTermination(() => looking.Dispose());
+#pragma warning disable CA2000 //review: OnTermination disposes the timer that checks for tools builds when Rider ends the shell lifetime.
+      lifetime.OnTermination(new Timer(_ => LookForANewBuild(), null, LookEvery, LookEvery));
+#pragma warning restore CA2000
    }
 
    /// <summary>

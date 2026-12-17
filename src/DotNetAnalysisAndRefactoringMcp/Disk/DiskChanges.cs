@@ -56,7 +56,7 @@ public sealed class DiskChanges : IDisposable
    {
       var isNew = _watched.Locked(it =>
       {
-         if(!Directory.Exists(root) || it.Roots.Any(x => Covers(x, root)))
+         if(it.Disposed || !Directory.Exists(root) || it.Roots.Any(x => Covers(x, root)))
             return false;
 
          it.Roots.Add(root);
@@ -65,14 +65,13 @@ public sealed class DiskChanges : IDisposable
       if(!isNew)
          return;
 
+      FileSystemWatcher? watcher = null;
       try
       {
-         var watcher = new FileSystemWatcher(root)
-                       {
-                          IncludeSubdirectories = true,
-                          NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                          InternalBufferSize = 64 * 1024,
-                       };
+         watcher = new FileSystemWatcher(root);
+         watcher.IncludeSubdirectories = true;
+         watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
+         watcher.InternalBufferSize = 64 * 1024;
          // Watcher events arrive on a runtime thread where an unhandled exception terminates Rider's backend.
          watcher.Changed += (_, e) => Safely(() => Add(root, e.FullPath));
          watcher.Created += (_, e) => Safely(() => Add(root, e.FullPath));
@@ -85,12 +84,17 @@ public sealed class DiskChanges : IDisposable
          watcher.Error += (_, e) => Safely(() => Overflow(e.GetException()));
          watcher.EnableRaisingEvents = true;
 
-         _watched.Locked(it => it.Watchers.Add(watcher));
+         if(_watched.Locked(it => it.TryKeep(watcher)))
+            watcher = null;
       }
       catch(Exception exception)
       {
          // Not retried: each root is watched once (backlog). The log says what it costs.
          Log.Warn(exception, ExceptionOrigin.Algorithmic, $"DotNetAnalysisAndRefactoringMcp cannot watch '{root}'; only files named by a call will be checked");
+      }
+      finally
+      {
+         watcher?.Dispose();
       }
    }
 
@@ -113,6 +117,7 @@ public sealed class DiskChanges : IDisposable
    {
       _watched.Locked(it =>
       {
+         it.Disposed = true;
          foreach(var watcher in it.Watchers)
             watcher.Dispose();
 
@@ -180,6 +185,15 @@ public sealed class DiskChanges : IDisposable
       public readonly List<string> Roots = [];
       public readonly HashSet<string> Paths = new(StringComparer.Ordinal);
       public bool Overflowed;
+      public bool Disposed;
+
+      /// <summary>The solution can close while a watcher starts on a background thread.</summary>
+      public bool TryKeep(FileSystemWatcher watcher)
+      {
+         if(Disposed) return false;
+         Watchers.Add(watcher);
+         return true;
+      }
    }
 }
 
