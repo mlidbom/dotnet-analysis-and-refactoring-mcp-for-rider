@@ -9,6 +9,7 @@ using JetBrains.Lifetimes;
 using JetBrains.Util;
 using Newtonsoft.Json.Linq;
 using DotNetAnalysisAndRefactoringMcp.Swapping;
+using DotNetAnalysisAndRefactoringMcp.Threading;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 
 namespace DotNetAnalysisAndRefactoringMcp;
@@ -18,7 +19,9 @@ public class McpShellComponent : IDisposable
 {
    const int DefaultPort = 23751;
    const int MaxPortAttempts = 10;
-   McpHttpServer _server;
+   readonly ICriticalSection _serverChanges = new CriticalSection();
+   volatile McpHttpServer _server;
+   bool _disposed;
    readonly ILogger _logger;
    readonly SwappableTools _swappableTools;
    readonly int _primaryPort;
@@ -36,11 +39,9 @@ public class McpShellComponent : IDisposable
       for(var attempt = 0; attempt < MaxPortAttempts; attempt++)
       {
          var tryPort = basePort + attempt;
-         var tryServer = new McpHttpServer(tryPort, basePort, logger, swappableTools);
          try
          {
-            tryServer.Start();
-            _server = tryServer;
+            StartServer(tryPort);
 
             if(_server.IsPrimary)
                _logger.Info($"MCP primary server started on port {tryPort}");
@@ -56,7 +57,6 @@ public class McpShellComponent : IDisposable
          catch(HttpListenerException ex)
          {
             // The port is taken, by another Rider's server or anything else: the next one is tried.
-            tryServer.Stop();
             if(attempt == MaxPortAttempts - 1)
                _logger.Error(ex, $"Failed to bind any port in range {basePort}-{tryPort} for MCP server");
             else
@@ -69,6 +69,25 @@ public class McpShellComponent : IDisposable
       lifetime.OnTermination(this);
    }
 
+   void StartServer(int port)
+   {
+      var previous = _server;
+      var server = new McpHttpServer(port, _primaryPort, _logger, _swappableTools);
+      try
+      {
+         server.Start();
+         previous?.TransferRegistrationsTo(server);
+         _server = server;
+      }
+      catch
+      {
+         server.Dispose();
+         throw;
+      }
+
+      previous?.Dispose();
+   }
+
    /// <summary>The tools build served changed: <see cref="McpHttpServer.ToolsSwapped"/>.</summary>
    void OnToolsSwapped() => _server?.ToolsSwapped();
 
@@ -78,30 +97,32 @@ public class McpShellComponent : IDisposable
 
    public void Dispose()
    {
-      _server?.Stop();
+      _serverChanges.Locked(() => _disposed = true);
+      _server?.Dispose();
       _logger.Info("MCP server stopped");
    }
 
    void WatchdogPing()
    {
-      if(_server == null) return;
+      var server = _server;
+      if(server == null) return;
 
       // For peers: check if the primary is still alive; if not, try to take over
-      if(!_server.IsPrimary)
+      if(!server.IsPrimary)
       {
-         TryPromoteToPrimary();
+         TryPromoteToPrimary(server);
          return;
       }
 
       // For primary: verify own listener is responsive
       try
       {
-         PingServer(_server.Port);
+         PingServer(server.Port);
       }
       catch(Exception ex) when(ex is WebException or IOException)
       {
          _logger.Warn($"MCP server health check failed: {ex.Message} — triggering restart");
-         _server.Restart();
+         server.Restart();
       }
    }
 
@@ -122,7 +143,7 @@ public class McpShellComponent : IDisposable
    /// For peer instances: checks if the primary port is available and attempts
    /// to take it over, becoming the new primary.
    /// </summary>
-   void TryPromoteToPrimary()
+   void TryPromoteToPrimary(McpHttpServer peer)
    {
       try
       {
@@ -135,26 +156,12 @@ public class McpShellComponent : IDisposable
          // Primary is unreachable — try to take over
          _logger.Info($"Primary on port {_primaryPort} is unreachable — attempting to take over");
 
-         try
+         _serverChanges.Locked(() =>
          {
-            var newServer = new McpHttpServer(_primaryPort, _primaryPort, _logger, _swappableTools);
-            newServer.Start();
-
-            // Transfer all solution registrations from old server to new server
-            var oldServer = _server;
-            oldServer.TransferRegistrationsTo(newServer);
-
-            _server = newServer;
-
-            oldServer.Stop();
-
-            _logger.Info($"Promoted to primary on port {_primaryPort} (was peer on {oldServer.Port})");
-         }
-         catch(Exception ex)
-         {
-            // This Rider stays a peer, and the watchdog tries again in 30 s.
-            ToolFailure.Logged(ex, $"taking over the primary port {_primaryPort}");
-         }
+            if(_disposed || _server != peer) return;
+            StartServer(_primaryPort);
+            _logger.Info($"Promoted to primary on port {_primaryPort} (was peer on {peer.Port})");
+         });
       }
    }
 

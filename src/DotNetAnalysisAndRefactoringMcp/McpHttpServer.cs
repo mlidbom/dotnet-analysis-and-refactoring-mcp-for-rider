@@ -22,16 +22,16 @@ namespace DotNetAnalysisAndRefactoringMcp;
 ///   Only what must outlive a tools build is here, so that a change to the protocol is a deploy and not a Rider
 ///   restart: see "The host stays minimal" in the rule on developing the plugin.
 /// </remarks>
-public class McpHttpServer
+public class McpHttpServer : IDisposable
 {
+   readonly ICriticalSection _listenerChanges = new CriticalSection();
    volatile HttpListener _listener;
+   volatile bool _disposed;
    readonly ILogger _logger;
    readonly SwappableTools _swappableTools;
    readonly IThreadShared<Registrations> _registrations = ThreadShared.New(new Registrations());
    readonly string _sessionId;
    readonly IThreadShared<List<ServerEventStream>> _eventStreams = ThreadShared.New(new List<ServerEventStream>());
-   Thread _listenerThread;
-   volatile bool _running;
 
    public McpHttpServer(int port, int primaryPort, ILogger logger, SwappableTools swappableTools)
    {
@@ -40,8 +40,6 @@ public class McpHttpServer
       _logger = logger;
       _swappableTools = swappableTools;
       _sessionId = Guid.NewGuid().ToString("N");
-      _listener = new HttpListener();
-      _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
    }
 
    /// <inheritdoc cref="IMcpServer.Port"/>
@@ -106,62 +104,72 @@ public class McpHttpServer
       _logger.Info($"Told {told} of {streams.Count} MCP clients with an event stream open that the tool list changed");
    }
 
-   public void Start()
+   /// <summary>Starts accepting requests on <see cref="Port"/>.</summary>
+   public void Start() => _listenerChanges.Locked(() =>
    {
-      _running = true;
-      _listener.Start();
-      _listenerThread = new Thread(ListenLoop)
-                        {
-                           IsBackground = true,
-                           Name = "DotNetAnalysisAndRefactoringMcp-HttpListener"
-                        };
-      _listenerThread.Start();
+      if(_disposed) throw new ObjectDisposedException(nameof(McpHttpServer));
+      StartListening();
+   });
+
+   void StartListening()
+   {
+      var listener = OpenListener();
+      _listener = listener;
+      new Thread(() => ListenLoop(listener))
+      {
+         IsBackground = true,
+         Name = "DotNetAnalysisAndRefactoringMcp-HttpListener"
+      }.Start();
       _logger.Info($"MCP server listening on http://127.0.0.1:{Port}/");
    }
 
    /// <remarks>
-   ///   <c>Close</c>, not <c>Stop</c>: a listener whose <c>Start</c> failed, as when probing for a free port, is disposed
-   ///   already, and <c>Stop</c> then throws <c>ObjectDisposedException</c>. <c>Close</c> threw in no state measured on
-   ///   .NET 10 (2026-11-15): after a failed start, twice over, after a stop.
+   ///   A failed <see cref="HttpListener.Start"/> can already have disposed the listener. On .NET 10
+   ///   <see cref="HttpListener.Close"/> works in both states, while <see cref="HttpListener.Stop"/> then throws.
    /// </remarks>
-   public void Stop()
+   HttpListener OpenListener()
    {
-      _running = false;
-      _listener.Close();
+      var listener = new HttpListener();
+      try
+      {
+         listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+         listener.Start();
+         return listener;
+      }
+      catch
+      {
+         listener.Close();
+         throw;
+      }
    }
 
+   /// <summary>Closes the listener permanently, including when a restart is queued.</summary>
+   public void Dispose()
+   {
+      _listenerChanges.Locked(() => _disposed = true);
+      _listener?.Close();
+   }
+
+   /// <inheritdoc cref="Dispose"/>
+   public void Stop() => Dispose();
+
+   bool IsCurrent(HttpListener listener) => !_disposed && listener == _listener;
+
+   /// <inheritdoc cref="IMcpServer.Restart"/>
    public void Restart()
    {
       ThreadPool.QueueUserWorkItem(_ =>
       {
          try
          {
-            _logger.Info("Restarting MCP HTTP listener...");
-
-            // Signal the listen loop to stop and tear down the old listener (Close: see Stop)
-            _running = false;
-            _listener.Close();
-
-            // Wait for the old listener thread to actually exit (avoids two threads
-            // calling GetContext on the same listener after _running goes back to true)
-            var oldThread = _listenerThread;
-            if(oldThread != null && oldThread.IsAlive)
-               oldThread.Join(TimeSpan.FromSeconds(5));
-
-            var newListener = new HttpListener();
-            newListener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-            newListener.Start();
-            _listener = newListener;
-            _running = true;
-
-            _listenerThread = new Thread(ListenLoop)
-                              {
-                                 IsBackground = true,
-                                 Name = "DotNetAnalysisAndRefactoringMcp-HttpListener"
-                              };
-            _listenerThread.Start();
-
-            _logger.Info($"MCP HTTP listener restarted on port {Port}");
+            _listenerChanges.Locked(() =>
+            {
+               if(_disposed) return;
+               var previous = _listener;
+               _listener = null;
+               previous?.Close();
+               StartListening();
+            });
          }
          catch(Exception ex)
          {
@@ -192,38 +200,38 @@ public class McpHttpServer
       }
    }
 
-   void ListenLoop()
+   /// <summary>Accepts only on its own listener. A restart has a listener and a thread of its own.</summary>
+   void ListenLoop(HttpListener listener)
    {
       int consecutiveErrors = 0;
 
-      while(_running)
+      while(IsCurrent(listener))
       {
          try
          {
-            var context = _listener.GetContext();
+            var context = listener.GetContext();
             consecutiveErrors = 0;
             ThreadPool.QueueUserWorkItem(_ => HandleRequest(context));
          }
-         catch(HttpListenerException) when(!_running)
+         catch(HttpListenerException) when(!IsCurrent(listener))
          {
             break;
          }
-         catch(ObjectDisposedException) when(!_running)
+         catch(ObjectDisposedException) when(!IsCurrent(listener))
          {
             break;
          }
          catch(Exception ex)
          {
-            if(!_running) break;
-
             consecutiveErrors++;
             ToolFailure.Logged(ex, $"accepting an HTTP connection ({consecutiveErrors} failures in a row)");
 
             if(consecutiveErrors >= 3)
             {
                _logger.Warn("HttpListener appears broken — attempting in-place recovery");
-               if(TryRecoverListener())
+               if(TryRecoverListener(listener) is { } recovered)
                {
+                  listener = recovered;
                   consecutiveErrors = 0;
                } else
                {
@@ -240,28 +248,27 @@ public class McpHttpServer
    }
 
    /// <summary>
-   /// Attempts to recreate the HttpListener in-place when it enters an unrecoverable state.
-   /// Called from the listen loop after consecutive failures.
+   /// Tries to replace the listener on the accepting thread after consecutive failures.
+   /// Gives way to a restart or shutdown during the wait.
    /// </summary>
-   bool TryRecoverListener()
+   HttpListener TryRecoverListener(HttpListener failed)
    {
       try
       {
-         _listener.Close(); // see Stop
+         failed.Close();
          Thread.Sleep(500);
-
-         var newListener = new HttpListener();
-         newListener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-         newListener.Start();
-         _listener = newListener;
-
-         _logger.Info($"HttpListener recovered on port {Port}");
-         return true;
+         return _listenerChanges.Locked(() =>
+         {
+            if(!IsCurrent(failed)) return null;
+            _listener = OpenListener();
+            _logger.Info($"HttpListener recovered on port {Port}");
+            return _listener;
+         });
       }
       catch(Exception ex)
       {
          ToolFailure.Logged(ex, "recovering the HttpListener");
-         return false;
+         return null;
       }
    }
 
@@ -436,7 +443,7 @@ public class McpHttpServer
             _eventStreams.Locked(it => it.Add(stream));
 
             // Keep-alive loop until server stops or client disconnects
-            while(_running)
+            while(!_disposed && _listener != null)
             {
                Thread.Sleep(15000);
                if(!stream.TrySend(": keepalive\n\n"))
