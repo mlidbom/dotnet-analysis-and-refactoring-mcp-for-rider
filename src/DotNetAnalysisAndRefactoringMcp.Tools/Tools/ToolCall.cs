@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
+using DotNetAnalysisAndRefactoringMcp.Serving;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 using DotNetAnalysisAndRefactoringMcp.Tools.Json;
 using JetBrains.Application.Threading;
@@ -33,6 +34,9 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
    /// <summary>How long ReSharper's indexing of the files a change touched may take before the call begins anyway.</summary>
    static readonly TimeSpan HowLongIndexingAChangeMayTake = TimeSpan.FromSeconds(1);
+
+   /// <summary>How long a read waits for Rider's source generators to catch up with a change before it begins anyway, with a note.</summary>
+   static readonly TimeSpan HowLongSourceGeneratorsMayTake = TimeSpan.FromSeconds(2);
 
    static readonly ILogger Log = Logger.GetLogger<ToolCall>();
 
@@ -180,6 +184,8 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var indexingAsTheWorkBegan = edits
                                       ? await record.TimedAsync(ToolCallStep.Indexing, () => readiness.UntilIndexed(_indexing)).ConfigureAwait(false)
                                       : await record.TimedAsync(ToolCallStep.Indexing, () => IndexingAsTheWorkBegins(lifetime)).ConfigureAwait(false);
+      var sourceGeneratorsBehind = !edits && !await record.TimedAsync(ToolCallStep.Indexing, () => SourceGeneratorReadiness.CaughtUpWithin(_solution.Solution, HowLongSourceGeneratorsMayTake, lifetime))
+                                                             .ConfigureAwait(false);
       if(indexingAsTheWorkBegan && JsonFormat.IsAskedFor(arguments))
          return record.Answered(new { error = "The solution is still loading or being indexed, so the answer could miss symbols. Ask again when GET /health says indexing is false." });
 
@@ -192,7 +198,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record).ConfigureAwait(false);
       afterSave?.Invoke(saved);
 
-      return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, saved)], JsonFormat.IsAskedFor(arguments));
+      return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, saved)], JsonFormat.IsAskedFor(arguments));
    }
 
    /// <summary>
@@ -279,7 +285,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       return $"Refused: {_tool.Name} edits Rider's copy of files and saves it.\n" + string.Join("\n", reasons);
    }
 
-   List<string> Notes(DiskReport disk, IReadOnlyList<string> requested, bool indexingAsTheWorkBegan, SavedEdit saved)
+   List<string> Notes(DiskReport disk, IReadOnlyList<string> requested, bool indexingAsTheWorkBegan, bool sourceGeneratorsBehind, SavedEdit saved)
    {
       var notes = new List<string>();
       if(disk.Stale.Count > 0)
@@ -307,6 +313,10 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
       if(indexingAsTheWorkBegan)
          notes.Add("(index still building — results may be incomplete)");
+
+      if(sourceGeneratorsBehind)
+         notes.Add("note: Rider's source generators haven't caught up with the latest changes, so code they generate, such as "
+                 + "an Avalonia view's InitializeComponent, may be missing or reported unresolved: ask again in half a minute");
 
       if(CorruptedCaches.In(_solution.Solution))
          notes.Add(CorruptedCaches.Warning);

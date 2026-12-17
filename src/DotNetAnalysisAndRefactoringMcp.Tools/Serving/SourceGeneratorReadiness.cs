@@ -1,5 +1,8 @@
 #nullable enable
+using System;
 using System.Linq;
+using System.Threading.Tasks;
+using JetBrains.Lifetimes;
 using JetBrains.Application.Threading;
 using JetBrains.ProjectModel;
 using JetBrains.ProjectModel.Impl;
@@ -22,6 +25,29 @@ static class SourceGeneratorReadiness
       solution.Locks.TryExecuteWithReadLock(() => ready = ReadUnderLock(solution));
       return ready;
    }
+
+   /// <summary>
+   ///   Whether Rider's source generators are up to date with <paramref name="solution"/>, or it has none, within
+   ///   <paramref name="howLong"/>: until then a read may find code they generate for a new file missing, such as an
+   ///   Avalonia view's <c>InitializeComponent</c>.
+   /// </summary>
+   /// <remarks>
+   ///   On 2026-12-17 <c>get_diagnostics</c> of an Avalonia view just added, in the standalone primary's private Rider, gave
+   ///   "Cannot resolve symbol 'InitializeComponent'" before and right after a <c>reload_projects</c>, and nothing 25
+   ///   seconds later: the build had them.
+   /// </remarks>
+   public static async Task<bool> CaughtUpWithin(ISolution solution, TimeSpan howLong, Lifetime lifetime)
+   {
+      var deadline = DateTime.UtcNow + howLong;
+      while(Of(solution) == false)
+      {
+         if(DateTime.UtcNow >= deadline) return false;
+         await Task.Delay(BetweenChecks, lifetime).ConfigureAwait(false);
+      }
+      return true;
+   }
+
+   static readonly TimeSpan BetweenChecks = TimeSpan.FromMilliseconds(50);
 
    static bool? ReadUnderLock(ISolution solution)
    {

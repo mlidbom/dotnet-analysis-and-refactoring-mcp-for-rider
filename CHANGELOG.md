@@ -80,6 +80,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- A read waits up to 2 seconds for Rider's source generators to catch up with a change, and otherwise notes that code
+  they generate, such as an Avalonia view's `InitializeComponent`, may be missing or reported unresolved. A new view's
+  `InitializeComponent` was reported unresolved with nothing saying why
 - The standalone primary's answer to a call Rider hadn't answered by its deadline says, when the call waited half of
   it or more for the private Rider to open its solution, how long that took, that the solution is open now, and to
   retry now. It said to retry in a minute
