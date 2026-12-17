@@ -1405,14 +1405,14 @@ backend.
 - **Not:** reading snapshots in the primary's own process through `JetBrains.DotTrace.Dal`, which needs JetBrains'
   component container.
 
-## Warnings: the rules off until fixed (under way)
+## Warnings: the rules off until fixed (done)
 
-Royder builds at `latest-all` since 2026-12-09 (CLAUDE.md, "Warnings"). The rules that still had warnings then, 603 in
-38 rules, are off in `.editorconfig`'s list headed OFF ONLY UNTIL FIXED, each with its count. A haigent at a time, on a
-place machine-manager gives, fixes one rule, or a few small ones, deletes their lines, and leaves `warnings` at 0.
+Royder builds at `latest-all` since 2026-12-09 (CLAUDE.md, "Warnings"). The temporary exceptions for the 603 warnings
+across 38 rules went from `.editorconfig` as the warnings were fixed or Magnus decided against a rule. The last to go
+were the host's on 2026-12-17.
 
 - **Done on 2026-12-09, outside the host: the disposal and async rules,** CA2000, CA2213, CA1001, CA2016, CA2027,
-  CA1849 and CA1068. For the host's batch: no `dispose_ownership_transfer_*` settings, the analyzer doesn't see a
+  CA1849 and CA1068. No `dispose_ownership_transfer_*` settings. The analyzer doesn't see a
   disposal inside a lambda, and CA1001's `excluded_type_names_with_derived_types` filters by the field's type, not by
   its owner's. A local handed to a constructor or a method is a warning unless it is set to null right after, in a
   `try` whose `finally` disposes of it: `SandboxTurn.TryToTake` does so; a suppression says why where that can't be.
@@ -1435,7 +1435,6 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   the helpers. By hand: `using System;` in two of the tools' files, which have no implicit usings. CA1308's
   `ToLowerInvariant`s were all for ignoring case: an agent's word for an argument goes through `EnumArgument.ValueOf`.
   The one suppression: CA2249 in `SolutionLocation.HasPathSegment`, a file both the tools and the primary compile.
-  For the host's batch: its CA1305 is the same kind of fix.
 - **Done on 2026-12-09: CA1031, 13,** by the code standard "Don't code defensively". Ten boundaries that report the
   failure keep their catch-all, each with a `#pragma` scoped to it whose `//review:` says which boundary and where the
   failure goes: `LocalSolution.Call` (the tool's error, as MCP has a tool report one), `LocalSolution.Health` twice
@@ -1449,8 +1448,7 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   now only a `WebException`, the peer not answering, and any other failure is `healthFailed` (royder-agent-rep agreed).
   CA1031 flagged no catch-all with a `when` filter that names its exception, such as `SkippedElements.Guard`'s
   `catch(Exception exception) when(exception is not OperationCanceledException)`, only those that name none: 0
-  warnings doesn't mean every general catch was looked at. For the host's batch: `McpHttpServer.ListenLoop` already
-  narrows its listener's close as `PrivateRiderBasePort.Answering` now does.
+  warnings doesn't mean every general catch was looked at.
 - **Done on 2026-12-09, outside the host: the collections and the small rules, 71,** CA1002, CA2227, CA1819, CA1851,
   CA1834, CA1829, CA1725, CA1051, CA1861, CA2234, CA1869, CA1065, CA5394 and CA5392 (haigent
   `royder-collections-and-small-rules`). What took judgment:
@@ -1516,14 +1514,24 @@ place machine-manager gives, fixes one rule, or a few small ones, deletes their 
   - **`royder-doc-comment-warnings`:** done, above. After its merge, one primary package
     for both haigents' changes to the primary, none of which a caller sees, and the deploy of 6b4448f's tools change,
     which its specification run covers.
-  - **The host's batch,** with its next change: CA1031, CA1051, CA2000, CA1001, CA1305, CA1861, CA2213, CA2234.
+- **Done on 2026-12-17, the host's 28 warnings across eight rules.** The count before the fixes included three
+  warnings for disposables leaving scope, one more than the comment in `.editorconfig` listed.
+  - **Disposal.** The shell disposes its HTTP server when it closes or promotes a peer. A queued restart or recovery
+    can no longer reopen the port after disposal. A watcher that fails to start or finishes starting after the
+    solution closes is disposed on the starting thread. Rider's lifetimes already dispose the two timers and the
+    solution's `DiskChanges`. Each registration has a local exception explaining it.
+  - **General catches.** Of 17 findings, 13 report the failure to the caller or log it at a callback or thread
+    boundary. The watchdog reports failed takeovers. The silent catch around reporting a lost watcher event is gone.
+    On .NET 10 a disconnected event stream threw `HttpListenerException`, and shutdown threw
+    `ObjectDisposedException`. Closing the response succeeded in both cases. Other failures reach the request handler.
+  - **The other six warnings** concerned the disk sync's three fields, the host hash, failure text and the watchdog.
+    The disk sync's shared state uses properties, the host hash uses invariant hexadecimal,
+    the line breaks for failure text are shared and the watchdog passes a `Uri`.
 - **Central package management,** a `Directory.Packages.props`, so that every sproj resolves each Compze package at one
   version. The sprojs that reference Compze name its versions themselves, and the `upgrading-compze-packages` skill
   raises every Compze line of every `Directory.Packages.props` together: until then each sproj's versions are raised
   by hand.
   Transitive pinning with it is Magnus's to decide: recommend it then. With the next haigent that upgrades Compze.
-- **The host's own section, 28 warnings,** waits for the next host change, which needs a Rider restart anyway: one
-  batch then, and the section goes.
 
 ## Windows-only code behind interfaces, with Cloyt's
 
