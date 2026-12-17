@@ -214,6 +214,8 @@ def verify(args):
         # The primary's private Rider takes the everyday Rider's global settings from the APPDATA it runs with.
         environment = dict(os.environ, APPDATA=str(everyday_settings(lab / "appdata", args.rider)))
         (first / "SettingsProbe.cs").write_text("namespace Consumers;\npublic class SettingsProbe\n{\n   int unused_field;\n}\n")
+    if args.check_dialog:
+        environment = dict(environment or os.environ, ROYDER_SHOW_DIALOG_FOR_SPECIFICATIONS="true")
     logs = []
     def serve(settings, name):
         logs.append((lab / name).open("w", encoding="utf8"))
@@ -384,6 +386,20 @@ def verify(args):
             assert listing() == {fewer}, listing()
             closed(fewer)
             print("PASS: the primary opens the solution that lists a file's project, or the one the repository names", flush=True)
+            return lab
+        if args.check_dialog:
+            generated(first)
+            run, pid = generation()
+            log = run / "log/idea.log"
+            wait_until(lambda: "Royder save prompt returned Cancel = true" in log.read_text(encoding="utf-8", errors="replace"),
+                       15, "the private Rider's modal save prompt to return Cancel")
+            message = "Cancelling modal dialog [Royder save prompt] Cannot save the following file Caller.cs could not be written"
+            assert message in log.read_text(encoding="utf-8", errors="replace"), log
+            generated(second)
+            assert closed(second / SOLUTION).startswith("Closed")
+            generated(first)
+            assert generation() == (run, pid)
+            print("PASS: the private Rider logged the modal prompt, returned Cancel and continued serving both worktrees", flush=True)
             return lab
         if args.check_timeout:
             source = first / SOURCE
@@ -599,6 +615,7 @@ if __name__ == "__main__":
     parser.add_argument("--catalog", type=Path, help="Previously captured catalog for this exact package build")
     parser.add_argument("--check-replacement", action="store_true", help="Immediately reuse an externally removed worktree path")
     parser.add_argument("--check-idle", action="store_true", help="Wait for the final idle solution and JVM to stop")
+    parser.add_argument("--check-dialog", action="store_true", help="Show a modal save prompt and verify its text, Cancel result and continued service")
     parser.add_argument("--check-timeout", action="store_true", help="Verify a timed-out cold edit never executes, and an edit still being applied past its timeout ends with the private Rider")
     parser.add_argument("--check-solution-choice", action="store_true", help="Verify which of several solutions in one folder is opened for a file: by its project, or as the repository names")
     parser.add_argument("--check-solution-edit", action="store_true", help="Verify a project added to an open solution's file joins the others")
