@@ -30,6 +30,7 @@ sealed class Rescans(ISolution solution, IShellLocks locks, Lifetime lifetime, T
    static readonly ILogger Log = Logger.GetLogger<Rescans>();
 
    static readonly TimeSpan RefreshTimeout = TimeSpan.FromSeconds(5);
+   static readonly TimeSpan BetweenRescans = TimeSpan.FromSeconds(1);
 
    readonly ISolution _solution = solution;
    readonly IShellLocks _locks = locks;
@@ -42,6 +43,13 @@ sealed class Rescans(ISolution solution, IShellLocks locks, Lifetime lifetime, T
    /// </summary>
    public bool AllStillUnanswered =>
       _requests.TryPeek(out var first) && first.SinceSent.Elapsed >= RefreshTimeout && _requests.All(it => !it.Answer.IsCompleted);
+
+   /// <summary>Keep asking until the frontend answers in time or the call stops waiting.</summary>
+   public async Task UntilAnswered(IReadOnlyCollection<string> paths, Lifetime waiting)
+   {
+      while(await Request(paths).ConfigureAwait(false) == Rescan.Unanswered)
+         await Task.Delay(BetweenRescans, waiting).ConfigureAwait(false);
+   }
 
    /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and waits for its answer, up to <see cref="RefreshTimeout"/>.</summary>
    public async Task<Rescan> Request(IReadOnlyCollection<string> paths)

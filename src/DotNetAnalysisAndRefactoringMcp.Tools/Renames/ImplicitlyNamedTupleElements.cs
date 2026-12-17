@@ -1,8 +1,6 @@
 #nullable enable
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.DocumentModel;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
@@ -52,7 +50,7 @@ sealed class ImplicitlyNamedTupleElements
    {
       var skipped = new SkippedElements();
       List<ImplicitlyNamedTupleElement> elements = [];
-      foreach(var sourceFile in solution.GetPsiServices().WordIndex.GetFilesContainingAllSubwords(oldName).Where(it => it.IsValid()))
+      foreach(var sourceFile in OldName.CandidateFiles(solution, oldName))
          skipped.Guard(() => sourceFile.GetLocation().Name, () => elements.AddRange(In(sourceFile, oldName)));
       return new(elements, SolutionRoot.Of(solution), skipped);
    }
@@ -106,8 +104,8 @@ sealed class ImplicitlyNamedTupleElements
    /// </summary>
    static IEnumerable<int> PlacesThatCanEndATupleElement(string text, string name)
    {
-      for(var index = text.IndexOf(name, StringComparison.Ordinal); index >= 0; index = text.IndexOf(name, index + name.Length, StringComparison.Ordinal))
-         if((index == 0 || !IsPartOfAName(text[index - 1])) && TheElementCanEndAt(index + name.Length))
+      foreach(var index in OldName.Occurrences(text, name))
+         if(TheElementCanEndAt(index + name.Length))
             yield return index;
 
       bool TheElementCanEndAt(int end)
@@ -116,6 +114,4 @@ sealed class ImplicitlyNamedTupleElements
          return end < text.Length && text[end] is ',' or ')';
       }
    }
-
-   static bool IsPartOfAName(char character) => char.IsLetterOrDigit(character) || character == '_';
 }

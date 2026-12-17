@@ -46,7 +46,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       "reads it, with the code that reads it. " +
       "Provide either a symbolName (e.g. 'MyClass' or 'Namespace.MyClass') or a file path with position " +
       "(line/column), plus the required 'newName'. Returns any conflicts the refactoring detected, and the files it " +
-      "changed, saved before it answers. Set 'dryRun' to true to preview conflicts and affected files WITHOUT " +
+      "changed, saved before it answers. A rename or preview warns of unresolved code usages of the old name to check by hand. " +
+      "Set 'dryRun' to true to preview conflicts and affected files WITHOUT " +
       "modifying any code or renaming any file. A rename with an error conflict, such as a usage ReSharper can't " +
       "update correctly, is not applied unless 'applyDespiteConflicts' is true. " +
       $"Pass 1 to {RenameBatch.MaximumSize} items in 'renames' for a batch. Use positions and symbolNames from before the first edit. " +
@@ -192,12 +193,12 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       }
 
       // A dry run's transaction rolled back as it ended; a real rename's committed.
-      if(request.IsADryRun) return outcome.Previewed();
+      if(request.IsADryRun) return outcome.Previewed(UsagesLeftBehind.InCode(_solution, request));
       if(!renamedTheCode) return outcome.NotCompleted();
       var files = workflow.RenameTheFiles();
       if(followFile != null)
          foreach(var file in files.Renamed) followFile(file);
-      return outcome.Applied(files, CrefsLeftBehind.After(_solution, request.OldName));
+      return outcome.Applied(files, CrefsLeftBehind.After(_solution, request.OldName), UsagesLeftBehind.InCode(_solution, request));
 
       // The answer of a rename that predicts its files (IHeadlessRename.PredictTheFiles), to a preview or for an error
       // conflict, given before it runs: its transaction, which changed nothing, has nothing to roll back. Null for one
@@ -206,7 +207,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       {
          if(workflow.PredictTheFiles() is not {} predicted) return null;
          var predictedOutcome = new RenameOutcome(request, workflow.ReadTheConflicts(), predicted, SolutionRoot.Of(_solution));
-         return request.IsADryRun ? predictedOutcome.Previewed()
+         return request.IsADryRun ? predictedOutcome.Previewed(UsagesLeftBehind.InCode(_solution, request))
               : predictedOutcome.IsRefused ? predictedOutcome.Refused()
               : null;
       }

@@ -80,9 +80,19 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` now warns about unresolved usages of the old name in code, both in previews and after a
+  rename. Check the listed files and lines to see which usages belong to the renamed symbol. The warning
+  lists up to ten lines and says if the search ran out of time.
+
+- Calls now wait for Rider to reload and index changed NuGet restore outputs, project files,
+  `Directory.Build.props` and `Directory.Packages.props`. A rename could miss callers that had just gained
+  a transitive reference. A read that runs out of time warns of possibly missing references. An edit that
+  cannot start in time is cancelled before it begins.
+
 - Royder's private Rider cancels and logs modal prompts such as "Cannot Save Files", which could block every
   worktree. If its frontend answers no rescan while an edit waits to begin, Royder cancels the edit and ends that
   Rider. The next call opens the worktree again, cold. In a desktop Rider the answer suggests checking for a dialog.
+
 - A read waits up to 2 seconds for Rider's source generators to catch up with a change, and otherwise notes that code
   they generate, such as an Avalonia view's `InitializeComponent`, may be missing or reported unresolved. A new view's
   `InitializeComponent` was reported unresolved with nothing saying why

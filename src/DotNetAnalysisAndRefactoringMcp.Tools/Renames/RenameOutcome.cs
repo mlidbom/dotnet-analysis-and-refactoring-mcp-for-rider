@@ -78,12 +78,13 @@ sealed class RenameOutcome
    /// <summary>
    ///   The answer for a rename that was applied: the files it changed, each at its path after the renames of
    ///   <paramref name="files"/>, a warning for each of those Rider refused to rename, the
-   ///   <paramref name="crefsLeftBehind"/>, and the tuple elements' names it wrote out.
+   ///   <paramref name="crefsLeftBehind"/>, the <paramref name="unresolvedUsages"/> in code, and the tuple elements' names it wrote out.
    /// </summary>
-   public string Applied(FilesNamedAfterTheRenamedTypes files, CrefsLeftBehind crefsLeftBehind) =>
+   public string Applied(FilesNamedAfterTheRenamedTypes files, CrefsLeftBehind crefsLeftBehind, IEnumerable<string> unresolvedUsages) =>
       string.Join("\n", [Text($"Renamed {_request}.", "Changed", files.Renamed),
                          .. files.NotRenamed.Select(it => it.LineIn(_root)),
                          .. crefsLeftBehind.Lines(),
+                         .. unresolvedUsages,
                          .. _tupleElementNamesWrittenOut]);
 
    /// <summary>The answer for a rename ReSharper's refactoring reported failing: what it changed nonetheless.</summary>
@@ -93,11 +94,12 @@ sealed class RenameOutcome
    ///   The answer for a dry run: what the rename would change, found by a run that was rolled back or predicted without
    ///   one, and, with an error conflict, that the rename itself would be <see cref="Refused"/>.
    /// </summary>
-   public string Previewed() =>
+   public string Previewed(IEnumerable<string> unresolvedUsages) =>
       string.Join("\n", [Text($"Would rename {_request}: a dry run, which changed nothing and renamed no file."
                             + (_conflicts.HasAnError ? " For the error conflict, the rename would be refused unless applyDespiteConflicts is true." : ""),
                               "Would change",
                               []),
+                         .. unresolvedUsages,
                          .. _tupleElementNamesWrittenOut]);
 
    /// <summary>The answer for a rename that <see cref="IsRefused"/>: rolled back, or refused before it ran.</summary>

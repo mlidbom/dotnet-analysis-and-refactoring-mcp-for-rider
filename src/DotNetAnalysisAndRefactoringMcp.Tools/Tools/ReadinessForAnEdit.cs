@@ -4,7 +4,9 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
+using DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
+using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using Newtonsoft.Json.Linq;
 
@@ -38,8 +40,6 @@ sealed class ReadinessForAnEdit
    /// </summary>
    static readonly TimeSpan BeforeTheCallCancelsIt = TimeSpan.FromSeconds(0.5);
 
-   static readonly TimeSpan BetweenRescans = TimeSpan.FromSeconds(1);
-
    readonly ISolution _solution;
    readonly McpToolExecution _execution;
    readonly ToolCallRecord _call;
@@ -67,14 +67,32 @@ sealed class ReadinessForAnEdit
    public Task UntilTheFrontendHasAnswered(DiskReport disk) =>
       disk.UnansweredRescan.Count == 0
          ? Task.CompletedTask
-         : Until(async () =>
-                 {
-                    while(await _execution.Rescans.Request(disk.UnansweredRescan).ConfigureAwait(false) == Rescan.Unanswered)
-                       await Task.Delay(BetweenRescans, _execution.Lifetime).ConfigureAwait(false);
-                 },
+         : Until(() => _execution.Rescans.UntilAnswered(disk.UnansweredRescan, _execution.Lifetime),
                  edit: true,
                  $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them in time",
                  waitingForRescan: true);
+
+   /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
+   public async Task<bool> ProjectModelCaughtUp(bool edit)
+   {
+      var model = new ProjectModelSync(_solution, _execution, TrackedFileContent.ForThisRider(_faults.MissingTrackerMethod));
+      if(edit)
+      {
+         await Until(() => model.TakeInChanges(_execution.Lifetime), edit: true,
+                     "reloading projects after a NuGet restore or MSBuild change", waitingForRescan: true).ConfigureAwait(false);
+         return true;
+      }
+
+      using var check = Lifetime.Define(_execution.Lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModel");
+      var waiting = model.TakeInChanges(check.Lifetime);
+      if(await waiting.EndsWithin(TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+      {
+         await waiting.ConfigureAwait(false);
+         return true;
+      }
+      _ = waiting.ContinueWith(it => it.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+      return false;
+   }
 
    /// <summary>Before an edit, waits until ReSharper is done <paramref name="indexing"/> what changed. Whether it is still indexing then: never.</summary>
    public async Task<bool> UntilIndexed(Indexing indexing)

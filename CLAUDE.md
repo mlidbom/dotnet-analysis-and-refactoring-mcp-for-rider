@@ -109,6 +109,31 @@ Component breakdown:
 
 ### Disk sync (`Disk/`)
 
+Before syncing source files, `ToolCall` waits for Rider to take in MSBuild changes and NuGet restores
+(`Disk/Restores/ProjectModelSync`). Only `reload_projects`, which requests its own reload, skips this check.
+Rider reads transitive references from the caller's `project.assets.json`. On 2026-12-17 a rename missed four
+callers because Rider hadn't noticed an external restore six minutes earlier.
+
+- `ProjectInputs` uses Rider's restore output folder and four filenames per sproj, plus the sproj file and
+  `Directory.Build.props` and `Directory.Packages.props` up the directory tree. `SolutionInputs` shares paths
+  between sprojs and reuses the list between loads. `InputTimes` checks the disk times on every call, outside
+  the read lock. No subscription survives a call.
+- After a tools swap the first call checks files written since the backend started. `TrackedFileContent`
+  compares each suspect MSBuild file once with the hash Rider already holds, including shared props files
+  for which Rider has no `IProjectFile`. A match skips the reload. Rider's public `FileContentTracker.OnChange`
+  would update its state, so we bind its protected read-only comparison and disk hash once per tools build.
+  If either signature changes, log one warning and rescan. The sandbox specification
+  `When_Rider_has_already_loaded_a_changed_project_before_a_tools_swap` checks both paths and a change made
+  just before a swap that Rider still has to take in.
+- `ChangedInputs` checks Rider's marks for its own and external restores. `ProjectModelSync` asks the frontend
+  to rescan the changes, observing `ProjectsLoad` as `reload_projects` does. Rider's NuGet tracker groups
+  changes for two seconds. Its ready signal means it has requested a reload. The project model monitor reports
+  when the result is in. Ask directly only for sprojs Rider hasn't started loading, then wait for indexing and
+  check again for changes during the load. A read waits up to four seconds, then answers with a note.
+- The `diskSync` step, including the source check, took 5.2–5.3 ms median and 5.6–5.7 ms at the 90th percentile
+  in two sets of 40 warm `list_symbols_in_file` calls on 243 one-file sprojs in the sandbox (2026-12-17).
+  `When_a_restore_adds_a_transitive_reference` changes the reference graph only for an external `dotnet restore`.
+
 Agents edit files on disk while Rider is in the background, and Rider reloads them late (0.1 s to 9 s,
 measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
 
@@ -429,7 +454,8 @@ what Rider would otherwise do or wait for there, where nothing stops it:
   project's references change. On 2026-12-03 the first rename in Royder's own solution, just opened in the standalone
   primary's new profile on a busy machine, spent about 30 of its 62 s on the main thread computing them, from its
   database of 1,161 assemblies, then 16 s in a cache job of the renamed file, and ran past its caller's deadline.
-- **For an edit, Rider having taken in what changed on disk:** its frontend answering the disk sync's request to
+- **For an edit, Rider having taken in what changed on disk:** the model caught up with NuGet restores and MSBuild
+  changes (`ProjectModelSync`), its frontend answering the disk sync's request to
   rescan the changed files (`DiskReport.UnansweredRescan`; on 2026-12-02 an edit went on after an unanswered rescan
   of 683 files and hung in `MakeWritable`), and ReSharper done indexing them, which an edit waits for as long as it
   must, where a read waits a second and answers with a note.
@@ -441,7 +467,7 @@ computing with a fault for specifications (`FaultsForSpecifications`). `tests/li
 hand against a clone of Compze, times a rename right after a git checkout of thousands of files, or, with
 `sandbox run --without-caches`, the first rename in a solution opened as in a new profile.
 
-`McpToolExecution.Rescans` keeps the disk sync's requests and the retries together for the call. A reply that comes
+`McpToolExecution.Rescans` keeps the source and MSBuild rescans and their retries together for the call. A reply that comes
 after a request's five seconds still counts as a sign of life. The primary ends no Rider over a slow reply or time
 spent waiting for the backend's main thread to send a request. The sandbox specification
 `When_an_edit_waits_for_the_frontend_to_answer_a_rescan` delays every answer past the request's timeout, then
@@ -558,6 +584,17 @@ preview predicts the files (`Renames/HeadlessNamespaceRename`, 2026-12-10). A sp
 namespace as a nested namespace or a type missing, or a type listed many times, and in a namespace's rename preview as
 fewer files than declare the namespace.
 
+### Unresolved usages after a rename
+
+`UsagesLeftBehind` checks the old sname in the committed code after the rename, or the original code for a
+preview, including a namespace's prediction. A member of an unresolved type may have no resolve error and
+still have no declared element. A reference resolving to another overload or another symbol is left out.
+The WARNING gives up to ten distinct lines to check by hand. It says if the search stopped at its time
+budget of one second, checked between files and whole-word matches on Rider's main thread.
+
+`OldName` narrows the search by ReSharper's word index, as for implicit tuple elements and crefs.
+`CrefsLeftBehind` checks doc comments separately and only walks a file's tree when the text has a matching cref.
+
 ### Decompiled sources
 `DecompiledSource` calls `IMetadataTranslator.TranslateTopLevelTypeElement` with the user's `TranslatorOptions`.
 Method bodies only when `DecompilerSettings.DecompilerLegalNoticeAccepted` is set; otherwise a metadata view.
@@ -664,6 +701,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
     CrefsLeftBehind.cs                 # The crefs a rename left with the old name, which no reference resolves to code
+    OldName.cs                         # Files with the old sname by the word index and whole-word occurrences in their text
+    UsagesLeftBehind.cs                # Unresolved references to check by hand after a rename or in a preview
     ImplicitlyNamedTupleElements.cs    # Tuple elements C# names after what a rename renames: the old name Rider writes out, taken out where C# named none
     ImplicitlyNamedTupleElement.cs     # One such element, (Freezing, Boiling)'s first: whether C# names it, whether the rename wrote its name
     RenameRequest.cs                   # What the call asks: the symbol, the new name, dry run, despite conflicts
@@ -685,6 +724,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
         CaretTracker.cs                # By the caret the caller gave, which a named tuple element's rename needs
         ElementPointerTracker.cs       # By ReSharper's pointer, for a target with no declaration or caret to track
   Disk/
+    Restores/                          # ProjectModelSync checks MSBuild and NuGet inputs and waits for Rider's reload
     GitChanges.cs                      # Files changed since a git ref (for get_file_errors changedSince)
     DiskSync.cs                        # Reconcile + rescan + wait until Rider's copy matches disk, before every call
     Reconciliation.cs                  # Rider's copy of documents brought back in line with disk, Rider's own way

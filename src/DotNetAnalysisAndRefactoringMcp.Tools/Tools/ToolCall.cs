@@ -168,6 +168,8 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var arguments = _tool is IMcpExpandableTool expandable ? record.Timed(ToolCallStep.Expand, () => expandable.Expand(given)) : given;
 
       var edits = EditsFiles(arguments);
+      var modelBehind = _tool is not ReloadProjectsTool
+                     && !await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.ProjectModelCaughtUp(edits)).ConfigureAwait(false);
       var disk = await record.TimedAsync(ToolCallStep.DiskSync,
                                          () => new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState)
                                                   .Run(lifetime, execution, FileArguments.Absolute(arguments, _solution.Root), edits))
@@ -198,7 +200,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record).ConfigureAwait(false);
       afterSave?.Invoke(saved);
 
-      return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, saved)], JsonFormat.IsAskedFor(arguments));
+      return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved)], JsonFormat.IsAskedFor(arguments));
    }
 
    /// <summary>
@@ -285,7 +287,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       return $"Refused: {_tool.Name} edits Rider's copy of files and saves it.\n" + string.Join("\n", reasons);
    }
 
-   List<string> Notes(DiskReport disk, IReadOnlyList<string> requested, bool indexingAsTheWorkBegan, bool sourceGeneratorsBehind, SavedEdit saved)
+   List<string> Notes(DiskReport disk, IReadOnlyList<string> requested, bool indexingAsTheWorkBegan, bool sourceGeneratorsBehind, bool modelBehind, SavedEdit saved)
    {
       var notes = new List<string>();
       if(disk.Stale.Count > 0)
@@ -313,6 +315,9 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
       if(indexingAsTheWorkBegan)
          notes.Add("(index still building — results may be incomplete)");
+
+      if(modelBehind)
+         notes.Add("note: Rider was still loading the project model, including NuGet restores. References may be missing. Ask again once it has finished.");
 
       if(sourceGeneratorsBehind)
          notes.Add("note: Rider's source generators haven't caught up with the latest changes, so code they generate, such as "

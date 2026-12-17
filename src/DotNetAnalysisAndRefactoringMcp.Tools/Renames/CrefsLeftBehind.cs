@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.DocumentModel;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
@@ -53,7 +52,7 @@ sealed class CrefsLeftBehind
       var root = SolutionRoot.Of(solution);
       var skipped = new SkippedElements();
       List<string> places = [];
-      foreach(var sourceFile in SourceFilesWithTheWord(solution, oldName))
+      foreach(var sourceFile in OldName.CandidateFiles(solution, oldName))
          skipped.Guard(() => sourceFile.GetLocation().Name, () => places.AddRange(PlacesIn(sourceFile, oldName, root)));
       return new([.. places.Distinct()], skipped);
    }
@@ -73,14 +72,6 @@ sealed class CrefsLeftBehind
       if(_skipped.Line is {} skippedLine) yield return "Checking the crefs, " + skippedLine;
    }
 
-   /// <summary>The source files with <paramref name="word"/> in them, by ReSharper's word index, as its search for usages finds them.</summary>
-   /// <remarks>
-   ///   Until a fix the same day, it read every source file's text: on 2026-12-02 that took 116 s of Rider's main thread
-   ///   for a rename in ClaudeTooling, as Rider loaded each file from disk.
-   /// </remarks>
-   static IEnumerable<IPsiSourceFile> SourceFilesWithTheWord(ISolution solution, string word) =>
-      solution.GetPsiServices().WordIndex.GetFilesContainingAllSubwords(word).Where(file => file.IsValid());
-
    /// <summary>
    ///   Where the <c>///</c> lines of <paramref name="sourceFile"/> have a cref with <paramref name="oldName"/> among its
    ///   names, which no reference there resolves: its path and line number, and the line.
@@ -90,15 +81,21 @@ sealed class CrefsLeftBehind
    /// </remarks>
    static IEnumerable<string> PlacesIn(IPsiSourceFile sourceFile, string oldName, SolutionRoot root)
    {
-      if(PsiHelpers.GetPsiFile(sourceFile) is not {} psiFile) yield break;
       var document = sourceFile.Document;
       var text = document.GetText();
-      var resolved = ResolvedRangesNamed(oldName, psiFile);
+      List<TextRange>? resolved = null;
       foreach(Match cref in Cref.Matches(text))
       {
          var value = cref.Groups[1];
+         if(!IsOnADocCommentLine(text, value.Index) || !Names(value.Value, oldName)) continue;
+         if(resolved == null)
+         {
+            if(PsiHelpers.GetPsiFile(sourceFile) is not {} psiFile) yield break;
+            using var context = CompilationContexts.For(sourceFile);
+            resolved = ResolvedRangesNamed(oldName, psiFile);
+         }
          var range = new TextRange(value.Index, value.Index + value.Length);
-         if(IsOnADocCommentLine(text, value.Index) && Names(value.Value, oldName) && !resolved.Any(it => it.IntersectsOrContacts(range)))
+         if(!resolved.Any(it => it.IntersectsOrContacts(range)))
          {
             var (line, _) = PsiHelpers.GetLineColumn(new DocumentOffset(document, value.Index));
             yield return $"{root.Relative(sourceFile.GetLocation().FullPath)}:{line}: {PsiHelpers.LineText(document, line).Trim()}";
