@@ -80,6 +80,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` now warns about unresolved usages of the old name in code, both in previews and after a
+  rename. Check the listed files and lines to see which usages belong to the renamed symbol. The warning
+  lists up to ten lines and says if the search ran out of time.
+
 - Calls now wait for Rider to reload and index changed NuGet restore outputs, project files,
   `Directory.Build.props` and `Directory.Packages.props`. A rename could miss callers that had just gained
   a transitive reference. A read that runs out of time warns of possibly missing references. An edit that

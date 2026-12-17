@@ -563,6 +563,17 @@ preview predicts the files (`Renames/HeadlessNamespaceRename`, 2026-12-10). A sp
 namespace as a nested namespace or a type missing, or a type listed many times, and in a namespace's rename preview as
 fewer files than declare the namespace.
 
+### Unresolved usages after a rename
+
+`UsagesLeftBehind` checks the old sname in the committed code after the rename, or the original code for a
+preview, including a namespace's prediction. A member of an unresolved type may have no resolve error and
+still have no declared element. A reference resolving to another overload or another symbol is left out.
+The WARNING gives up to ten distinct lines to check by hand. It says if the search stopped at its time
+budget of one second, checked between files and whole-word matches on Rider's main thread.
+
+`OldName` narrows the search by ReSharper's word index, as for implicit tuple elements and crefs.
+`CrefsLeftBehind` checks doc comments separately and only walks a file's tree when the text has a matching cref.
+
 ### Decompiled sources
 `DecompiledSource` calls `IMetadataTranslator.TranslateTopLevelTypeElement` with the user's `TranslatorOptions`.
 Method bodies only when `DecompilerSettings.DecompilerLegalNoticeAccepted` is set; otherwise a metadata view.
@@ -669,6 +680,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
     CrefsLeftBehind.cs                 # The crefs a rename left with the old name, which no reference resolves to code
+    OldName.cs                         # Files with the old sname by the word index and whole-word occurrences in their text
+    UsagesLeftBehind.cs                # Unresolved references to check by hand after a rename or in a preview
     ImplicitlyNamedTupleElements.cs    # Tuple elements C# names after what a rename renames: the old name Rider writes out, taken out where C# named none
     ImplicitlyNamedTupleElement.cs     # One such element, (Freezing, Boiling)'s first: whether C# names it, whether the rename wrote its name
     RenameRequest.cs                   # What the call asks: the symbol, the new name, dry run, despite conflicts
