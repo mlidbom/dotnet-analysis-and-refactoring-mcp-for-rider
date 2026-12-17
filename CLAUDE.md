@@ -409,6 +409,9 @@ minutes on Rider's main thread, in `MakeWritable`, waiting for Rider's frontend,
   on, and is answered at 120 seconds as still being applied, saying where it may land (`StillBeingApplied`).
 - Both answers carry `_meta` `dev.magnus.royder/unfinishedEdit`, and edit tools' definitions carry
   `dev.magnus.royder/editsFiles`: the primary reads them. It compiles `EditCall.cs` and `CallersDeadline.cs` in.
+- A cancellation before the edit began also carries `dev.magnus.royder/frontendNotAnswering: true` when the frontend
+  answered no rescan during the wait. The primary ends its private Rider then. A desktop Rider stays open and the
+  answer suggests checking for a dialog.
 - The primary: see "Call and removal behavior" in `dev_docs/headless-royder/standalone-primary.md`.
 - A failure in the call's save of an edit's files, or in moving them, comes once Rider has applied the edit: the answer
   is the edit's result with a WARNING that names the failure and the files to check on disk (`FailureAfterTheEdit`),
@@ -437,6 +440,17 @@ still doing. `When_ReSharper_is_still_computing_its_module_references_as_an_edit
 computing with a fault for specifications (`FaultsForSpecifications`). `tests/live_edit_after_large_change.py`, run by
 hand against a clone of Compze, times a rename right after a git checkout of thousands of files, or, with
 `sandbox run --without-caches`, the first rename in a solution opened as in a new profile.
+
+`McpToolExecution.Rescans` keeps the disk sync's requests and the retries together for the call. A reply that comes
+after a request's five seconds still counts as a sign of life. The primary ends no Rider over a slow reply or time
+spent waiting for the backend's main thread to send a request. The sandbox specification
+`When_an_edit_waits_for_the_frontend_to_answer_a_rescan` delays every answer past the request's timeout, then
+checks the difference between a reply during a retry and none before the edit must begin.
+
+On 2026-12-17 "Cannot Save Files" blocked the private Rider's frontend for six minutes after a rename of 823 files.
+Its own plugin (`experiments/RemoteCloseWorktree`, `ModalDialogs`) now logs modal prompts in `idea.log` and cancels
+them. Cancel keeps unsaved edits for a later save. OK would revert them. Modal progress continues normally.
+`tests/headless/verify_on_demand.py --check-dialog` checks a real prompt and recovery from unanswered rescans.
 
 ### Getting PSI files
 `IPsiSourceFile.GetPrimaryPsiFile()` does not exist. For language-agnostic access:

@@ -171,8 +171,7 @@ internal sealed class SharedRiderHost : IPrivateRider
 
    /// <summary>
    ///   Ends the private Rider at once: its supervisor ends every process of its job, skipping the JVM's own exit. Returns
-   ///   once they have ended. For an edit Rider is still applying past its time, which would otherwise land whenever Rider
-   ///   got to it.
+   ///   once they have ended. Used when its frontend has stopped answering or Rider is still applying an edit past its time.
    /// </summary>
    /// <remarks>
    ///   <para>

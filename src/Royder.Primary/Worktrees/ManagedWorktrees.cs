@@ -15,6 +15,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    readonly ConcurrentDictionary<string, ManagedWorktree> _open = new(StringComparer.OrdinalIgnoreCase);
    readonly ConcurrentDictionary<RegisteredWorktree, PendingWorktree> _starting = new();
    readonly SemaphoreSlim _changes = new(1);
+   int _requestsToEndThePrivateRider;
    public ManagedWorktree[] Open => [.._open.Values.Where(it => it.Ready)];
    public string[] Opening => [.._starting.Keys.Select(it => it.Root)];
 
@@ -74,6 +75,8 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    /// </summary>
    public async Task<ManagedWorktree.Lease> Use(RegisteredWorktree registration, string solution, AnswerDeadline deadline, CancellationToken wait)
    {
+      if(Volatile.Read(ref _requestsToEndThePrivateRider) != 0)
+         throw new InvalidOperationException("Royder is ending its private Rider. Nothing was sent. Retry once it has ended.");
       if(OpenOrOpeningSolutionOf(registration) is { } served && !RegisteredWorktree.SamePath(served.Path, solution)) throw served.RefusalOf(solution);
       if(_open.TryGetValue(registration.Root, out var existing) && existing.Registration == registration &&
          !existing.NeedsReopening && existing.TryUse() is { } lease) return lease;
@@ -253,8 +256,8 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
 
    /// <summary>
    ///   Ends the private Rider at once, saving nothing (<see cref="IPrivateRider.EndAtOnceAsync"/>), and takes every
-   ///   worktree open in it out of use: each opens again, cold, at its next call. For an edit Rider is still applying past
-   ///   its time, <paramref name="why"/>, which would otherwise land whenever Rider got to it.
+   ///   worktree open in it out of use. Each opens again, cold, at its next call. The reason, <paramref name="why"/>,
+   ///   can be an edit Rider is still applying past its time or a frontend that answered no rescan.
    /// </summary>
    /// <remarks>
    ///   Not under the lock of the other changes (<c>_changes</c>), which a close stuck on the Rider being ended can hold
@@ -262,12 +265,17 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    /// </remarks>
    public async Task EndThePrivateRiderAtOnce(string why)
    {
-      log.LogWarning("Ending the private Rider at once: {Why}", why);
-      await host.EndAtOnceAsync(CancellationToken.None).caf();
-      foreach(var worktree in _open.Values) worktree.EndedWithItsRider();
-      // Each would wait out its warm-up's 15 minutes for the ended Rider's backend; the next call starts one anew.
-      foreach(var starting in _starting.Values) starting.Cancel();
-      log.LogWarning("Ended the private Rider: its {Count} worktrees open again at their next calls.", _open.Count);
+      Interlocked.Increment(ref _requestsToEndThePrivateRider);
+      try
+      {
+         log.LogWarning("Ending the private Rider at once: {Why}", why);
+         await host.EndAtOnceAsync(CancellationToken.None).caf();
+         foreach(var worktree in _open.Values) worktree.EndedWithItsRider();
+         // Each would wait out its warm-up's 15 minutes for the ended Rider's backend. The next call starts one anew.
+         foreach(var starting in _starting.Values) starting.Cancel();
+         log.LogWarning("Ended the private Rider: its {Count} worktrees open again at their next calls.", _open.Count);
+      }
+      finally { Interlocked.Decrement(ref _requestsToEndThePrivateRider); }
    }
 
    public async Task YieldToOrdinaryRider(string root, CancellationToken cancel)
