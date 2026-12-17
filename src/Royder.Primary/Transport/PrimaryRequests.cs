@@ -137,7 +137,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          var waitingSince = call.Deadline.Elapsed;
          var use = await worktrees.Use(worktree, solutionPath, call.Deadline, call.Cancel).caf();
          var inThePrivateRider = new SolutionInThePrivateRider(solutionPath, call.Deadline.Elapsed - waitingSince);
-         return await AnsweredByTheDeadline(call, ForwardToThePrivateRider(call, worktree, solutionPath, use, edit), edit, worktree.Root, inThePrivateRider).caf();
+         return await AnsweredByTheDeadline(call, ForwardToThePrivateRider(call, worktree, inThePrivateRider, use, edit), edit, worktree.Root, inThePrivateRider).caf();
       }
 
       string NotOpenable(string path) =>
@@ -154,20 +154,25 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    ///   Until 2026-12-07 every call went to the private Rider's base port, whose backend relayed it to the worktree's:
    ///   closing the relaying backend's worktree cut every call it relayed, an edit that landed among them.
    /// </remarks>
-   async Task<JObject> ForwardToThePrivateRider(ReceivedToolCall call, RegisteredWorktree worktree, string solutionPath, ManagedWorktree.Lease use, EditCall? edit)
+   async Task<JObject> ForwardToThePrivateRider(ReceivedToolCall call, RegisteredWorktree worktree, SolutionInThePrivateRider solution, ManagedWorktree.Lease use, EditCall? edit)
    {
       var sent = DateTime.UtcNow;
       // Held until the private Rider answers, also when the deadline answered the agent before then.
       using(use)
       {
-         if(worktrees.Registration(solutionPath) != worktree) throw new InvalidOperationException("The worktree was replaced before dispatch.");
+         if(worktrees.Registration(solution.Path) != worktree) throw new InvalidOperationException("The worktree was replaced before dispatch.");
          call.Cancel.ThrowIfCancellationRequested();
          try
          {
             // Sent once: after dispatch the lease stays held even if the MCP client disconnects, and an edit is never replayed.
-            var reply = await use.Backend.Send(call.RoutedTo(solutionPath, edit), CancellationToken.None).caf();
-            if(edit != null && reply.SelectToken("result._meta") is JObject meta && (string?)meta[EditCall.UnfinishedKey] == EditCall.StillBeingApplied)
-               return await CancelledWithThePrivateRider("was still applying").caf();
+            var reply = await use.Backend.Send(call.RoutedTo(solution.Path, edit), CancellationToken.None).caf();
+            if(edit != null && reply.SelectToken("result._meta") is JObject meta)
+            {
+               if((string?)meta[EditCall.UnfinishedKey] == EditCall.StillBeingApplied)
+                  return await CancelledWithThePrivateRider("was still applying").caf();
+               if(CancelledForUnansweredRescans(meta))
+                  return await EndTheUnresponsiveRider().caf();
+            }
             if((bool?)reply.SelectToken("result.isError") == true && !await use.StillServedByItsBackend().caf()) use.BackendNoLongerServes();
             return reply;
          }
@@ -187,6 +192,17 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
             use.LostTheAnswerToTheCall(call.Tool, backendStillServes: false);
             throw;
          }
+      }
+
+      static bool CancelledForUnansweredRescans(JObject meta) =>
+         (string?)meta[EditCall.UnfinishedKey] == EditCall.CancelledBeforeItBegan && meta[EditCall.FrontendNotAnsweringKey] is JValue { Value: true };
+
+      async Task<JObject> EndTheUnresponsiveRider()
+      {
+         solution.EndingForAnUnresponsiveFrontend();
+         await worktrees.EndThePrivateRiderAtOnce($"The frontend answered no rescan while {call.Tool} waited to begin in {worktree.Root}").caf();
+         return Rpc.ToolResult(call.Id, "Cancelled before the edit began, so nothing was changed. Royder ended its private Rider because its frontend had stopped answering. "
+                                      + "The next call opens the worktree again, cold.", true);
       }
 
       // The call may still be running in the backend, and an edit may still land.
@@ -259,6 +275,14 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
                                          + (inThePrivateRider?.RetryALateReadNow(call.Deadline) ?? "The call goes on in Rider: retry it in a minute."), true);
 
          var answered = DateTime.Now;
+         if(inThePrivateRider is { EndingForUnansweredRescans: true })
+         {
+            _ = forwarded.ContinueWith(ended => outcomes.Record(workTree, RecoveryOutcome(ended, answered)), CancellationToken.None,
+                                       TaskContinuationOptions.None, TaskScheduler.Default);
+            return Rpc.ToolResult(call.Id, "Cancelled before the edit began, so nothing was changed. Royder is ending its private Rider because its frontend stopped answering. "
+                                         + "Once it has ended, the next call opens the worktree again, cold.", true);
+         }
+
          var where = WhereItMayLand(edit, workTree);
          _ = forwarded.ContinueWith(ended => outcomes.Record(workTree, LateOutcome(ended, answered, where)), CancellationToken.None,
                                     TaskContinuationOptions.None, TaskScheduler.Default);
@@ -269,6 +293,14 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
                                            + "Change none of those files until then. Royder's next answer for this worktree after then says how it ended."
                                            : $"{applying}, at any time: Royder never ends an ordinary Rider. Change none of those files until it has landed. "
                                            + "Royder's next answer for this worktree after Rider has answered says how it ended.", true);
+      }
+
+      string RecoveryOutcome(Task<JObject> ended, DateTime answered)
+      {
+         var what = $"What became of the {call.Tool} call that Royder answered at {answered:HH:mm:ss} while ending its private Rider";
+         return ended.IsCompletedSuccessfully
+                   ? $"{what}: {Rpc.TextOf(ended.Result)}"
+                   : $"{what}: the edit was cancelled before it began. Ending the private Rider failed with {ended.Exception?.GetBaseException().Message ?? "cancellation"}.";
       }
 
       string LateOutcome(Task<JObject> ended, DateTime answered, string where)

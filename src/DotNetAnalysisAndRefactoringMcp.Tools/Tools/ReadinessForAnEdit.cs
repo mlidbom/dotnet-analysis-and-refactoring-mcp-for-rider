@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
-using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using Newtonsoft.Json.Linq;
@@ -41,10 +40,7 @@ sealed class ReadinessForAnEdit
    /// </summary>
    static readonly TimeSpan BeforeTheCallCancelsIt = TimeSpan.FromSeconds(0.5);
 
-   static readonly TimeSpan BetweenRescans = TimeSpan.FromSeconds(1);
-
    readonly ISolution _solution;
-   readonly IShellLocks _locks;
    readonly McpToolExecution _execution;
    readonly ToolCallRecord _call;
    readonly TimeSpan _waitsUntil;
@@ -55,10 +51,9 @@ sealed class ReadinessForAnEdit
    ///   <paramref name="editMustBeginWithin"/> of it: for a batch, the batch's record, whose clock its caller's deadline
    ///   counts by, not its edit's.
    /// </summary>
-   public ReadinessForAnEdit(ISolution solution, IShellLocks locks, McpToolExecution execution, ToolCallRecord call, TimeSpan editMustBeginWithin, FaultsForSpecifications faults)
+   public ReadinessForAnEdit(ISolution solution, McpToolExecution execution, ToolCallRecord call, TimeSpan editMustBeginWithin, FaultsForSpecifications faults)
    {
       _solution = solution;
-      _locks = locks;
       _execution = execution;
       _call = call;
       _waitsUntil = editMustBeginWithin > BeforeTheCallCancelsIt ? editMustBeginWithin - BeforeTheCallCancelsIt : TimeSpan.Zero;
@@ -72,13 +67,10 @@ sealed class ReadinessForAnEdit
    public Task UntilTheFrontendHasAnswered(DiskReport disk) =>
       disk.UnansweredRescan.Count == 0
          ? Task.CompletedTask
-         : Until(async () =>
-                 {
-                    while(await new Rescans(_solution, _locks).Request(_execution.Lifetime, disk.UnansweredRescan).ConfigureAwait(false) == Rescan.Unanswered)
-                       await Task.Delay(BetweenRescans, _execution.Lifetime).ConfigureAwait(false);
-                 },
+         : Until(() => _execution.Rescans.UntilAnswered(disk.UnansweredRescan, _execution.Lifetime),
                  edit: true,
-                 $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them");
+                 $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them in time",
+                 waitingForRescan: true);
 
    /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
    public async Task<bool> ProjectModelCaughtUp(bool edit)
@@ -86,7 +78,8 @@ sealed class ReadinessForAnEdit
       var model = new ProjectModelSync(_solution, _execution);
       if(edit)
       {
-         await Until(() => model.TakeInChanges(_execution.Lifetime), true, "reloading projects after a NuGet restore or MSBuild change").ConfigureAwait(false);
+         await Until(() => model.TakeInChanges(_execution.Lifetime), edit: true,
+                     "reloading projects after a NuGet restore or MSBuild change", waitingForRescan: true).ConfigureAwait(false);
          return true;
       }
 
@@ -124,7 +117,7 @@ sealed class ReadinessForAnEdit
    ///   Waits for <paramref name="ready"/>: for an <paramref name="edit"/>, until <see cref="_waitsUntil"/>, after which the
    ///   edit is cancelled before it began, with an answer that says Rider was still <paramref name="doing"/> it.
    /// </summary>
-   async Task Until(Func<Task> ready, bool edit, string doing)
+   async Task Until(Func<Task> ready, bool edit, string doing, bool waitingForRescan = false)
    {
       var waiting = ready();
       if(!edit)
@@ -141,10 +134,12 @@ sealed class ReadinessForAnEdit
 
       // Ends as the call's lifetime does, which the answer ends: what it threw then is no news.
       _ = waiting.ContinueWith(it => it.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
-      _execution.CancelUnlessBegunOnTheMainThread();
-      throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan,
-                               $"Cancelled: Rider wasn't ready to begin this call's edit {Seconds(_call.SinceItBegan)} after Royder took up the call, and now never will: "
-                             + $"nothing was changed. Rider was still {doing}. Try again in a minute.");
+      var cancelledBeforeItBegan = _execution.CancelUnlessBegunOnTheMainThread();
+      var cancelled = $"Cancelled: Rider wasn't ready to begin this call's edit {Seconds(_call.SinceItBegan)} after Royder took up the call, and now never will: "
+                    + "nothing was changed. ";
+      if(cancelledBeforeItBegan && waitingForRescan && _execution.Rescans.AllStillUnanswered)
+         throw UnfinishedEdit.FrontendNotAnswering(cancelled);
+      throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan, cancelled + $"Rider was still {doing}. Try again in a minute.");
    }
 
    static string Seconds(TimeSpan time) => $"{time.TotalSeconds.ToString("0", CultureInfo.InvariantCulture)} s";

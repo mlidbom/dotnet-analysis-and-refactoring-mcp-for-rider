@@ -88,7 +88,7 @@ sealed class ProjectModelSync(ISolution solution, McpToolExecution execution)
       if(!load.Observe(_host, watch.Lifetime)) throw new InvalidOperationException("Rider doesn't report project loads.");
 
       Log.Verbose($"Rescanning {changes.Paths.Count} changed MSBuild or NuGet files for {changes.Projects.Count} projects.");
-      await new Rescans(_solution, _solution.Locks).Request(lifetime, changes.Paths).ConfigureAwait(false);
+      await _execution.Rescans.UntilAnswered(changes.Paths, lifetime).ConfigureAwait(false);
       var waitForTracker = TimeSpan.FromSeconds(changes.IncludesRestore ? 3 : 1);
       var timer = Stopwatch.StartNew();
       while(!load.Done.IsCompleted && (timer.Elapsed < waitForTracker || !Ready)) await Pause(lifetime).ConfigureAwait(false);

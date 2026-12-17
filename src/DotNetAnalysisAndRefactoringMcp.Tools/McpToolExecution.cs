@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Threading;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 using DotNetAnalysisAndRefactoringMcp.Tools;
@@ -40,16 +41,16 @@ public sealed class McpToolExecution
 
    /// <summary>
    ///   The execution of a call to a tool in <paramref name="solution"/>, for as long as <paramref name="lifetime"/> lives.
-   ///   As its work begins on Rider's main thread, it holds that thread for <paramref name="holdTheMainThread"/>: no time
-   ///   at all, but for a specification's call (<see cref="Tools.FaultsForSpecifications"/>). Its caller gives up at
+   ///   A specification's <paramref name="faults"/> can hold the main thread or rescan answers. Its caller gives up at
    ///   <paramref name="deadline"/>, counted by the clock of the <paramref name="call"/>'s record.
    /// </summary>
-   internal McpToolExecution(Lifetime lifetime, IShellLocks locks, ISolution solution, TimeSpan holdTheMainThread, CallersDeadline deadline, ToolCallRecord call)
+   internal McpToolExecution(Lifetime lifetime, IShellLocks locks, ISolution solution, FaultsForSpecifications faults, CallersDeadline deadline, ToolCallRecord call)
    {
       Lifetime = lifetime;
       _locks = locks;
       _solution = solution;
-      _holdTheMainThread = holdTheMainThread;
+      _holdTheMainThread = faults.HoldTheMainThread;
+      Rescans = new Rescans(solution, locks, lifetime, faults.HoldRescanAnswers);
       _deadline = deadline;
       _call = call;
       // Not `new AllDocumentsAreCommittedReadConstraint(...)`: that class is internal from Rider 2026.3 on.
@@ -58,6 +59,9 @@ public sealed class McpToolExecution
 
    /// <summary>The call's lifetime: it ends once the call is answered, or has timed out, and stops the work still queued.</summary>
    public Lifetime Lifetime { get; }
+
+   /// <summary>This call's requests to Rider's frontend, including the disk sync's and any retries before an edit.</summary>
+   internal Rescans Rescans { get; }
 
    /// <summary>
    ///   How long the caller still waits for the answer (<see cref="CallersDeadline"/>): work that would go on longer, such

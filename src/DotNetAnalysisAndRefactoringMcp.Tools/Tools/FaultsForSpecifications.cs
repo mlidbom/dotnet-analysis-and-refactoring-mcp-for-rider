@@ -6,8 +6,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 /// <summary>
 ///   The faults a specification can have a tool call meet, by the call's <c>_meta</c>, in a Rider whose environment
 ///   allows them (<see cref="AllowedVariable"/>): Rider's main thread held as the call's work begins there, ReSharper's
-///   module references taking longer to compute, a shorter timeout, and an edit's save failing. No other caller's call
-///   meets them.
+///   module references taking longer to compute, delayed rescan answers, a shorter timeout, and an edit's save failing.
+///   No other caller's call meets them.
 /// </summary>
 /// <remarks>
 ///   <para>
@@ -36,6 +36,9 @@ sealed class FaultsForSpecifications
    /// </summary>
    public const string HoldTheModuleReferencesKey = "dev.magnus.royder/holdTheModuleReferencesSeconds";
 
+   /// <summary>How long each rescan takes to answer, including answers that come after its individual timeout.</summary>
+   public const string HoldRescanAnswersKey = "dev.magnus.royder/holdRescanAnswersSeconds";
+
    /// <summary>The key, in a call's <c>_meta</c>, of the call's timeout in seconds, instead of <see cref="ToolCall.TimeoutSeconds"/>.</summary>
    public const string TimeoutKey = "dev.magnus.royder/timeoutSeconds";
 
@@ -48,10 +51,11 @@ sealed class FaultsForSpecifications
 
    static readonly bool Allowed = Environment.GetEnvironmentVariable(AllowedVariable) == "allowed";
 
-   FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan timeout, bool failTheSave)
+   FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan holdRescanAnswers, TimeSpan timeout, bool failTheSave)
    {
       HoldTheMainThread = holdTheMainThread;
       HoldTheModuleReferences = holdTheModuleReferences;
+      HoldRescanAnswers = holdRescanAnswers;
       Timeout = timeout;
       FailTheSave = failTheSave;
    }
@@ -61,6 +65,9 @@ sealed class FaultsForSpecifications
 
    /// <summary>How much longer the computing of ReSharper's module references before a refactoring takes: none, but for a specification's call.</summary>
    public TimeSpan HoldTheModuleReferences { get; }
+
+   /// <summary>How long to hold each answer from Rider's frontend, or zero to ask Rider as usual.</summary>
+   public TimeSpan HoldRescanAnswers { get; }
 
    /// <summary>How long the call may take before it is answered, whatever its work is still doing.</summary>
    public TimeSpan Timeout { get; }
@@ -72,6 +79,7 @@ sealed class FaultsForSpecifications
    public static FaultsForSpecifications Of(JObject callParameters) =>
       new(Allowed ? Seconds(callParameters, HoldKey) ?? TimeSpan.Zero : TimeSpan.Zero,
           Allowed ? Seconds(callParameters, HoldTheModuleReferencesKey) ?? TimeSpan.Zero : TimeSpan.Zero,
+          Allowed ? Seconds(callParameters, HoldRescanAnswersKey) ?? TimeSpan.Zero : TimeSpan.Zero,
           (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds),
           Allowed && callParameters?["_meta"]?[FailTheSaveKey] is { Type: JTokenType.Boolean } failTheSave && failTheSave.Value<bool>());
 
