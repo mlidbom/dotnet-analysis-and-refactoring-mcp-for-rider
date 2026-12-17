@@ -163,7 +163,7 @@ public class McpShellComponent : IDisposable
 
    static void PingServer(int port)
    {
-      var url = $"http://127.0.0.1:{port}/";
+      var url = new Uri($"http://127.0.0.1:{port}/");
       var request = (HttpWebRequest)WebRequest.Create(url);
       request.Method = "POST";
       request.ContentType = "application/json";

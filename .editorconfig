@@ -89,13 +89,9 @@ dotnet_diagnostic.RS0030.severity = error # A banned API, unlike other warnings:
 #then. Each rule stays off here once the list above has lost its line. Counted on 2026-12-09.
 [src/DotNetAnalysisAndRefactoringMcp/**.cs]
 dotnet_diagnostic.CA1031.severity = none # 17 warnings: Do not catch general exception types
-dotnet_diagnostic.CA1051.severity = none # 3 warnings: Do not declare visible instance fields
 dotnet_diagnostic.CA2000.severity = none # 2 warnings: Dispose objects before losing scope
 dotnet_diagnostic.CA1001.severity = none # 1 warning: Types that own disposable fields should be disposable
-dotnet_diagnostic.CA1305.severity = none # 1 warning: Specify IFormatProvider
-dotnet_diagnostic.CA1861.severity = none # 1 warning: Avoid constant arrays as arguments
 dotnet_diagnostic.CA2213.severity = none # 1 warning: Disposable fields should be disposed
-dotnet_diagnostic.CA2234.severity = none # 1 warning: Pass System.Uri objects instead of strings
 
 
 [**.Specifications/**.cs]

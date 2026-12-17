@@ -15,11 +15,11 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 public sealed class DiskSyncState
 {
    /// <summary>Files whose Rider copy still differed from disk after the wait, and their disk times then.</summary>
-   public readonly Dictionary<string, DateTime> Stale = new(StringComparer.Ordinal);
+   public Dictionary<string, DateTime> Stale { get; } = new(StringComparer.Ordinal);
 
    /// <summary>Named files that were on disk but in no project, and their disk times then.</summary>
-   public readonly Dictionary<string, DateTime> Absent = new(StringComparer.Ordinal);
+   public Dictionary<string, DateTime> Absent { get; } = new(StringComparer.Ordinal);
 
    /// <summary>Whether the projects' directories are watched already: that's done once.</summary>
-   public bool WatchesProjects;
+   public bool WatchesProjects { get; set; }
 }
