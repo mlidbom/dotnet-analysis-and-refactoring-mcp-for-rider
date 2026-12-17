@@ -6,6 +6,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <!-- Only the external restore in the transitive reference specification sees this reference. -->
+  <ItemGroup Condition="'$(WithPigments)' == 'true'">
+    <ProjectReference Include="..\Pigments\Pigments.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <Compile Include="..\Shared\StencilPattern.cs" Link="StencilPattern.cs" />
     <Compile Include="..\Shared\Library\BrushPattern.cs" Link="BrushPattern.cs" />

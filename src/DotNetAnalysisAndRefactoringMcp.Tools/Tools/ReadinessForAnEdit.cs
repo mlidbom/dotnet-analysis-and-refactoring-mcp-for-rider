@@ -4,8 +4,10 @@ using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
+using DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 using JetBrains.Application.Threading;
+using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using Newtonsoft.Json.Linq;
 
@@ -77,6 +79,27 @@ sealed class ReadinessForAnEdit
                  },
                  edit: true,
                  $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them");
+
+   /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
+   public async Task<bool> ProjectModelCaughtUp(bool edit)
+   {
+      var model = new ProjectModelSync(_solution, _execution);
+      if(edit)
+      {
+         await Until(() => model.TakeInChanges(_execution.Lifetime), true, "reloading projects after a NuGet restore or MSBuild change").ConfigureAwait(false);
+         return true;
+      }
+
+      using var check = Lifetime.Define(_execution.Lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModel");
+      var waiting = model.TakeInChanges(check.Lifetime);
+      if(await waiting.EndsWithin(TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+      {
+         await waiting.ConfigureAwait(false);
+         return true;
+      }
+      _ = waiting.ContinueWith(it => it.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+      return false;
+   }
 
    /// <summary>Before an edit, waits until ReSharper is done <paramref name="indexing"/> what changed. Whether it is still indexing then: never.</summary>
    public async Task<bool> UntilIndexed(Indexing indexing)

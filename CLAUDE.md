@@ -109,6 +109,24 @@ Component breakdown:
 
 ### Disk sync (`Disk/`)
 
+Before syncing source files, `ToolCall` waits for Rider to take in MSBuild changes and NuGet restores
+(`Disk/Restores/ProjectModelSync`). Only `reload_projects`, which requests its own reload, skips this check.
+Rider reads transitive references from the caller's `project.assets.json`. On 2026-12-17 a rename missed four
+callers because Rider hadn't noticed an external restore six minutes earlier.
+
+- `ProjectInputs` uses Rider's restore output folder and four filenames per sproj, plus the sproj file and
+  `Directory.Build.props` and `Directory.Packages.props` up the directory tree. `SolutionInputs` shares paths
+  between sprojs and reuses the list between loads. `InputTimes` checks the disk times on every call, outside
+  the read lock. A tools swap starts the check afresh from the backend's start time. No subscription survives a call.
+- `ChangedInputs` checks Rider's marks for its own and external restores. `ProjectModelSync` asks the frontend
+  to rescan the changes, observing `ProjectsLoad` as `reload_projects` does. Rider's NuGet tracker groups
+  changes for two seconds. Its ready signal means it has requested a reload. The project model monitor reports
+  when the result is in. Ask directly only for sprojs Rider hasn't started loading, then wait for indexing and
+  check again for changes during the load. A read waits up to four seconds, then answers with a note.
+- The `diskSync` step, including the source check, took 5.2–5.3 ms median and 5.6–5.7 ms at the 90th percentile
+  in two sets of 40 warm `list_symbols_in_file` calls on 243 one-file sprojs in the sandbox (2026-12-17).
+  `When_a_restore_adds_a_transitive_reference` changes the reference graph only for an external `dotnet restore`.
+
 Agents edit files on disk while Rider is in the background, and Rider reloads them late (0.1 s to 9 s,
 measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
 
@@ -426,7 +444,8 @@ what Rider would otherwise do or wait for there, where nothing stops it:
   project's references change. On 2026-12-03 the first rename in Royder's own solution, just opened in the standalone
   primary's new profile on a busy machine, spent about 30 of its 62 s on the main thread computing them, from its
   database of 1,161 assemblies, then 16 s in a cache job of the renamed file, and ran past its caller's deadline.
-- **For an edit, Rider having taken in what changed on disk:** its frontend answering the disk sync's request to
+- **For an edit, Rider having taken in what changed on disk:** the model caught up with NuGet restores and MSBuild
+  changes (`ProjectModelSync`), its frontend answering the disk sync's request to
   rescan the changed files (`DiskReport.UnansweredRescan`; on 2026-12-02 an edit went on after an unanswered rescan
   of 683 files and hung in `MakeWritable`), and ReSharper done indexing them, which an edit waits for as long as it
   must, where a read waits a second and answers with a note.
@@ -671,6 +690,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
         CaretTracker.cs                # By the caret the caller gave, which a named tuple element's rename needs
         ElementPointerTracker.cs       # By ReSharper's pointer, for a target with no declaration or caret to track
   Disk/
+    Restores/                          # ProjectModelSync checks MSBuild and NuGet inputs and waits for Rider's reload
     GitChanges.cs                      # Files changed since a git ref (for get_file_errors changedSince)
     DiskSync.cs                        # Reconcile + rescan + wait until Rider's copy matches disk, before every call
     Reconciliation.cs                  # Rider's copy of documents brought back in line with disk, Rider's own way

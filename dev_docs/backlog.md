@@ -111,8 +111,9 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   and 22:57:26: the private Rider restores nothing itself, its frontend hadn't seen the change, and Royder's disk sync
   ignores `obj`. Between, at 22:55:06 and 22:55:52, `rename_symbol` renamed `CodexHome.MakeItTheHomeOf` and left four
   callers, which Rider didn't resolve, with no warning. `reload_projects` at 22:56:28 took the restore in.
-  To do: have a call take in a restore before its work, and have a rename warn of usages of the old name in code that
-  Rider doesn't resolve, as it warns of crefs (`CrefsLeftBehind`).
+  Fixed the missed restore in `ProjectModelSync` (2026-12-17). The sandbox's
+  `When_a_restore_adds_a_transitive_reference` had the rename change only the declaration before the fix.
+  To do: warn about usages of the old sname in code that Rider doesn't resolve, as for crefs (`CrefsLeftBehind`).
 - **A new worktree's first build of the plugin takes over two minutes** (2026-12-17, from royder-host-warnings). Its
   first `sandbox install`, or run of the specifications, built the plugin in 166 s, Gradle's worker reading 8.4 GB as it
   hashed files; the worktree before took 140 s, then 8.6 s at its next build. Every haigent pays it once, on a machine

@@ -80,6 +80,11 @@ plugin is a fork of.
 
 ### Fixed
 
+- Calls now wait for Rider to reload and index changed NuGet restore outputs, project files,
+  `Directory.Build.props` and `Directory.Packages.props`. A rename could miss callers that had just gained
+  a transitive reference. A read that runs out of time warns of possibly missing references. An edit that
+  cannot start in time is cancelled before it begins.
+
 - A read waits up to 2 seconds for Rider's source generators to catch up with a change, and otherwise notes that code
   they generate, such as an Avalonia view's `InitializeComponent`, may be missing or reported unresolved. A new view's
   `InitializeComponent` was reported unresolved with nothing saying why

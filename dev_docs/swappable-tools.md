@@ -71,6 +71,9 @@ A swapped-out build is freed only if nothing in the default load context keeps o
   through `StartupMeasurer` to the process's `System.RuntimeType`.
 - **Nothing registered with ReSharper that outlives a call,** such as a subscription on the solution's lifetime: only
   the request's lifetime.
+- **Keep a cache of the tools' objects in the build itself.** A static `ConditionalWeakTable` keyed by
+  `ISolution` in `ProjectModelSync` kept all six swapped builds alive in the sandbox (2026-12-17).
+  The solution lives on. A static field of the build holding its own last check let all of them go.
 - **No ReSharper components** (`[SolutionComponent]`, `[ShellComponent]`) in the tools assembly: ReSharper builds its
   container when Rider starts. Whatever has to live as long as the solution belongs to the host.
 

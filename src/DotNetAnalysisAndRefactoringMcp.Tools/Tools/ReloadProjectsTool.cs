@@ -7,14 +7,13 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using DotNetAnalysisAndRefactoringMcp.Threading;
+using DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 using JetBrains.Application.Components;
 using JetBrains.Application.Threading.Tasks;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.ProjectModel.ProjectsHost;
 using JetBrains.ProjectModel.ProjectsHost.SolutionHost;
-using JetBrains.ProjectModel.ProjectsHost.SolutionHost.Impl;
 using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
@@ -77,15 +76,10 @@ public sealed class ReloadProjectsTool : IMcpAsyncTool
          return new { error = "No project found for " + string.Join(", ", found.NotFound) };
 
       var solutionHost = _solution.ProjectsHostContainer().GetComponent<ISolutionHost>();
-      var loadEvents = (solutionHost as SolutionHost)?.LoadEvents;
 
       using var call = Lifetime.Define(Lifetime.Eternal, "DotNetAnalysisAndRefactoringMcp.reload_projects");
       var load = new ProjectsLoad(found.Projects.Select(it => it.Mark));
-      if(loadEvents != null)
-      {
-         loadEvents.Start.Advise(call.Lifetime, load.Started);
-         loadEvents.Finish.Advise(call.Lifetime, load.Finished);
-      }
+      var observesLoad = load.Observe(solutionHost, call.Lifetime);
 
       var stopwatch = Stopwatch.StartNew();
       await _solution.Locks.Tasks.StartNew(call.Lifetime,
@@ -94,7 +88,7 @@ public sealed class ReloadProjectsTool : IMcpAsyncTool
                      .ConfigureAwait(false);
 
       var answer = new StringBuilder();
-      if(loadEvents == null)
+      if(!observesLoad)
       {
          answer.Append("Asked Rider to reload them, but this Rider's solution host doesn't report loads, so the reload wasn't waited for.").Append('\n');
       } else if(await Task.WhenAny(load.Done, Task.Delay(HowLongLoadingMayTake, call.Lifetime)).ConfigureAwait(false) != load.Done)
@@ -170,49 +164,4 @@ public sealed class ReloadProjectsTool : IMcpAsyncTool
    static bool IsInOrIs(string path, string folder) =>
       string.Equals(path, folder, StringComparison.OrdinalIgnoreCase)
    || path.StartsWith(folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
-
-   /// <summary>
-   ///   Which of the projects Rider has loaded: a load reports the projects it starts on, and then that it finished.
-   ///   A project Rider has unloaded, or filters out, is never started on.
-   /// </summary>
-   sealed class ProjectsLoad
-   {
-      readonly IThreadShared<Projects> _projects;
-      readonly TaskCompletionSource<bool> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-      public ProjectsLoad(IEnumerable<IProjectMark> projects) => _projects = ThreadShared.New(new Projects([.. projects]));
-
-      public Task Done => _done.Task;
-
-      public void Started(ICollection<IProjectMark> projects)
-      {
-         _projects.Locked(it =>
-         {
-            it.Loading.Clear();
-            it.Loading.UnionWith(projects.Where(it.WaitingFor.Contains));
-         });
-      }
-
-      /// <remarks>
-      ///   The batch's end, not <c>FinishLoadProject</c>'s per project: the result is queued for applying only once the
-      ///   whole batch is loaded.
-      /// </remarks>
-      /// <param name="_">Nothing: what a <c>SimpleSignal</c> hands its subscribers.</param>
-      public void Finished(bool _)
-      {
-         _projects.Locked(it =>
-         {
-            it.WaitingFor.ExceptWith(it.Loading);
-            it.Loading.Clear();
-            if(it.WaitingFor.Count == 0) _done.TrySetResult(true);
-         });
-      }
-
-      /// <summary>The projects not loaded yet, and those the load in progress started on: what Rider's load signals share.</summary>
-      sealed class Projects(HashSet<IProjectMark> waitingFor)
-      {
-         public readonly HashSet<IProjectMark> WaitingFor = waitingFor;
-         public readonly HashSet<IProjectMark> Loading = [];
-      }
-   }
 }
