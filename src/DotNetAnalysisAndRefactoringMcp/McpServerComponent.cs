@@ -22,7 +22,9 @@ public class McpServerComponent : IDisposable
    readonly McpShellComponent _shellComponent;
    readonly Lifetime _lifetime;
    readonly SolutionRoot _root;
+#pragma warning disable CA2213 //review: the solution lifetime disposes the watchers through OnTermination(_diskChanges), even if registration fails.
    readonly DiskChanges _diskChanges;
+#pragma warning restore CA2213
    readonly IThreadShared<DiskSyncState> _diskSyncState = ThreadShared.New(new DiskSyncState());
    readonly ISolution _solution;
    readonly SwappableTools _swappableTools;

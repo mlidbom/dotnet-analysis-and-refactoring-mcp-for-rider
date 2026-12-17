@@ -22,16 +22,16 @@ namespace DotNetAnalysisAndRefactoringMcp;
 ///   Only what must outlive a tools build is here, so that a change to the protocol is a deploy and not a Rider
 ///   restart: see "The host stays minimal" in the rule on developing the plugin.
 /// </remarks>
-public class McpHttpServer
+public class McpHttpServer : IDisposable
 {
+   readonly ICriticalSection _listenerChanges = new CriticalSection();
    volatile HttpListener _listener;
+   volatile bool _disposed;
    readonly ILogger _logger;
    readonly SwappableTools _swappableTools;
    readonly IThreadShared<Registrations> _registrations = ThreadShared.New(new Registrations());
    readonly string _sessionId;
    readonly IThreadShared<List<ServerEventStream>> _eventStreams = ThreadShared.New(new List<ServerEventStream>());
-   Thread _listenerThread;
-   volatile bool _running;
 
    public McpHttpServer(int port, int primaryPort, ILogger logger, SwappableTools swappableTools)
    {
@@ -40,8 +40,6 @@ public class McpHttpServer
       _logger = logger;
       _swappableTools = swappableTools;
       _sessionId = Guid.NewGuid().ToString("N");
-      _listener = new HttpListener();
-      _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
    }
 
    /// <inheritdoc cref="IMcpServer.Port"/>
@@ -106,68 +104,79 @@ public class McpHttpServer
       _logger.Info($"Told {told} of {streams.Count} MCP clients with an event stream open that the tool list changed");
    }
 
-   public void Start()
+   /// <summary>Starts accepting requests on <see cref="Port"/>.</summary>
+   public void Start() => _listenerChanges.Locked(() =>
    {
-      _running = true;
-      _listener.Start();
-      _listenerThread = new Thread(ListenLoop)
-                        {
-                           IsBackground = true,
-                           Name = "DotNetAnalysisAndRefactoringMcp-HttpListener"
-                        };
-      _listenerThread.Start();
+      if(_disposed) throw new ObjectDisposedException(nameof(McpHttpServer));
+      StartListening();
+   });
+
+   void StartListening()
+   {
+      var listener = OpenListener();
+      _listener = listener;
+      new Thread(() => ListenLoop(listener))
+      {
+         IsBackground = true,
+         Name = "DotNetAnalysisAndRefactoringMcp-HttpListener"
+      }.Start();
       _logger.Info($"MCP server listening on http://127.0.0.1:{Port}/");
    }
 
    /// <remarks>
-   ///   <c>Close</c>, not <c>Stop</c>: a listener whose <c>Start</c> failed, as when probing for a free port, is disposed
-   ///   already, and <c>Stop</c> then throws <c>ObjectDisposedException</c>. <c>Close</c> threw in no state measured on
-   ///   .NET 10 (2026-11-15): after a failed start, twice over, after a stop.
+   ///   A failed <see cref="HttpListener.Start"/> can already have disposed the listener. On .NET 10
+   ///   <see cref="HttpListener.Close"/> works in both states, while <see cref="HttpListener.Stop"/> then throws.
    /// </remarks>
-   public void Stop()
+   HttpListener OpenListener()
    {
-      _running = false;
-      _listener.Close();
+      var listener = new HttpListener();
+      try
+      {
+         listener.Prefixes.Add($"http://127.0.0.1:{Port}/");
+         listener.Start();
+         return listener;
+      }
+      catch
+      {
+         listener.Close();
+         throw;
+      }
    }
 
+   /// <summary>Closes the listener permanently, including when a restart is queued.</summary>
+   public void Dispose()
+   {
+      _listenerChanges.Locked(() => _disposed = true);
+      _listener?.Close();
+   }
+
+   /// <inheritdoc cref="Dispose"/>
+   public void Stop() => Dispose();
+
+   bool IsCurrent(HttpListener listener) => !_disposed && listener == _listener;
+
+   /// <inheritdoc cref="IMcpServer.Restart"/>
    public void Restart()
    {
       ThreadPool.QueueUserWorkItem(_ =>
       {
          try
          {
-            _logger.Info("Restarting MCP HTTP listener...");
-
-            // Signal the listen loop to stop and tear down the old listener (Close: see Stop)
-            _running = false;
-            _listener.Close();
-
-            // Wait for the old listener thread to actually exit (avoids two threads
-            // calling GetContext on the same listener after _running goes back to true)
-            var oldThread = _listenerThread;
-            if(oldThread != null && oldThread.IsAlive)
-               oldThread.Join(TimeSpan.FromSeconds(5));
-
-            var newListener = new HttpListener();
-            newListener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-            newListener.Start();
-            _listener = newListener;
-            _running = true;
-
-            _listenerThread = new Thread(ListenLoop)
-                              {
-                                 IsBackground = true,
-                                 Name = "DotNetAnalysisAndRefactoringMcp-HttpListener"
-                              };
-            _listenerThread.Start();
-
-            _logger.Info($"MCP HTTP listener restarted on port {Port}");
+            _listenerChanges.Locked(() =>
+            {
+               if(_disposed) return;
+               var previous = _listener;
+               _listener = null;
+               previous?.Close();
+               StartListening();
+            });
          }
+#pragma warning disable CA1031 //review: the queued restart has no waiting caller. It reports failure to the log and the watchdog retries.
          catch(Exception ex)
          {
-            // A thread-pool thread: anything that escapes it ends Rider's backend. The watchdog's next ping retries.
             ToolFailure.Logged(ex, "restarting the MCP HTTP listener");
          }
+#pragma warning restore CA1031
       });
    }
 
@@ -186,44 +195,47 @@ public class McpHttpServer
          using var lease = _swappableTools.Lease();
          action(lease, new LeasedServer(this, lease), solution.For(lease));
       }
+#pragma warning disable CA1031 //review: this logs a failed registration or deregistration for Rider's solution callbacks and the tools swap notification.
       catch(Exception exception)
       {
          ToolFailure.Logged(exception, $"{doing} the primary MCP server on port {PrimaryPort}");
       }
+#pragma warning restore CA1031
    }
 
-   void ListenLoop()
+   /// <summary>Accepts only on its own listener. A restart has a listener and a thread of its own.</summary>
+   void ListenLoop(HttpListener listener)
    {
       int consecutiveErrors = 0;
 
-      while(_running)
+      while(IsCurrent(listener))
       {
          try
          {
-            var context = _listener.GetContext();
+            var context = listener.GetContext();
             consecutiveErrors = 0;
             ThreadPool.QueueUserWorkItem(_ => HandleRequest(context));
          }
-         catch(HttpListenerException) when(!_running)
+         catch(HttpListenerException) when(!IsCurrent(listener))
          {
             break;
          }
-         catch(ObjectDisposedException) when(!_running)
+         catch(ObjectDisposedException) when(!IsCurrent(listener))
          {
             break;
          }
+#pragma warning disable CA1031 //review: the accepting thread logs each failure, then retries or replaces the listener. An escape would end Rider's backend.
          catch(Exception ex)
          {
-            if(!_running) break;
-
             consecutiveErrors++;
             ToolFailure.Logged(ex, $"accepting an HTTP connection ({consecutiveErrors} failures in a row)");
 
             if(consecutiveErrors >= 3)
             {
                _logger.Warn("HttpListener appears broken — attempting in-place recovery");
-               if(TryRecoverListener())
+               if(TryRecoverListener(listener) is { } recovered)
                {
+                  listener = recovered;
                   consecutiveErrors = 0;
                } else
                {
@@ -236,33 +248,35 @@ public class McpHttpServer
                Thread.Sleep(200);
             }
          }
+#pragma warning restore CA1031
       }
    }
 
    /// <summary>
-   /// Attempts to recreate the HttpListener in-place when it enters an unrecoverable state.
-   /// Called from the listen loop after consecutive failures.
+   /// Tries to replace the listener on the accepting thread after consecutive failures.
+   /// Gives way to a restart or shutdown during the wait.
    /// </summary>
-   bool TryRecoverListener()
+   HttpListener TryRecoverListener(HttpListener failed)
    {
       try
       {
-         _listener.Close(); // see Stop
+         failed.Close();
          Thread.Sleep(500);
-
-         var newListener = new HttpListener();
-         newListener.Prefixes.Add($"http://127.0.0.1:{Port}/");
-         newListener.Start();
-         _listener = newListener;
-
-         _logger.Info($"HttpListener recovered on port {Port}");
-         return true;
+         return _listenerChanges.Locked(() =>
+         {
+            if(!IsCurrent(failed)) return null;
+            _listener = OpenListener();
+            _logger.Info($"HttpListener recovered on port {Port}");
+            return _listener;
+         });
       }
+#pragma warning disable CA1031 //review: recovery runs inside the accepting thread's error handler. It logs its own failure and tells the loop to back off.
       catch(Exception ex)
       {
          ToolFailure.Logged(ex, "recovering the HttpListener");
-         return false;
+         return null;
       }
+#pragma warning restore CA1031
    }
 
    void HandleRequest(HttpListenerContext context)
@@ -315,22 +329,28 @@ public class McpHttpServer
                break;
          }
       }
+#pragma warning disable CA1031 //review: the request's pool thread reports failures to the log and answers HTTP 500 when the connection permits it.
       catch(Exception ex)
       {
-         // A thread-pool thread: anything that escapes it ends Rider's backend. The client gets a 500.
          ToolFailure.Logged(ex, "an MCP request");
-         try
-         {
-            context.Response.StatusCode = 500;
-            context.Response.Close();
-         }
-         catch(Exception answering)
-         {
-            // A thread-pool thread: anything that escapes it ends Rider's backend. The failure is logged above, and
-            // answering it fails when the client has gone or the answer was begun already.
-            _logger.Verbose($"Couldn't answer 500 after '{ex.Message}': {answering.Message}");
-         }
+         AnswerServerError(context, ex);
       }
+#pragma warning restore CA1031
+   }
+
+   void AnswerServerError(HttpListenerContext context, Exception failure)
+   {
+      try
+      {
+         context.Response.StatusCode = 500;
+         context.Response.Close();
+      }
+#pragma warning disable CA1031 //review: only the log can report a failed error response. An escape from the request's error handler ends Rider's backend.
+      catch(Exception answering)
+      {
+         _logger.Verbose($"Couldn't answer 500 after '{failure.Message}': {answering.Message}");
+      }
+#pragma warning restore CA1031
    }
 
    /// <summary>A JSON-RPC request, which the tools build answers; a notification gets 202 and no answer.</summary>
@@ -363,6 +383,7 @@ public class McpHttpServer
          using var lease = _swappableTools.Lease();
          return lease.Answer(new LeasedServer(this, lease), body);
       }
+#pragma warning disable CA1031 //review: a failure in the tools build becomes the request's JSON-RPC error and goes to the log, also for notifications.
       catch(Exception exception)
       {
          var id = JObject.Parse(body)["id"];
@@ -376,6 +397,7 @@ public class McpHttpServer
                    ["error"] = new JObject { ["code"] = -32603, ["message"] = failure }
                 }.ToString(Formatting.None);
       }
+#pragma warning restore CA1031
    }
 
    /// <summary>
@@ -389,6 +411,7 @@ public class McpHttpServer
          using var lease = _swappableTools.Lease();
          return lease.Health(new LeasedServer(this, lease));
       }
+#pragma warning disable CA1031 //review: the health endpoint reports the failure as healthFailed alongside the tools build status and logs it.
       catch(Exception exception)
       {
          return new JObject
@@ -400,6 +423,7 @@ public class McpHttpServer
                    ["tools"] = _swappableTools.Status()
                 }.ToString(Formatting.None);
       }
+#pragma warning restore CA1031
    }
 
    static void AnswerJson(HttpListenerContext context, string json)
@@ -436,7 +460,7 @@ public class McpHttpServer
             _eventStreams.Locked(it => it.Add(stream));
 
             // Keep-alive loop until server stops or client disconnects
-            while(_running)
+            while(!_disposed && _listener != null)
             {
                Thread.Sleep(15000);
                if(!stream.TrySend(": keepalive\n\n"))
@@ -444,25 +468,15 @@ public class McpHttpServer
             }
          }
       }
-      catch(Exception exception)
+      catch(Exception exception) when(exception is HttpListenerException or ObjectDisposedException)
       {
-         // A thread-pool thread: anything that escapes it ends Rider's backend. A client that goes away ends its
-         // stream, and nothing waits for an answer: the log is where the failure is told.
          _logger.Verbose($"An MCP event stream ended: {exception.Message}");
       }
       finally
       {
          if(stream != null)
             _eventStreams.Locked(it => it.Remove(stream));
-         try
-         {
-            context.Response.Close();
-         }
-         catch(Exception closing)
-         {
-            // As above: on a thread-pool thread, and the client may have gone.
-            _logger.Verbose($"Closing an MCP event stream's response failed: {closing.Message}");
-         }
+         context.Response.Close();
       }
    }
 

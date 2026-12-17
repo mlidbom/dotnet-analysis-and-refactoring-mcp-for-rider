@@ -56,7 +56,7 @@ public sealed class DiskChanges : IDisposable
    {
       var isNew = _watched.Locked(it =>
       {
-         if(!Directory.Exists(root) || it.Roots.Any(x => Covers(x, root)))
+         if(it.Disposed || !Directory.Exists(root) || it.Roots.Any(x => Covers(x, root)))
             return false;
 
          it.Roots.Add(root);
@@ -65,15 +65,13 @@ public sealed class DiskChanges : IDisposable
       if(!isNew)
          return;
 
+      FileSystemWatcher? watcher = null;
       try
       {
-         var watcher = new FileSystemWatcher(root)
-                       {
-                          IncludeSubdirectories = true,
-                          NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                          InternalBufferSize = 64 * 1024,
-                       };
-         // Watcher events arrive on a runtime thread where an unhandled exception terminates Rider's backend.
+         watcher = new FileSystemWatcher(root);
+         watcher.IncludeSubdirectories = true;
+         watcher.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size;
+         watcher.InternalBufferSize = 64 * 1024;
          watcher.Changed += (_, e) => Safely(() => Add(root, e.FullPath));
          watcher.Created += (_, e) => Safely(() => Add(root, e.FullPath));
          watcher.Deleted += (_, e) => Safely(() => Add(root, e.FullPath));
@@ -85,14 +83,28 @@ public sealed class DiskChanges : IDisposable
          watcher.Error += (_, e) => Safely(() => Overflow(e.GetException()));
          watcher.EnableRaisingEvents = true;
 
-         _watched.Locked(it => it.Watchers.Add(watcher));
+         if(TryKeep(watcher))
+            watcher = null;
       }
+#pragma warning disable CA1031 //review: workspace watching starts on a pool thread. The log tells which root could not be watched and what coverage is lost.
       catch(Exception exception)
       {
-         // Not retried: each root is watched once (backlog). The log says what it costs.
-         Log.Warn(exception, ExceptionOrigin.Algorithmic, $"DotNetAnalysisAndRefactoringMcp cannot watch '{root}'; only files named by a call will be checked");
+         Log.Warn($"DotNetAnalysisAndRefactoringMcp cannot watch '{root}'. Only files named by a call will be checked there. {exception}");
+      }
+#pragma warning restore CA1031
+      finally
+      {
+         watcher?.Dispose();
       }
    }
+
+   /// <summary>The solution can close while a watcher starts on a background thread.</summary>
+   bool TryKeep(FileSystemWatcher watcher) => _watched.Locked(it =>
+   {
+      if(it.Disposed) return false;
+      it.Watchers.Add(watcher);
+      return true;
+   });
 
    /// <summary>
    ///   Takes the changed files, or the watched roots when the watcher lost track of events.
@@ -113,6 +125,7 @@ public sealed class DiskChanges : IDisposable
    {
       _watched.Locked(it =>
       {
+         it.Disposed = true;
          foreach(var watcher in it.Watchers)
             watcher.Dispose();
 
@@ -126,17 +139,12 @@ public sealed class DiskChanges : IDisposable
       {
          handle();
       }
+#pragma warning disable CA1031 //review: a watcher callback runs on a runtime thread. Overflow logs the failure and requests a rescan of the watched roots.
       catch(Exception exception)
       {
-         try
-         {
-            Overflow(exception);
-         }
-         catch
-         {
-            // Nothing may escape a watcher thread, not even a failure to log.
-         }
+         Overflow(exception);
       }
+#pragma warning restore CA1031
    }
 
    void Add(string root, string path)
@@ -149,8 +157,8 @@ public sealed class DiskChanges : IDisposable
 
    void Overflow(Exception exception)
    {
-      Log.Warn(exception, ExceptionOrigin.Algorithmic, "DotNetAnalysisAndRefactoringMcp lost file change events; the next call refreshes the watched roots");
       _watched.Locked(it => it.Overflowed = true);
+      Log.Warn($"DotNetAnalysisAndRefactoringMcp lost file change events. The next call refreshes the watched roots. {exception}");
    }
 
    static bool IsIgnored(string root, string path)
@@ -180,6 +188,7 @@ public sealed class DiskChanges : IDisposable
       public readonly List<string> Roots = [];
       public readonly HashSet<string> Paths = new(StringComparer.Ordinal);
       public bool Overflowed;
+      public bool Disposed;
    }
 }
 

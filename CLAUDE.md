@@ -594,7 +594,7 @@ src/DotNetAnalysisAndRefactoringMcp/   # THE HOST: what Rider loads; a change he
     CollectibleLoadContext.cs          # AssemblyLoadContext through reflection (net472 has none)
   Disk/
     DiskChanges.cs                     # FileSystemWatcher: source files changed since last taken
-    DiskSyncState.cs                   # What the disk sync remembers between calls: stale and absent files
+    DiskSyncState.cs                   # Paths awaiting a first check, stale files, absent files and deletions Rider still lists
   Tools/                               # what the tools implement, and the host's helpers for calls
     IMcpToolsEntryPoint.cs             # The way into a tools build: answers a request, the health, registers with the primary
     IMcpServer.cs                      # The server as one request sees it: registrations, and what only the host can do
@@ -780,10 +780,9 @@ solution and the experiments aside, and no warning is an error: work in progress
 each sproj's last compile's warnings for the sprojs a build found up to date (`Directory.Build.targets`,
 `DevelopmentEnvironment/Warnings`). Before merging a branch into `main`, run `warnings`.
 
-`.editorconfig` turns off the rules Magnus decided against, each with its reason, and, in a list headed OFF ONLY UNTIL
-FIXED, the rules that still had warnings on 2026-12-09, each with its count: haigents fix them a rule at a time, each
-deleting its line (`dev_docs/backlog.md`, "Warnings"). The host's warnings wait in a section of their own for its next
-change, which needs a Rider restart anyway. Neither the analyzers nor the doc file change the host's bytes, its identity.
+`.editorconfig` records the rules Magnus decided against and the reasons. All temporary exceptions there are gone,
+including the host's (`dev_docs/backlog.md`, "Warnings"). Keep a local exception scoped to the code that needs it and
+explain it with a `//review:` comment. Neither the analyzers nor the doc file change the host's bytes, its identity.
 
 ### Checking the standalone primary
 

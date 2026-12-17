@@ -11,6 +11,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 public static class ToolFailure
 {
    static readonly ILogger Log = Logger.GetLogger(typeof(ToolFailure));
+   static readonly char[] LineBreaks = ['\r', '\n'];
 
    /// <summary>
    ///   <see cref="Line"/>, with the stack trace written to the IDE log.
@@ -35,7 +36,7 @@ public static class ToolFailure
 
    static string FirstLine(string message)
    {
-      var end = message.IndexOfAny(new[] { '\r', '\n' });
+      var end = message.IndexOfAny(LineBreaks);
 
       return (end < 0 ? message : message.Substring(0, end)).Trim();
    }

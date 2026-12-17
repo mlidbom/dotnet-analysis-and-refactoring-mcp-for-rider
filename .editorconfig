@@ -70,32 +70,10 @@ dotnet_diagnostic.CA1720.severity = none # Identifier contains type name: for co
 dotnet_diagnostic.CA1003.severity = none # Use generic event handler instances: the sender-and-arguments shape is a convention for public libraries and designers, which adds ceremony to our own events and tells nothing more.
 dotnet_diagnostic.CA1826.severity = none # Do not use Enumerable methods on indexable collections: as CA1860, a micro-optimization that reads worse, such as indexing a list instead of FirstOrDefault().
 
-#OFF ONLY UNTIL FIXED. Each rule below still has warnings in Royder, counted on 2026-12-09 outside the host, and is off only
-#so that `everyday deploy`, which refuses any warning, lets work go on (tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Warnings).
-#A haigent at a time fixes one rule's warnings, or a few small rules', and deletes their lines: the development tools'
-#`warnings --rule <rule>` tells them, once the line is gone. A rule that should stay off instead is Magnus's decision,
-#with its reason, in a section above. dev_docs/backlog.md, "Warnings".
-
-
 #The standalone primary: its awaits go through Compze.Threading's caf(), never a ConfigureAwait that caf replaces, which
 #BannedSymbols.ConfigureAwaitThatCafReplaces.txt bans (src/Royder.Primary/Royder.Primary.csproj).
 [src/Royder.Primary/**.cs]
 dotnet_diagnostic.RS0030.severity = error # A banned API, unlike other warnings: its ban file names what to use instead, so the quickest way past the error is the fix.
-
-
-#The host: OFF ONLY UNTIL ITS NEXT CHANGE. A fix in the host changes its bytes, which every Rider loads only at its restart,
-#and until then no tools build built against the new host reaches the everyday Riders (CLAUDE.md, "The host stays minimal").
-#So the host's warnings are fixed in one batch, with the next host change that needs a restart anyway, and these lines go
-#then. Each rule stays off here once the list above has lost its line. Counted on 2026-12-09.
-[src/DotNetAnalysisAndRefactoringMcp/**.cs]
-dotnet_diagnostic.CA1031.severity = none # 17 warnings: Do not catch general exception types
-dotnet_diagnostic.CA1051.severity = none # 3 warnings: Do not declare visible instance fields
-dotnet_diagnostic.CA2000.severity = none # 2 warnings: Dispose objects before losing scope
-dotnet_diagnostic.CA1001.severity = none # 1 warning: Types that own disposable fields should be disposable
-dotnet_diagnostic.CA1305.severity = none # 1 warning: Specify IFormatProvider
-dotnet_diagnostic.CA1861.severity = none # 1 warning: Avoid constant arrays as arguments
-dotnet_diagnostic.CA2213.severity = none # 1 warning: Disposable fields should be disposed
-dotnet_diagnostic.CA2234.severity = none # 1 warning: Pass System.Uri objects instead of strings
 
 
 [**.Specifications/**.cs]

@@ -55,8 +55,9 @@ public sealed class SwappableTools
       _host = ToolsBuildFolder.HostIdentity(hostAssembly);
       _folders = [new ToolsBuildFolder(FirstFolder), new ToolsBuildFolder(PluginsOwnFolder(hostAssembly))];
 
-      var looking = new Timer(_ => LookForANewBuild(), null, LookEvery, LookEvery);
-      lifetime.OnTermination(() => looking.Dispose());
+#pragma warning disable CA2000 //review: OnTermination disposes the timer that checks for tools builds when Rider ends the shell lifetime.
+      lifetime.OnTermination(new Timer(_ => LookForANewBuild(), null, LookEvery, LookEvery));
+#pragma warning restore CA2000
    }
 
    /// <summary>
@@ -125,10 +126,12 @@ public sealed class SwappableTools
       {
          CurrentBuild();
       }
+#pragma warning disable CA1031 //review: the timer callback logs why there is no build to serve. A failure escaping the callback ends Rider's backend.
       catch(Exception exception)
       {
          _logger.Verbose($"DotNetAnalysisAndRefactoringMcp: no tools build to serve: {exception.Message}");
       }
+#pragma warning restore CA1031
    }
 
    LoadedToolsBuild CurrentBuild() =>
@@ -145,6 +148,7 @@ public sealed class SwappableTools
          {
             SwapTo(it, LoadedToolsBuild.Load(newest));
          }
+         //review: a failed load goes to the log, health and call notes. The previous build keeps serving if there is one.
          catch(Exception exception)
          {
             it.FailedBuild = newest;
@@ -177,10 +181,12 @@ public sealed class SwappableTools
       {
          Swapped?.Invoke();
       }
+#pragma warning disable CA1031 //review: no caller awaits the notification task. Its log reports the failure to tell clients of a swap.
       catch(Exception exception)
       {
          _logger.Warn($"DotNetAnalysisAndRefactoringMcp: telling of a swapped tools build failed: {exception}");
       }
+#pragma warning restore CA1031
    }
 
    /// <summary>

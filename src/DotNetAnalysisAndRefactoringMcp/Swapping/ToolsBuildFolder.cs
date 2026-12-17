@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -60,6 +61,7 @@ public sealed class ToolsBuildFolder
    public static string HostIdentity(string hostAssemblyFile)
    {
       using var sha256 = SHA256.Create();
-      return string.Concat(sha256.ComputeHash(File.ReadAllBytes(hostAssemblyFile)).Select(it => it.ToString("x2")));
+      var hash = sha256.ComputeHash(File.ReadAllBytes(hostAssemblyFile));
+      return string.Concat(hash.Select(it => it.ToString("x2", CultureInfo.InvariantCulture)));
    }
 }

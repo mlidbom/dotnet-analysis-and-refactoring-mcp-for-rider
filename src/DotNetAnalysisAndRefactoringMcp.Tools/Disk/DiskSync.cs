@@ -118,7 +118,7 @@ public sealed class DiskSync
       if(unregistered.Count > 0)
          await new CacheRepairs(_solution, _locks).Repair(lifetime, unregistered).ConfigureAwait(false);
 
-      var deleted = before.Deleted.Where(x => IsUnsettled(it => it.Absent, x)).ToList();
+      var deleted = before.Deleted.Where(x => IsUnsettled(it => it.Deleted, x)).ToList();
       var absent = before.Absent.Where(x => IsUnsettled(it => it.Absent, x)).ToList();
       var rescan = stale.Concat(unregistered).Concat(deleted).Select(PathToRescan)
                   .Concat(absent)
@@ -173,13 +173,11 @@ public sealed class DiskSync
          var changes = _changes.Take();
          foreach(var file in named.Concat(changes.Files.Take(MaxChecked)))
             if(!state.Stale.ContainsKey(file))
-               //refactor: DiskSyncState.Stale holds two things since 4a3cd7f: files still stale after a wait, with
-               //   their disk times, and paths awaiting their first check, as DateTime.MinValue, so that a concurrent
-               //   call checks them too. DiskSyncState should get a set of its own for the paths awaiting a check,
-               //   with the next host change: a change to the host waits for a restart of every Rider.
-               state.Stale.Add(file, DateTime.MinValue);
+               state.AwaitingFirstCheck.Add(file);
 
-         return (changes, new HashSet<string>(state.Stale.Keys, StringComparer.Ordinal));
+         var suspects = new HashSet<string>(state.Stale.Keys, StringComparer.Ordinal);
+         suspects.UnionWith(state.AwaitingFirstCheck);
+         return (changes, suspects);
       });
 
    async Task WatchProjects(McpToolExecution execution)
@@ -289,8 +287,10 @@ public sealed class DiskSync
       {
          foreach(var file in checkedFiles)
          {
+            it.AwaitingFirstCheck.Remove(file);
             it.Stale.Remove(file);
             it.Absent.Remove(file);
+            it.Deleted.Remove(file);
          }
 
          foreach(var file in state.Stale)
@@ -299,11 +299,8 @@ public sealed class DiskSync
          foreach(var file in state.Absent)
             it.Absent[file] = DiskTime(file);
 
-         //refactor: DiskSyncState.Absent is for files on disk in no project. A file deleted on disk and still in its
-         //   project is the opposite, kept there, with no disk time, only so that it is settled without a host
-         //   change. DiskSyncState should get a dictionary of its own for it, with the next host change.
          foreach(var file in state.Deleted)
-            it.Absent[file] = DateTime.MinValue;
+            it.Deleted[file] = DateTime.MinValue;
       });
    }
 
