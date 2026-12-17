@@ -102,6 +102,17 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **The private Rider hangs, for every worktree open in it, behind a dialog nobody can answer** (2026-12-17, from
+  complete-agentharness-adapters). At 23:01 a rename of Cloyt's namespace `ClaudeCode` changed 823 files. As Rider's
+  frontend saved them, two of its file writes failed with IntelliJ's `ReadAction$CannotReadException`, though every file
+  got its new text. `FileDocumentManagerImpl.handleErrorsOnSave` then showed "Cannot Save Files", a modal dialog, on the
+  frontend's UI thread, which waited in it until Royder ended that Rider at 23:07. Every request to rescan went
+  unanswered meanwhile, so the next two edits each waited 49 s, and answered "Try again in a minute", which couldn't
+  help. The rename of 683 files on 2026-12-02, after which the frontend answered no rescan either, may have been the
+  same. Rider has no setting that writes files synchronously or leaves the dialog out.
+  To do: have the private Rider's own plugin (`experiments/RemoteCloseWorktree`) answer a modal dialog as Cancel would,
+  and log it; and have the primary end a private Rider whose frontend answers nothing for an edit's whole wait, with an
+  answer that says so and that the next call opens the worktree again.
 - **A rename misses usages, and says nothing, in projects whose restore Rider hasn't taken in** (2026-12-17, from
   complete-agentharness-adapters; haigent `royder-takes-in-restores`). The aigent moved `Codex.CodexHome` from the sproj
   Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
