@@ -19,8 +19,13 @@ public sealed class DiskSyncState
    /// <summary>Files whose Rider copy still differed from disk after the wait, and their disk times then.</summary>
    public Dictionary<string, DateTime> Stale { get; } = new(StringComparer.Ordinal);
 
-   /// <summary>Named files that were on disk but in no project, and their disk times then.</summary>
+   /// <summary>Files on disk that Rider had no document for, and their disk times then.</summary>
    public Dictionary<string, DateTime> Absent { get; } = new(StringComparer.Ordinal);
+
+   /// <summary>
+   ///   Files Rider still lists after deletion. Their disk time is <see cref="DateTime.MinValue"/> until restored.
+   /// </summary>
+   public Dictionary<string, DateTime> Deleted { get; } = new(StringComparer.Ordinal);
 
    /// <summary>Whether the projects' directories are watched already: that's done once.</summary>
    public bool WatchesProjects { get; set; }
