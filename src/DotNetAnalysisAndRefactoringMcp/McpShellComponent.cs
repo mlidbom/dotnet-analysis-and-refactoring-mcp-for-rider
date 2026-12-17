@@ -133,10 +133,12 @@ public class McpShellComponent : IDisposable
       {
          WatchdogPing();
       }
+#pragma warning disable CA1031 //review: the watchdog timer reports failures, including failed takeovers, to the log. An escape would end Rider's backend.
       catch(Exception exception)
       {
          ToolFailure.Logged(exception, "the MCP server's watchdog");
       }
+#pragma warning restore CA1031
    }
 
    /// <summary>

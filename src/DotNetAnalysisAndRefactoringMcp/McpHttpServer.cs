@@ -171,11 +171,12 @@ public class McpHttpServer : IDisposable
                StartListening();
             });
          }
+#pragma warning disable CA1031 //review: the queued restart has no waiting caller. It reports failure to the log and the watchdog retries.
          catch(Exception ex)
          {
-            // A thread-pool thread: anything that escapes it ends Rider's backend. The watchdog's next ping retries.
             ToolFailure.Logged(ex, "restarting the MCP HTTP listener");
          }
+#pragma warning restore CA1031
       });
    }
 
@@ -194,10 +195,12 @@ public class McpHttpServer : IDisposable
          using var lease = _swappableTools.Lease();
          action(lease, new LeasedServer(this, lease), solution.For(lease));
       }
+#pragma warning disable CA1031 //review: this logs a failed registration or deregistration for Rider's solution callbacks and the tools swap notification.
       catch(Exception exception)
       {
          ToolFailure.Logged(exception, $"{doing} the primary MCP server on port {PrimaryPort}");
       }
+#pragma warning restore CA1031
    }
 
    /// <summary>Accepts only on its own listener. A restart has a listener and a thread of its own.</summary>
@@ -221,6 +224,7 @@ public class McpHttpServer : IDisposable
          {
             break;
          }
+#pragma warning disable CA1031 //review: the accepting thread logs each failure, then retries or replaces the listener. An escape would end Rider's backend.
          catch(Exception ex)
          {
             consecutiveErrors++;
@@ -244,6 +248,7 @@ public class McpHttpServer : IDisposable
                Thread.Sleep(200);
             }
          }
+#pragma warning restore CA1031
       }
    }
 
@@ -265,11 +270,13 @@ public class McpHttpServer : IDisposable
             return _listener;
          });
       }
+#pragma warning disable CA1031 //review: recovery runs inside the accepting thread's error handler. It logs its own failure and tells the loop to back off.
       catch(Exception ex)
       {
          ToolFailure.Logged(ex, "recovering the HttpListener");
          return null;
       }
+#pragma warning restore CA1031
    }
 
    void HandleRequest(HttpListenerContext context)
@@ -322,22 +329,28 @@ public class McpHttpServer : IDisposable
                break;
          }
       }
+#pragma warning disable CA1031 //review: the request's pool thread reports failures to the log and answers HTTP 500 when the connection permits it.
       catch(Exception ex)
       {
-         // A thread-pool thread: anything that escapes it ends Rider's backend. The client gets a 500.
          ToolFailure.Logged(ex, "an MCP request");
-         try
-         {
-            context.Response.StatusCode = 500;
-            context.Response.Close();
-         }
-         catch(Exception answering)
-         {
-            // A thread-pool thread: anything that escapes it ends Rider's backend. The failure is logged above, and
-            // answering it fails when the client has gone or the answer was begun already.
-            _logger.Verbose($"Couldn't answer 500 after '{ex.Message}': {answering.Message}");
-         }
+         AnswerServerError(context, ex);
       }
+#pragma warning restore CA1031
+   }
+
+   void AnswerServerError(HttpListenerContext context, Exception failure)
+   {
+      try
+      {
+         context.Response.StatusCode = 500;
+         context.Response.Close();
+      }
+#pragma warning disable CA1031 //review: only the log can report a failed error response. An escape from the request's error handler ends Rider's backend.
+      catch(Exception answering)
+      {
+         _logger.Verbose($"Couldn't answer 500 after '{failure.Message}': {answering.Message}");
+      }
+#pragma warning restore CA1031
    }
 
    /// <summary>A JSON-RPC request, which the tools build answers; a notification gets 202 and no answer.</summary>
@@ -370,6 +383,7 @@ public class McpHttpServer : IDisposable
          using var lease = _swappableTools.Lease();
          return lease.Answer(new LeasedServer(this, lease), body);
       }
+#pragma warning disable CA1031 //review: a failure in the tools build becomes the request's JSON-RPC error and goes to the log, also for notifications.
       catch(Exception exception)
       {
          var id = JObject.Parse(body)["id"];
@@ -383,6 +397,7 @@ public class McpHttpServer : IDisposable
                    ["error"] = new JObject { ["code"] = -32603, ["message"] = failure }
                 }.ToString(Formatting.None);
       }
+#pragma warning restore CA1031
    }
 
    /// <summary>
@@ -396,6 +411,7 @@ public class McpHttpServer : IDisposable
          using var lease = _swappableTools.Lease();
          return lease.Health(new LeasedServer(this, lease));
       }
+#pragma warning disable CA1031 //review: the health endpoint reports the failure as healthFailed alongside the tools build status and logs it.
       catch(Exception exception)
       {
          return new JObject
@@ -407,6 +423,7 @@ public class McpHttpServer : IDisposable
                    ["tools"] = _swappableTools.Status()
                 }.ToString(Formatting.None);
       }
+#pragma warning restore CA1031
    }
 
    static void AnswerJson(HttpListenerContext context, string json)
@@ -451,25 +468,15 @@ public class McpHttpServer : IDisposable
             }
          }
       }
-      catch(Exception exception)
+      catch(Exception exception) when(exception is HttpListenerException or ObjectDisposedException)
       {
-         // A thread-pool thread: anything that escapes it ends Rider's backend. A client that goes away ends its
-         // stream, and nothing waits for an answer: the log is where the failure is told.
          _logger.Verbose($"An MCP event stream ended: {exception.Message}");
       }
       finally
       {
          if(stream != null)
             _eventStreams.Locked(it => it.Remove(stream));
-         try
-         {
-            context.Response.Close();
-         }
-         catch(Exception closing)
-         {
-            // As above: on a thread-pool thread, and the client may have gone.
-            _logger.Verbose($"Closing an MCP event stream's response failed: {closing.Message}");
-         }
+         context.Response.Close();
       }
    }
 

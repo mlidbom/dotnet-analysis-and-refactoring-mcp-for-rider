@@ -83,14 +83,6 @@ dotnet_diagnostic.CA1826.severity = none # Do not use Enumerable methods on inde
 dotnet_diagnostic.RS0030.severity = error # A banned API, unlike other warnings: its ban file names what to use instead, so the quickest way past the error is the fix.
 
 
-#The host: OFF ONLY UNTIL ITS NEXT CHANGE. A fix in the host changes its bytes, which every Rider loads only at its restart,
-#and until then no tools build built against the new host reaches the everyday Riders (CLAUDE.md, "The host stays minimal").
-#So the host's warnings are fixed in one batch, with the next host change that needs a restart anyway, and these lines go
-#then. Each rule stays off here once the list above has lost its line. Counted on 2026-12-09.
-[src/DotNetAnalysisAndRefactoringMcp/**.cs]
-dotnet_diagnostic.CA1031.severity = none # 17 warnings: Do not catch general exception types
-
-
 [**.Specifications/**.cs]
 dotnet_diagnostic.CA2007.severity = none # A specification needs no ConfigureAwait on its awaits, as Compze's tests don't (Magnus, 2026-12-08).
 dotnet_diagnostic.CA1052.severity = none # BDD-style nested specification classes cannot be static in xUnit
