@@ -102,6 +102,11 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A new worktree's first build of the plugin takes over two minutes** (2026-12-17, from royder-host-warnings). Its
+  first `sandbox install`, or run of the specifications, built the plugin in 166 s, Gradle's worker reading 8.4 GB as it
+  hashed files; the worktree before took 140 s, then 8.6 s at its next build. Every haigent pays it once, on a machine
+  others share. To do: find what Gradle hashes, such as the Rider SDK it unpacks per worktree, and share it between
+  worktrees (Gradle's build cache, or the SDK in one folder of the machine).
 - **The private Rider didn't take in a change on disk to files a rename had renamed** (2026-12-15, from
   naming-trial-operating-systems, not reproduced). A batch renamed types of Cloyt's OperatingSystems.Windows with their
   files, `ExternalJobLaunchClient.cs` and `ExternalJobLaunchServer.cs` among them; the backend logged "Viewing
