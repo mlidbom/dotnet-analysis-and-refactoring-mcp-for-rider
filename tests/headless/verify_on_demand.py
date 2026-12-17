@@ -207,15 +207,15 @@ def verify(args):
         return text
 
     environment = None
-    if args.check_timeout or args.check_close_during_call:
+    if args.check_timeout or args.check_close_during_call or args.check_dialog:
         # The private Rider inherits it: a call may then hold Rider's main thread, and have a shorter timeout, by its _meta.
         environment = dict(os.environ, DOTNET_ANALYSIS_AND_REFACTORING_MCP_FAULTS_FOR_SPECIFICATIONS="allowed")
     if args.check_global_settings:
         # The primary's private Rider takes the everyday Rider's global settings from the APPDATA it runs with.
-        environment = dict(os.environ, APPDATA=str(everyday_settings(lab / "appdata", args.rider)))
+        environment = dict(environment or os.environ, APPDATA=str(everyday_settings(lab / "appdata", args.rider)))
         (first / "SettingsProbe.cs").write_text("namespace Consumers;\npublic class SettingsProbe\n{\n   int unused_field;\n}\n")
     if args.check_dialog:
-        environment = dict(environment or os.environ, ROYDER_SHOW_DIALOG_FOR_SPECIFICATIONS="true")
+        environment["ROYDER_SHOW_DIALOG_FOR_SPECIFICATIONS"] = "true"
     logs = []
     def serve(settings, name):
         logs.append((lab / name).open("w", encoding="utf8"))
@@ -400,6 +400,19 @@ def verify(args):
             generated(first)
             assert generation() == (run, pid)
             print("PASS: the private Rider logged the modal prompt, returned Cancel and continued serving both worktrees", flush=True)
+
+            source = first / SOURCE
+            original = source.read_bytes()
+            cancelled = request("tools/call", dict(name="rename_symbol", arguments=dict(
+                filePath=str(source), line=4, column=15, newName="MustNotRun"),
+                _meta={"dev.magnus.royder/holdRescanAnswersSeconds": 60, "dev.magnus.royder/timeoutSeconds": 10}))
+            text = cancelled["content"][0]["text"]
+            assert cancelled.get("isError") and "nothing was changed" in text and "Royder ended its private Rider" in text, cancelled
+            ended = json.loads((run / "state.json").read_text(encoding="utf-8-sig"))
+            assert ended["phase"] == "Stopped" and not ended["jobRemaining"] and not ended["survivors"], ended
+            generated(first)
+            assert generation()[0] != run and source.read_bytes() == original
+            print("PASS: unanswered rescans cancelled the edit, ended the private Rider and the next call reopened the worktree", flush=True)
             return lab
         if args.check_timeout:
             source = first / SOURCE
@@ -615,7 +628,7 @@ if __name__ == "__main__":
     parser.add_argument("--catalog", type=Path, help="Previously captured catalog for this exact package build")
     parser.add_argument("--check-replacement", action="store_true", help="Immediately reuse an externally removed worktree path")
     parser.add_argument("--check-idle", action="store_true", help="Wait for the final idle solution and JVM to stop")
-    parser.add_argument("--check-dialog", action="store_true", help="Show a modal save prompt and verify its text, Cancel result and continued service")
+    parser.add_argument("--check-dialog", action="store_true", help="Verify a modal save prompt returns Cancel, then recover from unanswered rescans")
     parser.add_argument("--check-timeout", action="store_true", help="Verify a timed-out cold edit never executes, and an edit still being applied past its timeout ends with the private Rider")
     parser.add_argument("--check-solution-choice", action="store_true", help="Verify which of several solutions in one folder is opened for a file: by its project, or as the repository names")
     parser.add_argument("--check-solution-edit", action="store_true", help="Verify a project added to an open solution's file joins the others")

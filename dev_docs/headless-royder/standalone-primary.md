@@ -214,7 +214,12 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   changes, such as those that use the symbol it renames. An edit tool's definition says it is one, in its `_meta`.
   An edit is not sent with less than half a second of the deadline left, as after a warm-up that took nearly all of it:
   the answer says so, and that nothing was changed.
-  - **In an ordinary Rider,** which the primary never ends, the edit may land at any time.
+  - **If the frontend answers no rescan** while the edit waits to begin, the tools cancel the edit and set
+    `dev.magnus.royder/frontendNotAnswering` to true beside `dev.magnus.royder/unfinishedEdit` in the answer's
+    `_meta`. The primary ends its private Rider at once and says that nothing was changed. While it ends, the primary
+    refuses new calls to it. Each worktree opens again, cold, at its next call. Even one answer, including a late one
+    during a retry, keeps that Rider running. A desktop Rider stays open and the answer suggests checking for a dialog.
+  - **In an ordinary Rider,** which the primary never ends, an edit already begun may land at any time.
   - **In the private Rider,** the tools answer at 120 seconds that Rider is still applying it, and the primary then
     ends the private Rider at once, `abandon.request`, its supervisor ending every process of its job: none of the
     edit can land later. Not the JVM's exit, `stop.request`, which saves the documents Rider holds unsaved, part of
@@ -227,6 +232,10 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
     was sent, by `git ls-files --modified --others` and their write times.
   - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
     and every close goes through it.
+- The private Rider's own frontend plugin, `RemoteCloseWorktree`, logs the title and read-only message of a modal
+  prompt to the run's `log/idea.log` and gives it Cancel. On 2026-12-17 the "Cannot Save Files" prompt blocked
+  every worktree in that Rider. Cancel lets Rider save the unsaved edits later. The other choice reverts them.
+  Progress windows are left to finish. The desktop plugin has no such listener.
 - A call the desktop Riders' port refuses is sent again each second, for up to 40 seconds: a refused connection
   delivered nothing. The port is served by the first of their backends, and when its solution closes, another backend's
   watchdog takes it over up to 30 seconds later. Until 2026-12-02 the agent got "No connection could be made because the
@@ -346,6 +355,10 @@ joins the others. `--check-global-settings` verifies, with an everyday APPDATA o
 applies the everyday global settings over the file they inject. `--check-close-during-call` verifies that a call in
 flight in one worktree gets its real answer while another worktree's project closes: a rename that holds its backend's
 main thread while `close_worktree` closes the worktree opened first, whose backend relayed every call before 2026-12-07.
+
+Run `--check-dialog` separately to show a modal prompt like "Cannot Save Files" in the private Rider, check its
+message in `idea.log`, verify Cancel and open and close worktrees in that same JVM. It then withholds all rescan
+answers for a rename and checks that the primary ends the JVM, leaves the file alone and reopens the worktree.
 
 ~~~powershell
 python -B tests/headless/verify_on_demand.py --primary C:/Royder/packages/current-build/Royder.Primary.dll --assets C:/Royder/packages/current-build/RiderHost --check-replacement --check-idle

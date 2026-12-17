@@ -65,6 +65,9 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
 
    public Action? OnStopping { private get; set; }
 
+   /// <summary>What must finish before the private Rider's processes end, as when waiting for its supervisor.</summary>
+   public Task WhileEndingAtOnce { private get; set; } = Task.CompletedTask;
+
    /// <summary>The port of the backend that serves <paramref name="solution"/>.</summary>
    public int PortOfTheBackendOf(string solution) => _backends[solution].Port;
 
@@ -104,6 +107,7 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    public async Task EndAtOnceAsync(CancellationToken cancellation)
    {
       EndedAtOnce++;
+      await WhileEndingAtOnce.WaitAsync(cancellation);
       Running = false;
       _open.Clear();
       await EndsEveryBackend();
