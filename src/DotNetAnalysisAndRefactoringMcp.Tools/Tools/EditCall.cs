@@ -33,6 +33,12 @@ public sealed class EditCall
    /// </summary>
    public const string UnfinishedKey = "dev.magnus.royder/unfinishedEdit";
 
+   /// <summary>
+   ///   True beside <see cref="CancelledBeforeItBegan"/> only when the edit waited for Rider's frontend to answer
+   ///   a rescan and it answered none. The primary can then end its private Rider.
+   /// </summary>
+   public const string FrontendNotAnsweringKey = "dev.magnus.royder/frontendNotAnswering";
+
    /// <summary>Rider hadn't begun the edit by the caller's deadline: it was cancelled, and never begins.</summary>
    public const string CancelledBeforeItBegan = "cancelledBeforeItBegan";
 

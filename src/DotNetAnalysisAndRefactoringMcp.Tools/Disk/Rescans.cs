@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -22,10 +23,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///   project model, and changed ones Rider's copies, some time after.
 /// </summary>
 /// <remarks>
-///   It queues them (debounced by 200 ms) and returns. When it doesn't answer in time, a request does nothing, and
-///   whatever checks the result afterwards still sees what wasn't rescanned.
+///   It queues them (debounced by 200 ms) and returns. A late answer still tells us the frontend is alive.
 /// </remarks>
-sealed class Rescans(ISolution solution, IShellLocks locks)
+sealed class Rescans(ISolution solution, IShellLocks locks, Lifetime lifetime, TimeSpan holdAnswers)
 {
    static readonly ILogger Log = Logger.GetLogger<Rescans>();
 
@@ -33,18 +33,25 @@ sealed class Rescans(ISolution solution, IShellLocks locks)
 
    readonly ISolution _solution = solution;
    readonly IShellLocks _locks = locks;
+   readonly ConcurrentQueue<(Stopwatch SinceSent, Task Answer)> _requests = new();
+
+   /// <summary>
+   ///   The frontend had at least one full timeout to answer a dispatched request and has answered none.
+   ///   Time spent waiting for the backend's main thread to send a request tells us nothing about the frontend.
+   ///   Count even an answer after <see cref="RefreshTimeout"/>, while the edit waits for a retry.
+   /// </summary>
+   public bool AllStillUnanswered =>
+      _requests.TryPeek(out var first) && first.SinceSent.Elapsed >= RefreshTimeout && _requests.All(it => !it.Answer.IsCompleted);
 
    /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and waits for its answer, up to <see cref="RefreshTimeout"/>.</summary>
-   public async Task<Rescan> Request(Lifetime lifetime, IReadOnlyCollection<string> paths)
+   public async Task<Rescan> Request(IReadOnlyCollection<string> paths)
    {
-      var refresh = _locks.Tasks.StartNew(lifetime,
-                                          Scheduling.MainGuard,
-                                          () =>
-                                          {
-                                             var request = new RdFsRefreshRequest([.. paths.Select(it => VirtualFileSystemPath.Parse(it, InteractionContext.SolutionContext).ToRd())], false);
-
-                                             return _solution.GetProtocolSolution().GetFileSystemModel().RefreshPaths.Start(lifetime, request).AsTask();
-                                          });
+      var refresh = _locks.Tasks.StartNew(lifetime, Scheduling.MainGuard, () =>
+      {
+         var answer = holdAnswers > TimeSpan.Zero ? Task.Delay(holdAnswers, lifetime) : AskTheFrontend(paths);
+         _requests.Enqueue((Stopwatch.StartNew(), answer));
+         return answer;
+      });
 
       var asked = Stopwatch.StartNew();
       // Whether it ended, not how: awaited, a failed one throws its failure.
@@ -57,6 +64,12 @@ sealed class Rescans(ISolution solution, IShellLocks locks)
 
       Log.Warn($"Rider's frontend didn't answer a rescan of {paths.Count} paths within {RefreshTimeout.TotalSeconds} s.");
       return Rescan.Unanswered;
+   }
+
+   Task AskTheFrontend(IReadOnlyCollection<string> paths)
+   {
+      var request = new RdFsRefreshRequest([.. paths.Select(it => VirtualFileSystemPath.Parse(it, InteractionContext.SolutionContext).ToRd())], false);
+      return _solution.GetProtocolSolution().GetFileSystemModel().RefreshPaths.Start(lifetime, request).AsTask();
    }
 }
 

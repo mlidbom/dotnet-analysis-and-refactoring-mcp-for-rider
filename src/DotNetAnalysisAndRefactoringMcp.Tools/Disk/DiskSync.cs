@@ -130,7 +130,7 @@ public sealed class DiskSync
                   .ToList();
 
       if(rescan.Count > 0)
-         await Rescan(lifetime, rescan).ConfigureAwait(false);
+         await Rescan(execution, rescan).ConfigureAwait(false);
 
       IReadOnlyList<string> projectFolders = absent.Count == 0 ? [] : await execution.Read(ProjectFolders).ConfigureAwait(false);
       var waited = stale.Concat(deleted).Concat(absent.Where(WillJoinAProject)).ToList();
@@ -149,8 +149,8 @@ public sealed class DiskSync
    }
 
    /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and remembers whether it left them unanswered.</summary>
-   async Task Rescan(Lifetime lifetime, IReadOnlyCollection<string> paths) =>
-      _unansweredRescan = await new Rescans(_solution, _locks).Request(lifetime, paths).ConfigureAwait(false) == Disk.Rescan.Unanswered ? [.. paths] : [];
+   async Task Rescan(McpToolExecution execution, IReadOnlyCollection<string> paths) =>
+      _unansweredRescan = await execution.Rescans.Request(paths).ConfigureAwait(false) == Disk.Rescan.Unanswered ? [.. paths] : [];
 
    /// <summary>Rescanning the containing folder lets Rider discover that a file has disappeared.</summary>
    static string PathToRescan(string file) => File.Exists(file) ? file : Path.GetDirectoryName(file)!;
@@ -218,7 +218,7 @@ public sealed class DiskSync
 
          if(DateTime.UtcNow > nextRescan && rescanned.Count > 0)
          {
-            await Rescan(lifetime, rescanned).ConfigureAwait(false);
+            await Rescan(execution, rescanned).ConfigureAwait(false);
             nextRescan = DateTime.UtcNow + RescanAgainAfter;
          }
 

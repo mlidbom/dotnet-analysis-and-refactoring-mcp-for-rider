@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.Util;
@@ -27,13 +26,12 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///     moved.
 ///   </para>
 /// </remarks>
-sealed class FileMoves(ISolution solution, IShellLocks locks)
+sealed class FileMoves(ISolution solution)
 {
    static readonly TimeSpan HowLongRiderMayTakeToSeeIt = TimeSpan.FromSeconds(10);
    static readonly TimeSpan BetweenChecks = TimeSpan.FromMilliseconds(100);
 
    readonly ISolution _solution = solution;
-   readonly IShellLocks _locks = locks;
 
    /// <summary>
    ///   Makes <paramref name="moves"/>, except those of files in <paramref name="notSaved"/>, and waits until Rider's
@@ -60,8 +58,8 @@ sealed class FileMoves(ISolution solution, IShellLocks locks)
       if(made.Count == 0)
          return outcomes;
 
-      await new Rescans(_solution, _locks).Request(lifetime, [.. made.SelectMany(it => new[] { it.From, it.To, Path.GetDirectoryName(it.From)!, Path.GetDirectoryName(it.To)! }).Distinct()])
-                                        .ConfigureAwait(false);
+      await execution.Rescans.Request([.. made.SelectMany(it => new[] { it.From, it.To, Path.GetDirectoryName(it.From)!, Path.GetDirectoryName(it.To)! }).Distinct()])
+                     .ConfigureAwait(false);
       var unseen = await WhatRiderDoesntSeeYet(made, lifetime, execution).ConfigureAwait(false);
       outcomes.AddRange(made.Select(it => unseen.Contains(it)
                                              ? $"Moved the file to {root.Relative(it.To)}, which Rider's project model hadn't taken in within {HowLongRiderMayTakeToSeeIt.TotalSeconds:0} s."

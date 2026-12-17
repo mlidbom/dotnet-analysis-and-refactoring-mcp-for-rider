@@ -70,7 +70,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    async Task<string> AnswerAsync(JObject arguments, ToolCallRecord record)
    {
       using var request = Lifetime.Define(_solution.Lifetime, $"DotNetAnalysisAndRefactoringMcp.{_tool.Name}");
-      var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution, _faults.HoldTheMainThread, _deadline, record);
+      var execution = new McpToolExecution(request.Lifetime, _locks, _solution.Solution, _faults, _deadline, record);
       var task = RunAsync(arguments, execution, record);
       // A call that times out goes on until it notices its lifetime ended, on the build it started on.
       var running = _solution.KeepTheBuildLoaded();
@@ -125,7 +125,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
    Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record)
    {
-      var readiness = new ReadinessForAnEdit(_solution.Solution, _locks, execution, record, EditMustBeginWithin, _faults);
+      var readiness = new ReadinessForAnEdit(_solution.Solution, execution, record, EditMustBeginWithin, _faults);
       if(_tool is not IMcpEditBatchTool batching || !batching.IsABatch(arguments))
          return RunInSyncWithDisk(arguments, execution, record, readiness, savesTheEdit: true, work: synced => Work(synced, execution));
 
@@ -220,7 +220,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          var moved = mover == null
                         ? []
                         : await record.TimedAsync(ToolCallStep.FileMoves,
-                                                  () => new FileMoves(_solution.Solution, _locks).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
+                                                  () => new FileMoves(_solution.Solution).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
                                       .ConfigureAwait(false);
          return (saved, moved);
       }
