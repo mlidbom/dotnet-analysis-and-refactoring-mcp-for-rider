@@ -117,7 +117,14 @@ callers because Rider hadn't noticed an external restore six minutes earlier.
 - `ProjectInputs` uses Rider's restore output folder and four filenames per sproj, plus the sproj file and
   `Directory.Build.props` and `Directory.Packages.props` up the directory tree. `SolutionInputs` shares paths
   between sprojs and reuses the list between loads. `InputTimes` checks the disk times on every call, outside
-  the read lock. A tools swap starts the check afresh from the backend's start time. No subscription survives a call.
+  the read lock. No subscription survives a call.
+- After a tools swap the first call checks files written since the backend started. `TrackedFileContent`
+  compares each suspect MSBuild file once with the hash Rider already holds, including shared props files
+  for which Rider has no `IProjectFile`. A match skips the reload. Rider's public `FileContentTracker.OnChange`
+  would update its state, so we bind its protected read-only comparison and disk hash once per tools build.
+  If either signature changes, log one warning and rescan. The sandbox specification
+  `When_Rider_has_already_loaded_a_changed_project_before_a_tools_swap` checks both paths and a change made
+  just before a swap that Rider still has to take in.
 - `ChangedInputs` checks Rider's marks for its own and external restores. `ProjectModelSync` asks the frontend
   to rescan the changes, observing `ProjectsLoad` as `reload_projects` does. Rider's NuGet tracker groups
   changes for two seconds. Its ready signal means it has requested a reload. The project model monitor reports
@@ -460,7 +467,7 @@ computing with a fault for specifications (`FaultsForSpecifications`). `tests/li
 hand against a clone of Compze, times a rename right after a git checkout of thousands of files, or, with
 `sandbox run --without-caches`, the first rename in a solution opened as in a new profile.
 
-`McpToolExecution.Rescans` keeps the disk sync's requests and the retries together for the call. A reply that comes
+`McpToolExecution.Rescans` keeps the source and MSBuild rescans and their retries together for the call. A reply that comes
 after a request's five seconds still counts as a sign of life. The primary ends no Rider over a slow reply or time
 spent waiting for the backend's main thread to send a request. The sandbox specification
 `When_an_edit_waits_for_the_frontend_to_answer_a_rescan` delays every answer past the request's timeout, then

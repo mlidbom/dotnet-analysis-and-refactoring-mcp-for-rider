@@ -18,7 +18,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 ///   Brings Rider's references up to date before a tool uses them. A caller may see a transitive reference
 ///   only in its <c>project.assets.json</c>. Until Rider loads it a rename can silently miss that caller.
 /// </summary>
-sealed class ProjectModelSync(ISolution solution, McpToolExecution execution)
+sealed class ProjectModelSync(ISolution solution, McpToolExecution execution, TrackedFileContent? trackedFiles)
 {
    static readonly ILogger Log = Logger.GetLogger<ProjectModelSync>();
 
@@ -30,6 +30,7 @@ sealed class ProjectModelSync(ISolution solution, McpToolExecution execution)
 
    readonly ISolution _solution = solution;
    readonly McpToolExecution _execution = execution;
+   readonly TrackedFileContent? _trackedFiles = trackedFiles;
    readonly NuGetProjectModelFilesTracker? _tracker = solution.TryGetComponent<NuGetProjectModelFilesTracker>();
    readonly IProjectModelMonitor _model = solution.GetComponent<IProjectModelMonitor>();
    readonly ISolutionHost _host = solution.ProjectsHostContainer().GetComponent<ISolutionHost>();
@@ -54,7 +55,7 @@ sealed class ProjectModelSync(ISolution solution, McpToolExecution execution)
             var now = new InputTimes(inputs);
             if(!Ready || !inputs.StillCurrent(_host)) continue;
             if(now.SameAs(before)) return;
-            var changed = await _execution.Read(() => ChangedInputs.Since(before, now, _solution)).ConfigureAwait(false);
+            var changed = await _execution.Read(() => ChangedInputs.Since(before, now, _solution, _trackedFiles)).ConfigureAwait(false);
             if(!Ready || !inputs.StillCurrent(_host)) continue;
             if(changed.Projects.Count > 0)
                await Reload(changed, lifetime).ConfigureAwait(false);

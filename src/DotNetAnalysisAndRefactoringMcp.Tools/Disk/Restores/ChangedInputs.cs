@@ -16,12 +16,14 @@ sealed class ChangedInputs
    public HashSet<IProjectMark> Projects { get; } = [];
    public bool IncludesRestore { get; private set; }
 
-   public static ChangedInputs Since(InputTimes? before, InputTimes now, ISolution solution)
+   public static ChangedInputs Since(InputTimes? before, InputTimes now, ISolution solution, TrackedFileContent? trackedFiles)
    {
       var changes = new ChangedInputs();
+      var loaded = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
       foreach(var project in now.Inputs.Projects)
       {
-         foreach(var file in project.Build.Where(Changed)) changes.Add(project, file);
+         foreach(var file in project.Build.Where(Changed))
+            if(!AlreadyLoaded(file)) changes.Add(project, file);
 
          if(!project.Restore.Any(Changed) || AlreadyRestored(project)) continue;
          changes.IncludesRestore = true;
@@ -30,6 +32,13 @@ sealed class ChangedInputs
       return changes;
 
       bool Changed(string path) => now.Changed(path, before);
+
+      bool AlreadyLoaded(string path)
+      {
+         if(before != null || trackedFiles == null) return false;
+         if(loaded.TryGetValue(path, out var current)) return current;
+         return loaded[path] = trackedFiles.MatchesDisk(solution, path);
+      }
 
       bool AlreadyRestored(ProjectInputs inputs)
       {

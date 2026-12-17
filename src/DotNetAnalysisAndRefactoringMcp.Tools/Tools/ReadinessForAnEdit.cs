@@ -75,7 +75,7 @@ sealed class ReadinessForAnEdit
    /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
    public async Task<bool> ProjectModelCaughtUp(bool edit)
    {
-      var model = new ProjectModelSync(_solution, _execution);
+      var model = new ProjectModelSync(_solution, _execution, TrackedFileContent.ForThisRider(_faults.MissingTrackerMethod));
       if(edit)
       {
          await Until(() => model.TakeInChanges(_execution.Lifetime), edit: true,
