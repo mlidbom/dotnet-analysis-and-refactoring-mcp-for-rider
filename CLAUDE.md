@@ -359,7 +359,14 @@ All tools that take a symbol accept **two modes**:
 - `symbolName` — resolve by name (e.g. `"MyClass"`, `"Namespace.MyClass"`, `"MyClass.MyMethod"`)
 - Optional `kind` filter (`"type"`, `"method"`, `"property"`, `"field"`, `"event"`) to disambiguate
 
-When multiple symbols match a name, tools return an **ambiguity error** listing all candidates with their qualified names, kinds, and locations — so the caller can pick the right one.
+`PsiHelpers.ResolveSymbolByName` looks in the source symbol index, then in DLLs referenced by the solution's
+sprojs (`LibrarySymbolScope.REFERENCED`), then in all libraries Rider knows (`LibrarySymbolScope.FULL`),
+then in sources ignoring case. `SymbolName.Matches` accepts a suffix starting at a dot boundary.
+
+When multiple symbols match, tools return an **ambiguity error** listing the candidates with fnames, kinds and
+locations. Compiled candidates with the same fname in different DLLs each get their own path. Even the assembly
+identity can be the same, as for Mavalonia 0.19.0 and 0.20.0. Use a position in the caller to choose between them.
+`Navigation.When_two_DLLs_share_an_assembly_identity` checks this with two versions of `Lettering.dll`.
 
 `search_symbol`, `get_file_errors`, `get_solution_structure`, `browse_namespace`, and `list_symbols_in_file` use their own input formats.
 
@@ -935,9 +942,3 @@ curl -s http://127.0.0.1:23751/ -X POST -H "Content-Type: application/json" \
 - NuGet packaging / JetBrains Marketplace distribution
 - GitHub CI with release artifacts
 - Proper Rider plugin with settings UI (port config, enable/disable)
-### Symbol name resolution (`PsiHelpers.ResolveSymbolByName`)
-Walks all PSI files looking for declarations matching the given name. Supports:
-- Short names: `"MyClass"` → first match
-- Qualified names: `"Namespace.MyClass"` → exact FQN match, falls back to short name match
-- Nested types: `"MyClass.InnerType"`
-- Skips `INamespace` elements to avoid noise

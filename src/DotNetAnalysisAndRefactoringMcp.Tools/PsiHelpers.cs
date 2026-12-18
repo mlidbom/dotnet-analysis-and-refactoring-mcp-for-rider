@@ -9,8 +9,6 @@ using JetBrains.Util;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Caches;
-using JetBrains.ReSharper.Psi.CSharp;
-using JetBrains.ReSharper.Psi.CSharp.DeclaredElements;
 using JetBrains.ReSharper.Psi.CSharp.Tree;
 using JetBrains.ReSharper.Psi.Files;
 using JetBrains.ReSharper.Psi.Tree;
@@ -119,7 +117,7 @@ public static class PsiHelpers
 
    static string NotInSolution(ISolution solution, string filePath, string absolutePath)
    {
-      var name = solution.SolutionFilePath?.NameWithoutExtension ?? solution.Name;
+      var name = solution.SolutionFilePath.NameWithoutExtension;
       var roots = SolutionRoot.Of(solution);
       var root = roots.Workspace == roots.Directory ? roots.Directory ?? "?" : $"{roots.Directory} or {roots.Workspace}";
 
@@ -151,7 +149,7 @@ public static class PsiHelpers
       /// <summary>Whether the scan of every type for an unqualified member name stopped at its cap, with more to find.</summary>
       public bool Truncated { get; }
 
-      public bool IsAmbiguous => Candidates != null && Candidates.Count > 1;
+      public bool IsAmbiguous => Candidates is { Count: > 1 };
       public bool IsFound => Element != null;
 
       /// <summary>No symbol of the name, with the elements that failed to be read in the search, if it searched.</summary>
@@ -182,8 +180,8 @@ public static class PsiHelpers
    /// Returns ambiguity info when multiple distinct symbols match.
    /// </summary>
    /// <remarks>
-   /// Looks in sources first, then in compiled references, then in sources again ignoring case. Only the first
-   /// pass scans every type for an unqualified member name: that scan takes seconds on a large solution.
+   /// Looks in sources first, then in the DLLs the sprojs reference, then in all libraries Rider knows,
+   /// then in sources ignoring case. Only the first pass scans every type for an unqualified member.
    /// </remarks>
    public static SymbolResolveResult ResolveSymbolByName(ISolution solution, string symbolName, string kind = null)
    {
@@ -194,29 +192,23 @@ public static class PsiHelpers
       var symbols = solution.GetPsiServices().Symbols;
       var skipped = new SkippedElements();
 
-      var candidates = Candidates(symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: true),
-                                  name,
-                                  kind,
-                                  inSources: true,
-                                  scanAllTypes: true,
-                                  skipped,
-                                  out var truncated);
+      var candidates = FindCandidates(symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: true),
+                                      name,
+                                      kind,
+                                      inSources: true,
+                                      scanAllTypes: true,
+                                      skipped,
+                                      out var truncated);
+      if(candidates.Count == 0) candidates = Compiled(LibrarySymbolScope.REFERENCED);
+      if(candidates.Count == 0) candidates = Compiled(LibrarySymbolScope.FULL);
       if(candidates.Count == 0)
-         candidates = Candidates(symbols.GetSymbolScope(LibrarySymbolScope.FULL, caseSensitive: true),
-                                 name,
-                                 kind,
-                                 inSources: false,
-                                 scanAllTypes: false,
-                                 skipped,
-                                 out _);
-      if(candidates.Count == 0)
-         candidates = Candidates(symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: false),
-                                 name.IgnoringCase,
-                                 kind,
-                                 inSources: true,
-                                 scanAllTypes: false,
-                                 skipped,
-                                 out _);
+         candidates = FindCandidates(symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: false),
+                                     name.IgnoringCase,
+                                     kind,
+                                     inSources: true,
+                                     scanAllTypes: false,
+                                     skipped,
+                                     out _);
 
       if(candidates.Count == 0)
          return SymbolResolveResult.NotFound(skipped);
@@ -225,9 +217,12 @@ public static class PsiHelpers
          return SymbolResolveResult.Found(candidates[0].element, skipped);
 
       return SymbolResolveResult.Ambiguous([.. candidates.Select(x => Candidate(x.element, x.fqn))], skipped, truncated);
+
+      List<(IDeclaredElement element, string fqn)> Compiled(LibrarySymbolScope libraries) =>
+         FindCandidates(symbols.GetSymbolScope(libraries, caseSensitive: true), name, kind, inSources: false, scanAllTypes: false, skipped, out _);
    }
 
-   static List<(IDeclaredElement element, string fqn)> Candidates(
+   static List<(IDeclaredElement element, string fqn)> FindCandidates(
       ISymbolScope scope,
       SymbolName name,
       string kind,
@@ -238,7 +233,7 @@ public static class PsiHelpers
    {
       truncated = false;
       var candidates = new List<(IDeclaredElement element, string fqn)>();
-      var seen = new HashSet<string>();
+      var seen = new HashSet<(string Fqn, VirtualFileSystemPath Assembly)>();
 
       // Types, from the symbol cache's short-name index.
       foreach(var element in scope.GetElementsByShortName(name.Short))
@@ -259,10 +254,10 @@ public static class PsiHelpers
       if(candidates.Count > 0 || !wantsMembers)
          return candidates;
 
-      if(name.IsQualified)
+      if(name.Container is {} container)
       {
          // "Type.Member": members of every type with that short name.
-         foreach(var type in scope.GetElementsByShortName(name.Container).OfType<ITypeElement>())
+         foreach(var type in scope.GetElementsByShortName(container).OfType<ITypeElement>())
             skipped.Guard(type, () => AddMembers(type, qualified: true));
       } else if(scanAllTypes)
       {
@@ -293,7 +288,7 @@ public static class PsiHelpers
 
       void Add(IDeclaredElement element, string fqn)
       {
-         if(seen.Add(fqn))
+         if(seen.Add((fqn, inSources ? null : AssemblyPath(element))))
             candidates.Add((element, fqn));
       }
 
@@ -340,7 +335,7 @@ public static class PsiHelpers
                                 {
                                    foreach(var function in FindAllLocalFunctions(declaration))
                                    {
-                                      if(!name.IsShort(function.DeclaredName) || function.DeclaredElement == null)
+                                      if(!name.IsShort(function.DeclaredName))
                                          continue;
 
                                       Add(function.DeclaredElement, $"{type.ShortName}.{member.ShortName}.{function.DeclaredName}");
@@ -352,6 +347,10 @@ public static class PsiHelpers
       }
    }
 
+   /// <summary>Two packages can ship different definitions of a type under the same assembly identity.</summary>
+   static VirtualFileSystemPath AssemblyPath(IDeclaredElement element) =>
+      element is IClrDeclaredElement { Module: IAssemblyPsiModule module } ? module.Assembly.Location.AssemblyPhysicalPath : null;
+
    static SymbolCandidate Candidate(IDeclaredElement element, string fqn)
    {
       var (file, line) = Declaration(element);
@@ -362,7 +361,7 @@ public static class PsiHelpers
                 Name = element.ShortName,
                 QualifiedName = fqn,
                 Kind = element.GetElementType().PresentableName,
-                File = file ?? AssemblyLabel(element) ?? "[no source]",
+                File = file ?? AssemblyPath(element)?.FullPath ?? AssemblyLabel(element) ?? "[no source]",
                 Line = line
              };
    }
@@ -389,7 +388,7 @@ public static class PsiHelpers
    /// <summary>The name of the assembly a compiled element is in, such as <c>JetBrains.ReSharper.Psi</c>; nothing for one in source.</summary>
    public static string AssemblyNameOf(IDeclaredElement element) =>
       element is IClrDeclaredElement { Module: IAssemblyPsiModule module }
-         ? module.Assembly.AssemblyName?.Name ?? module.DisplayName
+         ? module.Assembly.AssemblyName.Name
          : null;
 
    /// <summary>
@@ -830,7 +829,7 @@ public static class PsiHelpers
       }
 
       // Fall back to the token text
-      var text = node.GetText()?.Trim();
+      var text = node.GetText().Trim();
       return !string.IsNullOrEmpty(text) && text.Length <= 100 ? text : null;
    }
 

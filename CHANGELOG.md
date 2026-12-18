@@ -91,6 +91,10 @@ plugin is a fork of.
   Later calls join it. Shared props changes use Rider's list of affected sprojs and skip content Rider
   already loaded between calls.
 
+- Looking up a compiled symbol by `symbolName` prefers the DLLs referenced by the solution's sprojs.
+  If several referenced DLLs define the same type, the ambiguity lists their paths. A position in the
+  caller picks the one it uses. Previously `get_symbol_source` could silently show an older package version.
+
 - Royder's private Rider cancels and logs modal prompts such as "Cannot Save Files", which could block every
   worktree. If its frontend answers no rescan while an edit waits to begin, Royder cancels the edit and ends that
   Rider. This includes an edit still waiting for a file to appear in Rider at the deadline. The next call

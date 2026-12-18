@@ -114,11 +114,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   `ChangedInputs.Since` compares Rider's tracked hashes after intervening loads and narrows a shared
   file's reload to its known importers. `Refactoring.When_a_reload_outlasts_a_read` used to warn on all
   three reads and now warns only on the first. See the 243-sproj measurement in `CLAUDE.md`.
-- **Rider keeps a package's DLL as it first read it, when the NuGet cache gets another DLL at the same path**
-  (2026-12-18, from adopt-loynks-0-3). Mavalonia `0.20.0-link-colour.1` was extracted into the NuGet cache again at
-  10:28, with new content under the same version. The private Rider went on resolving `TextLink` from the DLL it had
-  read before: `get_diagnostics` reported `Foreground` unresolved, also after `reload_projects`, while the DLL on disk
-  has it. To do: when a call finds a referenced assembly's file changed on disk, have Rider take it in, as for a restore.
+- **Fixed 2026-12-18. Lookup by fname silently chose the first DLL.** In `adopt-loynks-0-3` after reopening,
+  position lookup found `Mavalonia.Markdown.Controls.TextLink` in 0.20.0, while the same fname returned
+  0.19.0. Both copies of `Mavalonia.Markdown.Controls.dll` have assembly version 0.0.0.0. Rider logged adding
+  both. The earlier explanation of a file replaced in place did not account for these different paths.
+  `PsiHelpers.ResolveSymbolByName` now prefers the DLLs the sprojs reference. `PsiHelpers.FindCandidates`
+  distinguishes compiled symbols by path as well as fname. `Navigation.When_two_DLLs_share_an_assembly_identity`
+  reproduced the disagreement before the fix and now checks both paths in the ambiguity. When the last
+  reference switched, the sandbox dropped the old DLL without a reopen. We have not reproduced the earlier
+  stale diagnostics in the sandbox or established why the private Rider still held both DLLs after reopening.
 - **Fixed 2026-12-17. A rename missed usages silently after an external restore.** The aigent moved `Codex.CodexHome` from the sproj
   Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
   reference, which Rider reads from each caller's `obj/project.assets.json`. The private Rider opened the solution at
