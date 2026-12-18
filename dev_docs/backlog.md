@@ -102,27 +102,37 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In `adopt-loynks-0-3`
+- **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
   rescanned the same file. Rider had already taken it in, so started no new load. Royder then asked for all
   192 sprojs under the file. The load took over six seconds. The read ended the check after four, losing
-  its record of the change. The next read did the same. In `upgrade-to-the-latest-compze` the rescan of
+  its record of the change. The next read did the same. In the `upgrade-to-the-latest-compze` worktree, the rescan of
   eleven files at 05:11:03 did trigger Rider's own load of 192. At 05:11:27 Royder asked again.
   The build deployed on 2026-12-17 at 23:53 was rolled back at 10:34 the next morning.
-  `ProjectModelSync.TakeInChanges` now shares a check that lives until it finishes or the solution closes.
+  `ProjectModelSync.TakeInChanges` now shares a check that outlives the read. It leaves out unloaded and
+  filtered sprojs. Even if Rider stalls, the check ends after two minutes with one log warning and remembers
+  the disk times it saw, so later calls proceed without repeating the request.
   `ChangedInputs.Since` compares Rider's tracked hashes after intervening loads and narrows a shared
   file's reload to its known importers. `Refactoring.When_a_reload_outlasts_a_read` used to warn on all
   three reads and now warns only on the first. See the 243-sproj measurement in `CLAUDE.md`.
-- **Fixed 2026-12-18. Lookup by fname silently chose the first DLL.** In `adopt-loynks-0-3` after reopening,
-  position lookup found `Mavalonia.Markdown.Controls.TextLink` in 0.20.0, while the same fname returned
-  0.19.0. Both copies of `Mavalonia.Markdown.Controls.dll` have assembly version 0.0.0.0. Rider logged adding
-  both. The earlier explanation of a file replaced in place did not account for these different paths.
-  `PsiHelpers.ResolveSymbolByName` now prefers the DLLs the sprojs reference. `PsiHelpers.FindCandidates`
-  distinguishes compiled symbols by path as well as fname. `Navigation.When_two_DLLs_share_an_assembly_identity`
-  reproduced the disagreement before the fix and now checks both paths in the ambiguity. When the last
-  reference switched, the sandbox dropped the old DLL without a reopen. We have not reproduced the earlier
-  stale diagnostics in the sandbox or established why the private Rider still held both DLLs after reopening.
+- **Fixed lookup by fname on 2026-12-18. Stale diagnostics before reopening remain unexplained.**
+  In the `adopt-loynks-0-3` worktree, Cloyt.Ui moved from Mavalonia 0.19.0 to 0.20.0-link-colour.1 and then
+  0.20.0. Even after restore and `reload_projects`, the private Rider resolved `Mavalonia.Markdown.Controls.TextLink`
+  from `~/.nuget/packages/mavalonia/0.19.0/lib/net11.0/Mavalonia.Markdown.Controls.dll`. No restore output still
+  referred to it. `get_diagnostics` reported `TextLink.Foreground`, new in 0.20.0, unresolved. All these releases
+  have assembly version 0.0.0.0 and different file versions. Mavalonia's change to version its assemblies
+  (87ba217) gives the next release its own assembly version, still shared with its prereleases.
+  After `close_worktree` and reopening, Cloyt.Ui resolved 0.20.0. Rider logged adding both assemblies.
+  `get_symbol_source` by position answered from 0.20.0, but by fname still answered from 0.19.0.
+  Those different paths ruled out a DLL replaced in place as the explanation for the lookup.
+  `PsiHelpers.ResolveSymbolByName` now prefers the DLLs the sprojs reference. For each fname,
+  `PsiHelpers.FindCandidates` keeps the first assembly sname and distinguishes its referenced paths.
+  `Navigation.When_two_DLLs_share_an_assembly_identity` reproduced the disagreement before the fix and now
+  checks both paths in the ambiguity. When the last reference switched, the sandbox dropped the old DLL
+  without a reopen. We have not reproduced the stale diagnostics or established why the private Rider still
+  held both DLLs after reopening. If it happens again, compare each sproj's references with the DLLs Rider
+  uses at the callers before closing the worktree.
 - **Fixed 2026-12-17. A rename missed usages silently after an external restore.** The aigent moved `Codex.CodexHome` from the sproj
   Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
   reference, which Rider reads from each caller's `obj/project.assets.json`. The private Rider opened the solution at
