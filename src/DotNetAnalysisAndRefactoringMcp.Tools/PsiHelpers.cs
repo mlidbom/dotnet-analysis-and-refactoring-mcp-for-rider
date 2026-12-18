@@ -192,23 +192,13 @@ public static class PsiHelpers
       var symbols = solution.GetPsiServices().Symbols;
       var skipped = new SkippedElements();
 
-      var candidates = FindCandidates(symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: true),
-                                      name,
-                                      kind,
-                                      inSources: true,
-                                      scanAllTypes: true,
-                                      skipped,
-                                      out var truncated);
-      if(candidates.Count == 0) candidates = Compiled(LibrarySymbolScope.REFERENCED);
-      if(candidates.Count == 0) candidates = Compiled(LibrarySymbolScope.FULL);
+      var candidates = FindCandidates(symbols, LibrarySymbolScope.NONE, name, kind, scanAllTypes: true, skipped, out var truncated);
       if(candidates.Count == 0)
-         candidates = FindCandidates(symbols.GetSymbolScope(LibrarySymbolScope.NONE, caseSensitive: false),
-                                     name.IgnoringCase,
-                                     kind,
-                                     inSources: true,
-                                     scanAllTypes: false,
-                                     skipped,
-                                     out _);
+         candidates = FindCandidates(symbols, LibrarySymbolScope.REFERENCED, name, kind, scanAllTypes: false, skipped, out _);
+      if(candidates.Count == 0)
+         candidates = FindCandidates(symbols, LibrarySymbolScope.FULL, name, kind, scanAllTypes: false, skipped, out _);
+      if(candidates.Count == 0)
+         candidates = FindCandidates(symbols, LibrarySymbolScope.NONE, name.IgnoringCase, kind, scanAllTypes: false, skipped, out _);
 
       if(candidates.Count == 0)
          return SymbolResolveResult.NotFound(skipped);
@@ -217,23 +207,22 @@ public static class PsiHelpers
          return SymbolResolveResult.Found(candidates[0].element, skipped);
 
       return SymbolResolveResult.Ambiguous([.. candidates.Select(x => Candidate(x.element, x.fqn))], skipped, truncated);
-
-      List<(IDeclaredElement element, string fqn)> Compiled(LibrarySymbolScope libraries) =>
-         FindCandidates(symbols.GetSymbolScope(libraries, caseSensitive: true), name, kind, inSources: false, scanAllTypes: false, skipped, out _);
    }
 
    static List<(IDeclaredElement element, string fqn)> FindCandidates(
-      ISymbolScope scope,
+      ISymbolCache symbols,
+      LibrarySymbolScope libraries,
       SymbolName name,
       string kind,
-      bool inSources,
       bool scanAllTypes,
       SkippedElements skipped,
       out bool truncated)
    {
       truncated = false;
+      var scope = symbols.GetSymbolScope(libraries, caseSensitive: name.Comparison == StringComparison.Ordinal);
       var candidates = new List<(IDeclaredElement element, string fqn)>();
-      var seen = new HashSet<(string Fqn, VirtualFileSystemPath Assembly)>();
+      var firstAssembly = new Dictionary<string, string>(StringComparer.Ordinal);
+      var seen = new HashSet<(string Fqn, VirtualFileSystemPath Path)>();
 
       // Types, from the symbol cache's short-name index.
       foreach(var element in scope.GetElementsByShortName(name.Short))
@@ -281,15 +270,24 @@ public static class PsiHelpers
       }
 
       // Local functions: "Type.Function" or "Type.Method.Function".
-      if(candidates.Count == 0 && inSources && name.IsQualified && (kind == null || kind == "method"))
+      if(candidates.Count == 0 && libraries == LibrarySymbolScope.NONE && name.IsQualified && (kind == null || kind == "method"))
          AddLocalFunctions();
 
       return candidates;
 
       void Add(IDeclaredElement element, string fqn)
       {
-         if(seen.Add((fqn, inSources ? null : AssemblyPath(element))))
-            candidates.Add((element, fqn));
+         VirtualFileSystemPath path = null;
+         if(libraries == LibrarySymbolScope.REFERENCED)
+         {
+            // System.String can be in both mscorlib.dll and System.Runtime.dll. Keep the first
+            // assembly, distinguishing only copies of that assembly referenced at different paths.
+            var assembly = AssemblyNameOf(element);
+            if(firstAssembly.TryGetValue(fqn, out var first) && !string.Equals(first, assembly, StringComparison.OrdinalIgnoreCase)) return;
+            firstAssembly[fqn] = assembly;
+            path = AssemblyPath(element);
+         }
+         if(seen.Add((fqn, path))) candidates.Add((element, fqn));
       }
 
       void AddMembers(ITypeElement type, bool qualified)

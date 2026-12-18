@@ -370,8 +370,11 @@ sprojs (`LibrarySymbolScope.REFERENCED`), then in all libraries Rider knows (`Li
 then in sources ignoring case. `SymbolName.Matches` accepts a suffix starting at a dot boundary.
 
 When multiple symbols match, tools return an **ambiguity error** listing the candidates with fnames, kinds and
-locations. Compiled candidates with the same fname in different DLLs each get their own path. Even the assembly
-identity can be the same, as for Mavalonia 0.19.0 and 0.20.0. Use a position in the caller to choose between them.
+locations. For each compiled fname, keep the first assembly sname. This gives one declaration of `System.String`
+when the solution references both `mscorlib.dll` and `System.Runtime.dll`, as
+`JsonForm.When_the_solution_targets_dotnet_and_dotnet_framework` checks. Several referenced paths for that
+same assembly sname give an ambiguity with each path, even if the assembly versions match, as for Mavalonia
+0.19.0 and 0.20.0. A position in the caller picks the one it uses.
 `Navigation.When_two_DLLs_share_an_assembly_identity` checks this with two versions of `Lettering.dll`.
 
 `search_symbol`, `get_file_errors`, `get_solution_structure`, `browse_namespace`, and `list_symbols_in_file` use their own input formats.
