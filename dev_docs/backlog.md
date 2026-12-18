@@ -117,9 +117,14 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   (`reload_projects`), the private Rider still resolved `Mavalonia.Markdown.Controls.TextLink` from
   `~/.nuget/packages/mavalonia/0.19.0/lib/net11.0/Mavalonia.Markdown.Controls.dll`, which no restore output named any
   more: `get_diagnostics` reported `TextLink.Foreground`, new in 0.20.0, unresolved. Likely, not yet shown: ReSharper
-  takes DLLs of one name and assembly version for one assembly, and keeps the first path it loaded. Mavalonia's owner
-  was told. To do: confirm it in the sandbox; find what short of reopening the solution has Rider take the new path,
-  or at least have Royder notice a resolved path that no reference names.
+  takes DLLs of one name and assembly version for one assembly, and keeps the first path it loaded. A `close_worktree`
+  and a reopen had Cloyt.Ui resolve 0.20.0, which fits. Mavalonia gives each release its own assembly version from its
+  next release on (its 87ba217), but a prerelease and its release still share one, so the case stays. And after the
+  reopen, `get_symbol_source` with symbolName `Mavalonia.Markdown.Controls.TextLink` still answered from 0.19.0's DLL,
+  while by position it answered from 0.20.0's: Rider held both, and Royder's lookup by fname took the first. To do
+  (haigent `royder-restore-check-settles`): confirm the cause in the sandbox; find what short of reopening has Rider take
+  the new path, or at least have Royder notice it; and have a lookup by fname prefer the assembly the sprojs reference,
+  or answer with an ambiguity naming each assembly's path.
 - **Fixed 2026-12-17. A rename missed usages silently after an external restore.** The aigent moved `Codex.CodexHome` from the sproj
   Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
   reference, which Rider reads from each caller's `obj/project.assets.json`. The private Rider opened the solution at
