@@ -102,6 +102,17 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **`get_diagnostics` reports `private protected` members used from a friend assembly as inaccessible** (2026-12-18,
+  from create-pow-gets-better UI). `Cloyt.InstallationsOnTheDoubles.Testing`'s `TypermediaApiSpecification` declares
+  `TheFprojOf` and `Post<TAnswer>` `private protected`, and grants `InternalsVisibleTo` to `Cloyt.Specifications` in its
+  csproj, as the generated `AssemblyInfo.cs` shows. The compiler accepts their calls from the specifications deriving
+  from it, but Rider's analysis reports each as `AccessRightsError: Cannot access private protected method`, with
+  unresolved `RequireAccepted` and invalid casts after them: 43 errors in `When_creating_a_worktree_for_an_existing_pow.cs`,
+  44 in `When_an_aigent_is_managed_through_the_typermedia_api.cs`, in the private Rider, also after `reload_projects`.
+  Not shown: whether a desktop Rider reports the same, which would make it ReSharper's own, nor whether plain `internal`
+  members across the same grant resolve. To do: reproduce it in the fixture (a `private protected` member, a friend
+  sproj, a derived type there); if it is ReSharper's, have `get_diagnostics` and `get_file_errors` say which errors
+  the compiler doesn't give, or leave them out, rather than answer what the build contradicts.
 - **A rename batch that runs out of time can lose every remaining source position** (2026-12-18).
   In `Refactoring.When_a_batch_of_renames_runs_out_of_time` on the restore-check merge `5149d2e`,
   36 renames succeeded. The text on disk matched. Rider could no longer locate any of the 63 remaining
