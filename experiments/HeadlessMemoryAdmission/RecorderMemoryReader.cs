@@ -23,14 +23,14 @@ public sealed record RecorderMemorySample(DateTimeOffset At, double? AvailableMi
    }
 }
 
-/// <summary>A read-only client for the recorder in the caller's Windows login session.
+/// <summary>A read-only client for Kymo, the machine stall recorder, in the caller's Windows login session.
 /// A lost connection invalidates the previous stream until the new stream supplies fresh evidence.</summary>
 public sealed class RecorderMemoryReader(string pipeName)
 {
    public static string PipeNameForThisSession()
    {
       using var process = Process.GetCurrentProcess();
-      return $"MachineStallRecorder.LiveSamples.{process.SessionId}";
+      return $"Kymo.LiveSamples.{process.SessionId}";
    }
 
    public async Task FollowAsync(Action<string> connected, Action<string> unavailable,
