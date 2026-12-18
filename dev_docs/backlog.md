@@ -111,11 +111,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   `main` still holds the code: deploy nothing from it until this is fixed. To do: a check, and the reload it asks for,
   goes on to its end whatever the call that began it does, and later calls join it; find why Rider starts no load of
   its own after the rescan of a changed `Directory.Packages.props`.
-- **Rider keeps a package's DLL as it first read it, when the NuGet cache gets another DLL at the same path**
-  (2026-12-18, from adopt-loynks-0-3). Mavalonia `0.20.0-link-colour.1` was extracted into the NuGet cache again at
-  10:28, with new content under the same version. The private Rider went on resolving `TextLink` from the DLL it had
-  read before: `get_diagnostics` reported `Foreground` unresolved, also after `reload_projects`, while the DLL on disk
-  has it. To do: when a call finds a referenced assembly's file changed on disk, have Rider take it in, as for a restore.
+- **Rider keeps resolving from an older release of a package whose DLLs all have one assembly version** (2026-12-18,
+  from adopt-loynks-0-3). Every Mavalonia release has assembly version 0.0.0.0; only the file version changes. After
+  Cloyt.Ui moved from Mavalonia 0.19.0 to 0.20.0-link-colour.1 and then 0.20.0, and was restored and reloaded
+  (`reload_projects`), the private Rider still resolved `Mavalonia.Markdown.Controls.TextLink` from
+  `~/.nuget/packages/mavalonia/0.19.0/lib/net11.0/Mavalonia.Markdown.Controls.dll`, which no restore output named any
+  more: `get_diagnostics` reported `TextLink.Foreground`, new in 0.20.0, unresolved. Likely, not yet shown: ReSharper
+  takes DLLs of one name and assembly version for one assembly, and keeps the first path it loaded. Mavalonia's owner
+  was told. To do: confirm it in the sandbox; find what short of reopening the solution has Rider take the new path,
+  or at least have Royder notice a resolved path that no reference names.
 - **Fixed 2026-12-17. A rename missed usages silently after an external restore.** The aigent moved `Codex.CodexHome` from the sproj
   Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
   reference, which Rider reads from each caller's `obj/project.assets.json`. The private Rider opened the solution at
