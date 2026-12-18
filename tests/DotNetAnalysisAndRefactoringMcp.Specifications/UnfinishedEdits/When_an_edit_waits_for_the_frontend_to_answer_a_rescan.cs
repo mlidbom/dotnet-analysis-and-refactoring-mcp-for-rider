@@ -19,6 +19,8 @@ public class When_an_edit_waits_for_the_frontend_to_answer_a_rescan(TheSandboxWi
 
    static readonly RunOnce<Observed> Unanswered = new();
    static readonly RunOnce<Observed> Late = new();
+   static readonly RunOnce<Observed> Outside = new();
+   readonly TheSandboxWithTheFixtureSolution _sandbox = sandbox;
    Observed NoReply => Unanswered.Result(() => RenameWithRescanAnswersAfter(30));
    Observed LateReply => Late.Result(() => RenameWithRescanAnswersAfter(6));
 
@@ -34,6 +36,13 @@ public class When_an_edit_waits_for_the_frontend_to_answer_a_rescan(TheSandboxWi
 
    [XF] public void no_answer_leaves_the_file_alone() => NoReply.FileText.Must().Contain("public int Boil()");
 
+   /// <summary>
+   ///   A file outside every sproj keeps the disk sync waiting for Rider to list it. The call itself
+   ///   must notice the unanswered rescans at the deadline, before it cancels them.
+   /// </summary>
+   [XF] public void no_answer_while_waiting_for_a_file_to_join_a_sproj_also_marks_the_frontend_as_unresponsive() =>
+      Outside.Result(RenameOutsideEverySproj).Answer.Meta!.Value.GetProperty(FrontendNotAnswering).GetBoolean().Must().BeTrue();
+
    [XF] public void a_late_answer_still_leaves_the_edit_cancelled_before_it_begins() =>
       LateReply.Answer.Must().Satisfy(it => it.IsError && it.MetaOf("dev.magnus.royder/unfinishedEdit") == "cancelledBeforeItBegan"
                                       && it.Text.ContainsOrdinal("Try again in a minute"));
@@ -45,15 +54,29 @@ public class When_an_edit_waits_for_the_frontend_to_answer_a_rescan(TheSandboxWi
 
    sealed record Observed(ToolAnswer Answer, string FileText);
 
-   Observed RenameWithRescanAnswersAfter(int secondsPerAnswer)
+   Observed RenameOutsideEverySproj()
    {
-      var file = sandbox.PathOf(Kettle);
-      var answer = sandbox.McpServer.CallWithMeta("rename_symbol", new { filePath = file, line = 6, column = 14, newName = "Simmer" },
-                                                  new JsonObject
-                                                  {
-                                                     ["dev.magnus.royder/answerWithinSeconds"] = 15,
-                                                     ["dev.magnus.royder/holdRescanAnswersSeconds"] = secondsPerAnswer
-                                                  });
+      var file = _sandbox.PathOf("UnregisteredKettle.cs");
+      File.Copy(_sandbox.PathOf(Kettle), file);
+      try
+      {
+         return RenameWithRescanAnswersAfter(30, file);
+      }
+      finally
+      {
+         File.Delete(file);
+      }
+   }
+
+   Observed RenameWithRescanAnswersAfter(int secondsPerAnswer, string? file = null)
+   {
+      file ??= _sandbox.PathOf(Kettle);
+      var answer = _sandbox.McpServer.CallWithMeta("rename_symbol", new { filePath = file, line = 6, column = 14, newName = "Simmer" },
+                                                   new JsonObject
+                                                   {
+                                                      ["dev.magnus.royder/answerWithinSeconds"] = 15,
+                                                      ["dev.magnus.royder/holdRescanAnswersSeconds"] = secondsPerAnswer
+                                                   });
       return new Observed(answer, File.ReadAllText(file));
    }
 }

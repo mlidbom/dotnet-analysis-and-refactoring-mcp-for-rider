@@ -44,6 +44,8 @@ public class When_Rider_has_already_loaded_a_changed_project_before_a_tools_swap
          before = Structure();
          after = FirstCallWithRescansHeld(missingTrackerMethod: false);
          withoutComparison = FirstCallWithRescansHeld(missingTrackerMethod: true);
+         // Let this build finish its delayed rescan before making a change only the next build should see.
+         Structure();
       }
       finally
       {

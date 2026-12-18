@@ -1,8 +1,10 @@
 #nullable enable
 using System;
 using System.Diagnostics;
+using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Threading;
+using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.Application.Components;
 using JetBrains.Application.Threading.Tasks;
 using JetBrains.Lifetimes;
@@ -18,7 +20,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 ///   Brings Rider's references up to date before a tool uses them. A caller may see a transitive reference
 ///   only in its <c>project.assets.json</c>. Until Rider loads it a rename can silently miss that caller.
 /// </summary>
-sealed class ProjectModelSync(ISolution solution, McpToolExecution execution, TrackedFileContent? trackedFiles)
+sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans rescans, FaultsForSpecifications faults)
 {
    static readonly ILogger Log = Logger.GetLogger<ProjectModelSync>();
 
@@ -29,43 +31,48 @@ sealed class ProjectModelSync(ISolution solution, McpToolExecution execution, Tr
    static readonly IThreadShared<Checks> Current = ThreadShared.New(new Checks());
 
    readonly ISolution _solution = solution;
-   readonly McpToolExecution _execution = execution;
-   readonly TrackedFileContent? _trackedFiles = trackedFiles;
+   readonly Lifetime _lifetime = lifetime;
+   readonly Rescans _rescans = rescans;
+   readonly TimeSpan _holdReload = faults.HoldReload;
+   readonly CommittedRead _read = new(solution, lifetime);
+   readonly TrackedFileContent? _trackedFiles = TrackedFileContent.ForThisRider(faults.MissingTrackerMethod);
    readonly NuGetProjectModelFilesTracker? _tracker = solution.TryGetComponent<NuGetProjectModelFilesTracker>();
    readonly IProjectModelMonitor _model = solution.GetComponent<IProjectModelMonitor>();
    readonly ISolutionHost _host = solution.ProjectsHostContainer().GetComponent<ISolutionHost>();
 
    /// <summary>
-   ///   Overlapping calls share a reload. Only remember a check that reached the end, so a call after
-   ///   a cancelled edit or a read that gave up waiting checks the same files again.
+   ///   A caller waits only as long as it can. Its tools lease stays with the shared check until Rider
+   ///   has applied the reload and the check has remembered it. Only closing the solution cancels the check.
    /// </summary>
-   public async Task TakeInChanges(Lifetime lifetime)
+   public static async Task TakeInChanges(IMcpSolution solution, Rescans caller, FaultsForSpecifications faults)
    {
-      while(!Current.Locked(it => it.Begin())) await Pause(lifetime).ConfigureAwait(false);
-      try
+      using var lease = solution.KeepTheBuildLoaded();
+      var (sampleAtArrival, check) = Join();
+      // Only a late joiner needs another sample. A steady stream of calls must let earlier ones finish.
+      if(await check.ConfigureAwait(false) == sampleAtArrival)
+         await Join().Check.ConfigureAwait(false);
+
+      (long Sample, Task<long> Check) Join() => Current.Locked(it => it.JoinOrStart(solution, caller, faults));
+   }
+
+   async Task<long> Check()
+   {
+      while(true)
       {
-         while(true)
-         {
-            // An opening solution may be partway through Rider's own restore. Its marks are written last.
-            while(!Ready) await Pause(lifetime).ConfigureAwait(false);
-            var before = Current.Locked(it => it.LastFor(_host));
-            var inputs = before != null && before.Inputs.StillCurrent(_host)
-                            ? before.Inputs
-                            : await SolutionInputs.Of(_solution, _host, _execution).ConfigureAwait(false);
-            var now = new InputTimes(inputs);
-            if(!Ready || !inputs.StillCurrent(_host)) continue;
-            if(now.SameAs(before)) return;
-            var changed = await _execution.Read(() => ChangedInputs.Since(before, now, _solution, _trackedFiles)).ConfigureAwait(false);
-            if(!Ready || !inputs.StillCurrent(_host)) continue;
-            if(changed.Projects.Count > 0)
-               await Reload(changed, lifetime).ConfigureAwait(false);
-            Current.Locked(it => it.Remember(_host, now));
-            if(changed.Projects.Count == 0) return;
-         }
-      }
-      finally
-      {
-         Current.Locked(it => it.Checking = false);
+         // An opening solution may be partway through Rider's own restore. Its marks are written last.
+         while(!Ready) await Pause().ConfigureAwait(false);
+         var (sample, before) = Current.Locked(it => it.BeginSample(_host));
+         var inputs = before != null && before.Inputs.StillCurrent(_host)
+                         ? before.Inputs
+                         : await SolutionInputs.Of(_solution, _host, _read).ConfigureAwait(false);
+         var now = new InputTimes(inputs);
+         if(!Ready || !inputs.StillCurrent(_host)) continue;
+         if(now.SameAs(before)) return sample;
+         var changed = await _read.Run(() => ChangedInputs.Since(before, now, _solution, _trackedFiles)).ConfigureAwait(false);
+         if(!Ready || !inputs.StillCurrent(_host)) continue;
+         if(changed.Projects.Count > 0) await Reload(changed).ConfigureAwait(false);
+         Current.Locked(it => it.Remember(_host, now));
+         if(changed.Projects.Count == 0) return sample;
       }
    }
 
@@ -75,26 +82,26 @@ sealed class ProjectModelSync(ISolution solution, McpToolExecution execution, Tr
    /// </summary>
    bool Ready => _model.Loaded.Value && _tracker?.IsReady.Value != false && _model.Ready.Value;
 
-   static Task Pause(Lifetime lifetime) => Task.Delay(50, lifetime);
+   Task Pause() => Task.Delay(50, _lifetime);
 
    /// <summary>
    ///   Let Rider group its own reloads, including its two-second wait for further NuGet changes.
    ///   Ask it directly only for sprojs it didn't start loading, as when a fresh restore had no
    ///   previous tracker mark to compare with.
    /// </summary>
-   async Task Reload(ChangedInputs changes, Lifetime lifetime)
+   async Task Reload(ChangedInputs changes)
    {
-      using var watch = Lifetime.Define(lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModelSync");
+      using var watch = Lifetime.Define(_lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModelSync");
       var load = new ProjectsLoad(changes.Projects);
       if(!load.Observe(_host, watch.Lifetime)) throw new InvalidOperationException("Rider doesn't report project loads.");
 
       Log.Verbose($"Rescanning {changes.Paths.Count} changed MSBuild or NuGet files for {changes.Projects.Count} projects.");
-      await _execution.Rescans.UntilAnswered(changes.Paths, lifetime).ConfigureAwait(false);
+      await _rescans.UntilAnswered(changes.Paths, _lifetime).ConfigureAwait(false);
       var waitForTracker = TimeSpan.FromSeconds(changes.IncludesRestore ? 3 : 1);
       var timer = Stopwatch.StartNew();
-      while(!load.Done.IsCompleted && (timer.Elapsed < waitForTracker || !Ready)) await Pause(lifetime).ConfigureAwait(false);
+      while(!load.Done.IsCompleted && (timer.Elapsed < waitForTracker || !Ready)) await Pause().ConfigureAwait(false);
       if(!load.Done.IsCompleted)
-         await _solution.Locks.Tasks.StartNew(lifetime, Scheduling.MainGuard, () =>
+         await _solution.Locks.Tasks.StartNew(_lifetime, Scheduling.MainGuard, () =>
          {
             var remaining = load.NotStarted;
             if(remaining.Length == 0) return;
@@ -102,29 +109,48 @@ sealed class ProjectModelSync(ISolution solution, McpToolExecution execution, Tr
             _host.ReloadProjectsAsync(remaining);
          }).ConfigureAwait(false);
 
-      while(!load.Done.IsCompleted || !Ready) await Pause(lifetime).ConfigureAwait(false);
-      await new Indexing(_solution).Done(lifetime).ConfigureAwait(false);
+      while(!load.Done.IsCompleted || !Ready || timer.Elapsed < _holdReload) await Pause().ConfigureAwait(false);
+      await new Indexing(_solution).Done(_lifetime).ConfigureAwait(false);
    }
 
    sealed class Checks
    {
-      public bool Checking;
+      (Task<long> Check, Rescans Rescans)? _running;
+      long _sample;
       ISolutionHost? _host;
       InputTimes? _last;
 
-      public InputTimes? LastFor(ISolutionHost host) => host == _host ? _last : null;
+      public (long Sample, Task<long> Check) JoinOrStart(IMcpSolution solution, Rescans caller, FaultsForSpecifications faults)
+      {
+         if(_running is not { Check.IsCompleted: false } running)
+         {
+            var lifetime = Lifetime.Define(solution.Lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModel");
+            var rescans = caller.ForCheck(lifetime.Lifetime);
+            var check = Run(solution.Solution, lifetime, rescans, faults);
+            _running = running = (check, rescans);
+            _ = check.ContinueWith(it => Log.Warn($"Project model check failed: {it.Exception}"),
+                                   CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+         }
+         caller.Include(running.Rescans);
+         return (_sample, running.Check);
+      }
+
+      static async Task<long> Run(ISolution solution, LifetimeDefinition check, Rescans rescans, FaultsForSpecifications faults)
+      {
+         using(check)
+         {
+            await Task.Yield(); // Leave the lock before asking Rider for anything or reading the disk.
+            return await new ProjectModelSync(solution, check.Lifetime, rescans, faults).Check().ConfigureAwait(false);
+         }
+      }
+
+      /// <summary>A check's final sample must have begun after the joining call, which may have changed a file.</summary>
+      public (long Sample, InputTimes? Before) BeginSample(ISolutionHost host) => (++_sample, host == _host ? _last : null);
 
       public void Remember(ISolutionHost host, InputTimes times)
       {
          _host = host;
          _last = times;
-      }
-
-      public bool Begin()
-      {
-         if(Checking) return false;
-         Checking = true;
-         return true;
       }
    }
 }

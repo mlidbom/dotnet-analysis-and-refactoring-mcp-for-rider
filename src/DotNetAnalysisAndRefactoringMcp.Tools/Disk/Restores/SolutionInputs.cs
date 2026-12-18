@@ -24,17 +24,17 @@ sealed class SolutionInputs
    {
       _reloads = reloads;
       Projects = projects;
-      Paths = projects.SelectMany(it => it.Build.Concat(it.Restore)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+      Paths = [.. projects.SelectMany(it => it.Build.Concat(it.Restore)).Distinct(StringComparer.OrdinalIgnoreCase)];
       _indices = new Dictionary<string, int>(Paths.Length, StringComparer.OrdinalIgnoreCase);
       for(var index = 0; index < Paths.Length; index++) _indices.Add(Paths[index], index);
    }
 
    public bool StillCurrent(ISolutionHost host) => host.GetTotalReloadsTime() == _reloads;
 
-   public static async Task<SolutionInputs> Of(ISolution solution, ISolutionHost host, McpToolExecution execution)
+   public static async Task<SolutionInputs> Of(ISolution solution, ISolutionHost host, CommittedRead read)
    {
       var reloads = host.GetTotalReloadsTime();
-      var projects = await execution.Read(() => ProjectInputs.Of(solution)).ConfigureAwait(false);
+      var projects = await read.Run(() => ProjectInputs.Of(solution)).ConfigureAwait(false);
       return new SolutionInputs(projects, reloads);
    }
 

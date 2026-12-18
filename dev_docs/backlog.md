@@ -102,15 +102,18 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **Taking in restores reloaded every sproj on almost every read, and never settled** (2026-12-18, from adopt-loynks-0-3;
-  rolled back). `ProjectModelSync`, deployed on 2026-12-17 at 23:53, found `src/Directory.Packages.props` changed in two
-  Cloyt worktrees of about 194 sprojs, rescanned it, and, Rider starting no load within its second, had Rider reload all
-  194, which took 5 to 7 s. A read gives the check 4 s and then ends it, and a check is remembered only once it reaches
-  its end, so the next call found the same change and reloaded them again: from 08:39 every few seconds while an aigent
-  read code, each read answering after 4 s with a note. The tools build was rolled back at 10:34, to the one before.
-  `main` still holds the code: deploy nothing from it until this is fixed. To do: a check, and the reload it asks for,
-  goes on to its end whatever the call that began it does, and later calls join it; find why Rider starts no load of
-  its own after the rescan of a changed `Directory.Packages.props`.
+- **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In `adopt-loynks-0-3`
+  Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
+  change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
+  rescanned the same file. Rider had already taken it in, so started no new load. Royder then asked for all
+  192 sprojs under the file. The load took over six seconds. The read ended the check after four, losing
+  its record of the change. The next read did the same. In `upgrade-to-the-latest-compze` the rescan of
+  eleven files at 05:11:03 did trigger Rider's own load of 192. At 05:11:27 Royder asked again.
+  The build deployed on 2026-12-17 at 23:53 was rolled back at 10:34 the next morning.
+  `ProjectModelSync.TakeInChanges` now shares a check that lives until it finishes or the solution closes.
+  `ChangedInputs.Since` compares Rider's tracked hashes after intervening loads and narrows a shared
+  file's reload to its known importers. `Refactoring.When_a_reload_outlasts_a_read` used to warn on all
+  three reads and now warns only on the first. See the 243-sproj measurement in `CLAUDE.md`.
 - **Rider keeps a package's DLL as it first read it, when the NuGet cache gets another DLL at the same path**
   (2026-12-18, from adopt-loynks-0-3). Mavalonia `0.20.0-link-colour.1` was extracted into the NuGet cache again at
   10:28, with new content under the same version. The private Rider went on resolving `TextLink` from the DLL it had

@@ -2,10 +2,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using JetBrains.Application.Components;
+using JetBrains.DocumentManagers.LiveTracking;
 using JetBrains.ProjectModel;
 using JetBrains.ProjectModel.NuGet.Common.FileTracking;
 using JetBrains.ProjectModel.NuGet.FileTracking;
 using JetBrains.ProjectModel.ProjectsHost;
+using JetBrains.ProjectModel.ProjectsHost.SolutionHost;
+using JetBrains.Util;
 
 namespace DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 
@@ -19,25 +23,39 @@ sealed class ChangedInputs
    public static ChangedInputs Since(InputTimes? before, InputTimes now, ISolution solution, TrackedFileContent? trackedFiles)
    {
       var changes = new ChangedInputs();
-      var loaded = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+      var build = new Dictionary<string, HashSet<IProjectMark>>(StringComparer.OrdinalIgnoreCase);
       foreach(var project in now.Inputs.Projects)
       {
          foreach(var file in project.Build.Where(Changed))
-            if(!AlreadyLoaded(file)) changes.Add(project, file);
+         {
+            if(!build.TryGetValue(file, out var suspects)) build[file] = suspects = [];
+            suspects.Add(project.Mark);
+         }
 
          if(!project.Restore.Any(Changed) || AlreadyRestored(project)) continue;
          changes.IncludesRestore = true;
-         foreach(var file in project.Restore.Where(Changed)) changes.Add(project, file);
+         changes.Projects.Add(project.Mark);
+         changes.Paths.UnionWith(project.Restore.Where(Changed));
+      }
+
+      foreach(var input in build)
+      {
+         if(now.Inputs != before?.Inputs && trackedFiles?.MatchesDisk(solution, input.Key) == true) continue;
+         changes.Paths.Add(input.Key);
+         changes.Projects.UnionWith(AffectedBy(input.Key, input.Value));
       }
       return changes;
 
       bool Changed(string path) => now.Changed(path, before);
 
-      bool AlreadyLoaded(string path)
+      IEnumerable<IProjectMark> AffectedBy(string path, HashSet<IProjectMark> suspects)
       {
-         if(before != null || trackedFiles == null) return false;
-         if(loaded.TryGetValue(path, out var current)) return current;
-         return loaded[path] = trackedFiles.MatchesDisk(solution, path);
+         // Rider tracks the sprojs that import the props file. A new file can shadow another import
+         // and have no subscribers yet. In that case keep every sproj beneath it as a suspect.
+         var file = VirtualFileSystemPath.Parse(path, InteractionContext.SolutionContext);
+         var providers = solution.ProjectsHostContainer().GetComponents<IProjectMarkChangeProvider>();
+         var tracked = providers.SelectMany(it => it.GetProjectChanges(file)).Where(suspects.Contains).ToArray();
+         return tracked.Length > 0 ? tracked : suspects;
       }
 
       bool AlreadyRestored(ProjectInputs inputs)
@@ -52,11 +70,5 @@ sealed class ChangedInputs
 
       static bool Current(NuGetRestoreMarksServiceBase marks, IProject project) =>
          !marks.ProjectMarkMissing(project) && !marks.IsProjectDirty(project);
-   }
-
-   void Add(ProjectInputs project, string path)
-   {
-      Projects.Add(project.Mark);
-      Paths.Add(path);
    }
 }

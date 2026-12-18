@@ -109,30 +109,41 @@ Component breakdown:
 
 ### Disk sync (`Disk/`)
 
-Before syncing source files, `ToolCall` waits for Rider to take in MSBuild changes and NuGet restores
-(`Disk/Restores/ProjectModelSync`). Only `reload_projects`, which requests its own reload, skips this check.
+Before syncing source files, `ToolCall.RunInSyncWithDisk` waits for Rider to take in MSBuild changes and NuGet
+restores. Only `reload_projects`, which requests its own reload, skips this check.
 Rider reads transitive references from the caller's `project.assets.json`. On 2026-12-17 a rename missed four
 callers because Rider hadn't noticed an external restore six minutes earlier.
 
-- `ProjectInputs` uses Rider's restore output folder and four filenames per sproj, plus the sproj file and
-  `Directory.Build.props` and `Directory.Packages.props` up the directory tree. `SolutionInputs` shares paths
-  between sprojs and reuses the list between loads. `InputTimes` checks the disk times on every call, outside
-  the read lock. No subscription survives a call.
-- After a tools swap the first call checks files written since the backend started. `TrackedFileContent`
-  compares each suspect MSBuild file once with the hash Rider already holds, including shared props files
-  for which Rider has no `IProjectFile`. A match skips the reload. Rider's public `FileContentTracker.OnChange`
+- Calls in one tools build join the same `ProjectModelSync.TakeInChanges` check. A read waits four seconds
+  and then answers with a note. An edit waits until it must begin. The check has its own lifetime under the
+  solution and keeps the tools build loaded until it finishes. Its load subscriptions end with each reload.
+  A call that joined after the final disk sample began needs another sample. Earlier callers can proceed.
+  `Refactoring.When_a_reload_outlasts_a_read` holds each reload for six seconds and checks three reads.
+- `ProjectInputs.Of` uses Rider's restore output folder and four filenames per sproj, plus the sproj file and
+  `Directory.Build.props` and `Directory.Packages.props` up the directory tree. `Restores.SolutionInputs` shares
+  paths between sprojs and reuses the list between loads. `Restores.InputTimes` checks disk times outside the read lock.
+- After a tools swap the first call checks files written since the backend started. After a swap or a load
+  between checks, `TrackedFileContent.MatchesDisk` compares each suspect MSBuild file once with the hash Rider
+  already holds. A match skips the reload. Rider's public `FileContentTracker.OnChange`
   would update its state, so we bind its protected read-only comparison and disk hash once per tools build.
   If either signature changes, log one warning and rescan. The sandbox specification
-  `When_Rider_has_already_loaded_a_changed_project_before_a_tools_swap` checks both paths and a change made
+  `Swapping.When_Rider_has_already_loaded_a_changed_project_before_a_tools_swap` checks both paths and a change made
   just before a swap that Rider still has to take in.
-- `ChangedInputs` checks Rider's marks for its own and external restores. `ProjectModelSync` asks the frontend
-  to rescan the changes, observing `ProjectsLoad` as `reload_projects` does. Rider's NuGet tracker groups
-  changes for two seconds. Its ready signal means it has requested a reload. The project model monitor reports
+- For a changed props file, `ChangedInputs.Since` asks Rider's `IProjectMarkChangeProvider.GetProjectChanges`
+  which sprojs track it. A file with no known subscribers, such as a new props file, keeps all its potential
+  importers. NuGet outputs have their own check against Rider's marks for its own and external restores.
+- `ProjectModelSync.Reload` asks the frontend to rescan the changes, observing `Restores.ProjectsLoad`
+  as `reload_projects` does. Rider's NuGet tracker groups changes for two seconds.
+  Its ready signal means it has requested a reload. The project model monitor reports
   when the result is in. Ask directly only for sprojs Rider hasn't started loading, then wait for indexing and
-  check again for changes during the load. A read waits up to four seconds, then answers with a note.
-- The `diskSync` step, including the source check, took 5.2–5.3 ms median and 5.6–5.7 ms at the 90th percentile
-  in two sets of 40 warm `list_symbols_in_file` calls on 243 one-file sprojs in the sandbox (2026-12-17).
-  `When_a_restore_adds_a_transitive_reference` changes the reference graph only for an external `dotnet restore`.
+  check again for changes during the load. `Refactoring.When_a_restore_adds_a_transitive_reference` changes
+  the reference graph only for an external `dotnet restore`.
+- On 2026-12-18 two sets of 40 warm `list_symbols_in_file` calls on 243 one-file sprojs in the sandbox
+  took 5.1 and 4.8 ms median and 5.4 and 5.1 ms at the 90th percentile for `diskSync`, including the
+  source check. Changing the root `Directory.Packages.props` caused one load for its 125 importers.
+  The other 118 had a nearer file. The first read warned and the next four spent 5.0, 5.1, 4.9 and 4.7 ms
+  in `diskSync`. After Rider took in the next change during `reload_projects`, the following read spent
+  8.5 ms in `diskSync` with no rescan. Four reads overlapping a third change shared one load of 125.
 
 Agents edit files on disk while Rider is in the background, and Rider reloads them late (0.1 s to 9 s,
 measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
@@ -467,11 +478,13 @@ computing with a fault for specifications (`FaultsForSpecifications`). `tests/li
 hand against a clone of Compze, times a rename right after a git checkout of thousands of files, or, with
 `sandbox run --without-caches`, the first rename in a solution opened as in a new profile.
 
-`McpToolExecution.Rescans` keeps the source and MSBuild rescans and their retries together for the call. A reply that comes
-after a request's five seconds still counts as a sign of life. The primary ends no Rider over a slow reply or time
-spent waiting for the backend's main thread to send a request. The sandbox specification
-`When_an_edit_waits_for_the_frontend_to_answer_a_rescan` delays every answer past the request's timeout, then
-checks the difference between a reply during a retry and none before the edit must begin.
+`McpToolExecution.Rescans` includes the source rescans and the requests and retries of every shared check the call
+joins. A reply after a request's five seconds still counts as a sign of life. The primary ends no Rider over a
+slow reply or time spent waiting for the backend's main thread to send a request. If `DiskSync.WaitForReload`
+is still polling at the edit deadline, `ToolCall.AnswerAsync` checks the same history before cancelling the
+requests. Cancellation itself completes the pending tasks. The sandbox specification
+`UnfinishedEdits.When_an_edit_waits_for_the_frontend_to_answer_a_rescan` checks a reply during a retry, no
+reply, and no reply while waiting for a file to join a sproj.
 
 On 2026-12-17 "Cannot Save Files" blocked the private Rider's frontend for six minutes after a rename of 823 files.
 Its own plugin (`experiments/RemoteCloseWorktree`, `ModalDialogs`) now logs modal prompts in `idea.log` and cancels

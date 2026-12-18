@@ -79,15 +79,18 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var edit = EditCallOf(arguments);
       if(edit != null && !await task.EndsWithin(EditMustBeginWithin - record.SinceItBegan).ConfigureAwait(false) && execution.CancelUnlessBegunOnTheMainThread())
       {
+         // DiskSync.WaitForReload may still be polling. Terminating the request completes pending rescans by cancellation.
+         var frontendNotAnswering = execution.Rescans.AllStillUnanswered;
          request.Terminate();
          // It ended as it was cancelled, without Rider's main thread: such as refused, for a file Rider hadn't reloaded.
          if(task is { IsCompleted: true, IsFaulted: false, IsCanceled: false })
             return JsonOf.Text(await task.ConfigureAwait(false));
 
          LogWhenItFails(task, "being cancelled before it began");
-         throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan,
-                                  $"Cancelled: Rider hadn't begun this edit {Seconds(record.SinceItBegan)} after Royder took up the call, and now never will: "
-                                + "nothing was changed. Rider is busy: try again in a minute.");
+         var cancelled = $"Cancelled: Rider hadn't begun this edit {Seconds(record.SinceItBegan)} after Royder took up the call, and now never will: "
+                       + "nothing was changed. ";
+         if(frontendNotAnswering) throw UnfinishedEdit.FrontendNotAnswering(cancelled);
+         throw new UnfinishedEdit(EditCall.CancelledBeforeItBegan, cancelled + "Rider is busy. Try again in a minute.");
       }
 
       if(!await task.EndsWithin(_faults.Timeout - record.SinceItBegan).ConfigureAwait(false))
@@ -125,7 +128,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
    Task<object> RunAsync(JObject arguments, McpToolExecution execution, ToolCallRecord record)
    {
-      var readiness = new ReadinessForAnEdit(_solution.Solution, execution, record, EditMustBeginWithin, _faults);
+      var readiness = new ReadinessForAnEdit(_solution, execution, record, EditMustBeginWithin, _faults);
       if(_tool is not IMcpEditBatchTool batching || !batching.IsABatch(arguments))
          return RunInSyncWithDisk(arguments, execution, record, readiness, savesTheEdit: true, work: synced => Work(synced, execution));
 

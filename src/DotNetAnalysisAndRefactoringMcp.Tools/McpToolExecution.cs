@@ -27,7 +27,7 @@ namespace DotNetAnalysisAndRefactoringMcp;
 public sealed class McpToolExecution
 {
    readonly IShellLocks _locks;
-   readonly IReadConstraint _committed;
+   readonly CommittedRead _read;
    readonly ISolution _solution;
    readonly TimeSpan _holdTheMainThread;
    readonly CallersDeadline _deadline;
@@ -53,8 +53,7 @@ public sealed class McpToolExecution
       Rescans = new Rescans(solution, locks, lifetime, faults.HoldRescanAnswers);
       _deadline = deadline;
       _call = call;
-      // Not `new AllDocumentsAreCommittedReadConstraint(...)`: that class is internal from Rider 2026.3 on.
-      _committed = solution.GetPsiServices().Files.AllDocumentsAreCommittedConstraint;
+      _read = new CommittedRead(solution, lifetime);
    }
 
    /// <summary>The call's lifetime: it ends once the call is answered, or has timed out, and stops the work still queued.</summary>
@@ -83,16 +82,7 @@ public sealed class McpToolExecution
    /// <remarks>
    ///   The callback may be retried when IDE writes interrupt it; it must have no side effects.
    /// </remarks>
-   public Task<T> Read<T>(Func<T> read) =>
-      _locks.StartConstrainedReadActionAsync(Lifetime,
-                                             _committed,
-                                             () =>
-                                             {
-                                                var result = read();
-                                                Interruption.Current.CheckAndThrow();
-
-                                                return result;
-                                             });
+   public Task<T> Read<T>(Func<T> read) => _read.Run(read);
 
    /// <summary>Runs a refactoring as Rider does, on its main thread under a read lock with every document committed.</summary>
    public Task<T> OnMainThread<T>(string tool, Func<T> work) =>
@@ -140,7 +130,7 @@ public sealed class McpToolExecution
    /// </remarks>
    public Task<T> ReadThenMain<T>(Func<ReadAndWriteScope, ReadAndWriteScope.ReadResult<T>> prepare) =>
       _locks.StartConstrainedReadAndMainThreadActionAsync(Lifetime,
-                                                          _committed,
+                                                          _read.Constraint,
                                                           scope =>
                                                           {
                                                              var result = prepare(scope);

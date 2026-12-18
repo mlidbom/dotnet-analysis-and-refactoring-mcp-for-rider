@@ -42,7 +42,8 @@ and **publishing** is uploading the plugin to the Marketplace, nothing else.
   connects, so a change to it reaches a session at its next reconnect.
 - **No gate:** a build counts the calls it serves. A newer build is served from the next call on; the build it replaces
   takes no new calls and unloads as soon as its last one is done. A call that timed out holds its build until it
-  notices its lifetime ended.
+  notices its lifetime ended. A shared MSBuild and NuGet check holds a lease of its own until it has taken in
+  the changes, even after the read that started it has answered.
 - **Loaded from bytes,** not the file, so no build is ever locked and old ones can be deleted while Riders run.
 - **Checked freed:** after unloading, the host collects garbage at 1, 2, 4 and 8 seconds until the build's load
   context is gone. One that isn't freed is listed under `tools.notFreed` in `/health`, and named in a note on every
@@ -69,8 +70,10 @@ A swapped-out build is freed only if nothing in the default load context keeps o
   runs, a subclass of `DaemonProcessBase`, kept the first build of each Rider process loaded until it moved to the host
   (`DaemonHighlightingCollector`). Found with a heap dump: `dotnet-dump`'s `gcroot` on the old build's objects led
   through `StartupMeasurer` to the process's `System.RuntimeType`.
-- **Nothing registered with ReSharper that outlives a call,** such as a subscription on the solution's lifetime: only
-  the request's lifetime.
+- **Limit registrations with ReSharper to the work holding the tools lease.** A request uses its own lifetime.
+  `ProjectModelSync.TakeInChanges` keeps its own lease through `IMcpSolution.KeepTheBuildLoaded` and gives each
+  reload's subscriptions a lifetime that ends with the reload or when the solution closes, whichever comes first.
+  A subscription left until solution close would keep a swapped build alive.
 - **Keep a cache of the tools' objects in the build itself.** A static `ConditionalWeakTable` keyed by
   `ISolution` in `ProjectModelSync` kept all six swapped builds alive in the sandbox (2026-12-17).
   The solution lives on. A static field of the build holding its own last check let all of them go.

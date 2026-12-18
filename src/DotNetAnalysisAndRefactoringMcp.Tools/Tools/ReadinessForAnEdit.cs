@@ -6,8 +6,6 @@ using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
-using JetBrains.Lifetimes;
-using JetBrains.ProjectModel;
 using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
@@ -40,7 +38,7 @@ sealed class ReadinessForAnEdit
    /// </summary>
    static readonly TimeSpan BeforeTheCallCancelsIt = TimeSpan.FromSeconds(0.5);
 
-   readonly ISolution _solution;
+   readonly IMcpSolution _solution;
    readonly McpToolExecution _execution;
    readonly ToolCallRecord _call;
    readonly TimeSpan _waitsUntil;
@@ -51,7 +49,7 @@ sealed class ReadinessForAnEdit
    ///   <paramref name="editMustBeginWithin"/> of it: for a batch, the batch's record, whose clock its caller's deadline
    ///   counts by, not its edit's.
    /// </summary>
-   public ReadinessForAnEdit(ISolution solution, McpToolExecution execution, ToolCallRecord call, TimeSpan editMustBeginWithin, FaultsForSpecifications faults)
+   public ReadinessForAnEdit(IMcpSolution solution, McpToolExecution execution, ToolCallRecord call, TimeSpan editMustBeginWithin, FaultsForSpecifications faults)
    {
       _solution = solution;
       _execution = execution;
@@ -75,16 +73,14 @@ sealed class ReadinessForAnEdit
    /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
    public async Task<bool> ProjectModelCaughtUp(bool edit)
    {
-      var model = new ProjectModelSync(_solution, _execution, TrackedFileContent.ForThisRider(_faults.MissingTrackerMethod));
+      var waiting = ProjectModelSync.TakeInChanges(_solution, _execution.Rescans, _faults);
       if(edit)
       {
-         await Until(() => model.TakeInChanges(_execution.Lifetime), edit: true,
+         await Until(() => waiting, edit: true,
                      "reloading projects after a NuGet restore or MSBuild change", waitingForRescan: true).ConfigureAwait(false);
          return true;
       }
 
-      using var check = Lifetime.Define(_execution.Lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModel");
-      var waiting = model.TakeInChanges(check.Lifetime);
       if(await waiting.EndsWithin(TimeSpan.FromSeconds(4)).ConfigureAwait(false))
       {
          await waiting.ConfigureAwait(false);
@@ -107,7 +103,7 @@ sealed class ReadinessForAnEdit
       Until(async () =>
             {
                if(_faults.HoldTheModuleReferences > TimeSpan.Zero) await Task.Delay(_faults.HoldTheModuleReferences, _execution.Lifetime).ConfigureAwait(false);
-               await new ModuleReferences(_solution).ComputeFor(_execution, arguments).ConfigureAwait(false);
+               await new ModuleReferences(_solution.Solution).ComputeFor(_execution, arguments).ConfigureAwait(false);
             },
             edit,
             "computing the references between the solution's modules, which a refactoring needs, and ReSharper computes once after opening a solution, "
@@ -132,7 +128,7 @@ sealed class ReadinessForAnEdit
          return;
       }
 
-      // Ends as the call's lifetime does, which the answer ends: what it threw then is no news.
+      // The check may outlive this wait. Its failure is still visible to other callers.
       _ = waiting.ContinueWith(it => it.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
       var cancelledBeforeItBegan = _execution.CancelUnlessBegunOnTheMainThread();
       var cancelled = $"Cancelled: Rider wasn't ready to begin this call's edit {Seconds(_call.SinceItBegan)} after Royder took up the call, and now never will: "
