@@ -89,7 +89,8 @@ plugin is a fork of.
   a transitive reference. A read that runs out of time warns of possibly missing references. An edit that
   cannot start in time is cancelled before it begins. A slow reload continues after a read answers.
   Later calls join it. Shared props changes use Rider's list of affected sprojs and skip content Rider
-  already loaded between calls.
+  already loaded between calls. Royder excludes unloaded and filtered sprojs from the wait. If Rider
+  stalls for two minutes, Royder logs a warning and lets calls proceed with possibly stale references.
 
 - Looking up a compiled symbol by `symbolName` prefers the DLLs referenced by the solution's sprojs.
   If several referenced DLLs define the same type, the ambiguity lists their paths. A position in the

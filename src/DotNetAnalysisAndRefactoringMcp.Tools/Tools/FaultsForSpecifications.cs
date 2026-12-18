@@ -43,6 +43,9 @@ sealed class FaultsForSpecifications
    /// <summary>How long a reload takes at least, even for the sandbox's small solution.</summary>
    public const string HoldReloadKey = "dev.magnus.royder/holdReloadSeconds";
 
+   /// <summary>A shorter limit for the shared check, independent of the call's timeout.</summary>
+   public const string CheckTimeoutKey = "dev.magnus.royder/projectModelTimeoutSeconds";
+
    /// <summary>A Rider version without the MSBuild file tracker's protected hash comparison.</summary>
    public const string MissingTrackerMethodKey = "dev.magnus.royder/missingTrackerMethod";
 
@@ -59,12 +62,13 @@ sealed class FaultsForSpecifications
    static readonly bool Allowed = Environment.GetEnvironmentVariable(AllowedVariable) == "allowed";
 
    FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan holdRescanAnswers,
-                           TimeSpan holdReload, TimeSpan timeout, bool failTheSave, bool missingTrackerMethod)
+                           TimeSpan holdReload, TimeSpan? checkTimeout, TimeSpan timeout, bool failTheSave, bool missingTrackerMethod)
    {
       HoldTheMainThread = holdTheMainThread;
       HoldTheModuleReferences = holdTheModuleReferences;
       HoldRescanAnswers = holdRescanAnswers;
       HoldReload = holdReload;
+      CheckTimeout = checkTimeout;
       Timeout = timeout;
       FailTheSave = failTheSave;
       MissingTrackerMethod = missingTrackerMethod;
@@ -82,6 +86,9 @@ sealed class FaultsForSpecifications
    /// <summary>Minimum time between the rescan and the check accepting a completed reload.</summary>
    public TimeSpan HoldReload { get; }
 
+   /// <summary>How soon a specification can make the shared check give up on Rider.</summary>
+   public TimeSpan? CheckTimeout { get; }
+
    /// <summary>How long the call may take before it is answered, whatever its work is still doing.</summary>
    public TimeSpan Timeout { get; }
 
@@ -97,6 +104,7 @@ sealed class FaultsForSpecifications
           Allowed ? Seconds(callParameters, HoldTheModuleReferencesKey) ?? TimeSpan.Zero : TimeSpan.Zero,
           Allowed ? Seconds(callParameters, HoldRescanAnswersKey) ?? TimeSpan.Zero : TimeSpan.Zero,
           Allowed ? Seconds(callParameters, HoldReloadKey) ?? TimeSpan.Zero : TimeSpan.Zero,
+          Allowed ? Seconds(callParameters, CheckTimeoutKey) : null,
           (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds),
           Enabled(callParameters, FailTheSaveKey),
           Enabled(callParameters, MissingTrackerMethodKey));

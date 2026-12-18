@@ -43,7 +43,7 @@ and **publishing** is uploading the plugin to the Marketplace, nothing else.
 - **No gate:** a build counts the calls it serves. A newer build is served from the next call on; the build it replaces
   takes no new calls and unloads as soon as its last one is done. A call that timed out holds its build until it
   notices its lifetime ended. A shared MSBuild and NuGet check holds a lease of its own until it has taken in
-  the changes, even after the read that started it has answered.
+  the changes or reached its two-minute limit, even after the read that started it has answered.
 - **Loaded from bytes,** not the file, so no build is ever locked and old ones can be deleted while Riders run.
 - **Checked freed:** after unloading, the host collects garbage at 1, 2, 4 and 8 seconds until the build's load
   context is gone. One that isn't freed is listed under `tools.notFreed` in `/health`, and named in a note on every

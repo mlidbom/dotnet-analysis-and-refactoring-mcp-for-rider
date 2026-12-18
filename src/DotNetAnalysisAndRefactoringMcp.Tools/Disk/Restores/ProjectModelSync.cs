@@ -10,6 +10,7 @@ using JetBrains.Application.Threading.Tasks;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
 using JetBrains.ProjectModel.NuGet.Common.FileTracking;
+using JetBrains.ProjectModel.ProjectsHost;
 using JetBrains.ProjectModel.ProjectsHost.SolutionHost;
 using JetBrains.Util;
 using JetBrains.Util.Logging;
@@ -23,6 +24,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans rescans, FaultsForSpecifications faults)
 {
    static readonly ILogger Log = Logger.GetLogger<ProjectModelSync>();
+   static readonly TimeSpan CheckTimeout = TimeSpan.FromMinutes(2);
 
    /// <summary>
    ///   A Rider backend serves one solution. Keep its checks in this tools build alone. With a
@@ -39,10 +41,11 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
    readonly NuGetProjectModelFilesTracker? _tracker = solution.TryGetComponent<NuGetProjectModelFilesTracker>();
    readonly IProjectModelMonitor _model = solution.GetComponent<IProjectModelMonitor>();
    readonly ISolutionHost _host = solution.ProjectsHostContainer().GetComponent<ISolutionHost>();
+   InputTimes? _sample;
 
    /// <summary>
    ///   A caller waits only as long as it can. Its tools lease stays with the shared check until Rider
-   ///   has applied the reload and the check has remembered it. Only closing the solution cancels the check.
+   ///   has applied the reload or the check reaches its own <see cref="CheckTimeout"/>.
    /// </summary>
    public static async Task TakeInChanges(IMcpSolution solution, Rescans caller, FaultsForSpecifications faults)
    {
@@ -52,20 +55,42 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
       if(await check.ConfigureAwait(false) == sampleAtArrival)
          await Join().Check.ConfigureAwait(false);
 
-      (long Sample, Task<long> Check) Join() => Current.Locked(it => it.JoinOrStart(solution, caller, faults));
+      (long Sample, Task<long?> Check) Join() => Current.Locked(it => it.JoinOrStart(solution, caller, faults));
+   }
+
+   /// <summary>
+   ///   A stalled ready signal or missing load event must not keep the tools lease or delay all later
+   ///   calls. Remember only the times we saw. A change during the wait still needs a check.
+   /// </summary>
+   async Task<long?> CheckWithin(LifetimeDefinition check, TimeSpan limit)
+   {
+      if(!Ready && Current.Locked(it => it.AlreadyWaitedFor(_host))) return null;
+      using var deadline = new CancellationTokenSource(limit);
+      using var stop = deadline.Token.Register(check.Terminate);
+      try
+      {
+         return await Check().ConfigureAwait(false);
+      }
+      catch(OperationCanceledException) when(deadline.IsCancellationRequested)
+      {
+         Current.Locked(it => it.TimedOut(_host, _sample));
+         Log.Warn($"Rider's project model check timed out after {limit}. Letting calls proceed. References may be stale.");
+         return null;
+      }
    }
 
    async Task<long> Check()
    {
       while(true)
       {
+         _lifetime.ThrowIfNotAlive();
          // An opening solution may be partway through Rider's own restore. Its marks are written last.
          while(!Ready) await Pause().ConfigureAwait(false);
          var (sample, before) = Current.Locked(it => it.BeginSample(_host));
          var inputs = before != null && before.Inputs.StillCurrent(_host)
                          ? before.Inputs
                          : await SolutionInputs.Of(_solution, _host, _read).ConfigureAwait(false);
-         var now = new InputTimes(inputs);
+         var now = _sample = new InputTimes(inputs);
          if(!Ready || !inputs.StillCurrent(_host)) continue;
          if(now.SameAs(before)) return sample;
          var changed = await _read.Run(() => ChangedInputs.Since(before, now, _solution, _trackedFiles)).ConfigureAwait(false);
@@ -92,8 +117,13 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
    async Task Reload(ChangedInputs changes)
    {
       using var watch = Lifetime.Define(_lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModelSync");
+      var observing = watch.Lifetime;
       var load = new ProjectsLoad(changes.Projects);
-      if(!load.Observe(_host, watch.Lifetime)) throw new InvalidOperationException("Rider doesn't report project loads.");
+      if(!load.Observe(_host, observing)) throw new InvalidOperationException("Rider doesn't report project loads.");
+      var structure = _solution.ProjectsHostContainer().GetComponent<ISolutionStructureContainer>();
+      await _solution.Locks.Tasks.StartNew(observing, Scheduling.MainGuard,
+                                          () => load.IgnoreUnavailable(_host, structure, observing)).ConfigureAwait(false);
+      if(load.Done.IsCompleted) return;
 
       Log.Verbose($"Rescanning {changes.Paths.Count} changed MSBuild or NuGet files for {changes.Projects.Count} projects.");
       await _rescans.UntilAnswered(changes.Paths, _lifetime).ConfigureAwait(false);
@@ -103,7 +133,7 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
       if(!load.Done.IsCompleted)
          await _solution.Locks.Tasks.StartNew(_lifetime, Scheduling.MainGuard, () =>
          {
-            var remaining = load.NotStarted;
+            var remaining = load.NotStarted(_host);
             if(remaining.Length == 0) return;
             Log.Verbose($"Reloading the {remaining.Length} projects Rider didn't start loading after the rescan.");
             _host.ReloadProjectsAsync(remaining);
@@ -115,12 +145,13 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
 
    sealed class Checks
    {
-      (Task<long> Check, Rescans Rescans)? _running;
+      (Task<long?> Check, Rescans Rescans)? _running;
       long _sample;
       ISolutionHost? _host;
+      ISolutionHost? _timedOut;
       InputTimes? _last;
 
-      public (long Sample, Task<long> Check) JoinOrStart(IMcpSolution solution, Rescans caller, FaultsForSpecifications faults)
+      public (long Sample, Task<long?> Check) JoinOrStart(IMcpSolution solution, Rescans caller, FaultsForSpecifications faults)
       {
          if(_running is not { Check.IsCompleted: false } running)
          {
@@ -135,17 +166,30 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
          return (_sample, running.Check);
       }
 
-      static async Task<long> Run(ISolution solution, LifetimeDefinition check, Rescans rescans, FaultsForSpecifications faults)
+      static async Task<long?> Run(ISolution solution, LifetimeDefinition check, Rescans rescans, FaultsForSpecifications faults)
       {
          using(check)
          {
             await Task.Yield(); // Leave the lock before asking Rider for anything or reading the disk.
-            return await new ProjectModelSync(solution, check.Lifetime, rescans, faults).Check().ConfigureAwait(false);
+            var sync = new ProjectModelSync(solution, check.Lifetime, rescans, faults);
+            return await sync.CheckWithin(check, faults.CheckTimeout ?? CheckTimeout).ConfigureAwait(false);
          }
       }
 
       /// <summary>A check's final sample must have begun after the joining call, which may have changed a file.</summary>
-      public (long Sample, InputTimes? Before) BeginSample(ISolutionHost host) => (++_sample, host == _host ? _last : null);
+      public (long Sample, InputTimes? Before) BeginSample(ISolutionHost host)
+      {
+         _timedOut = null;
+         return (++_sample, host == _host ? _last : null);
+      }
+
+      public bool AlreadyWaitedFor(ISolutionHost host) => _timedOut == host;
+
+      public void TimedOut(ISolutionHost host, InputTimes? sample)
+      {
+         _timedOut = host;
+         if(sample != null) Remember(host, sample);
+      }
 
       public void Remember(ISolutionHost host, InputTimes times)
       {

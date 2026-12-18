@@ -118,7 +118,13 @@ callers because Rider hadn't noticed an external restore six minutes earlier.
   and then answers with a note. An edit waits until it must begin. The check has its own lifetime under the
   solution and keeps the tools build loaded until it finishes. Its load subscriptions end with each reload.
   A call that joined after the final disk sample began needs another sample. Earlier callers can proceed.
-  `Refactoring.When_a_reload_outlasts_a_read` holds each reload for six seconds and checks three reads.
+- `ProjectsLoad.IgnoreUnavailable` excludes unloaded and filtered sprojs, even if Rider changes their state
+  during the reload. `ProjectsLoad.NotStarted` drops marks that have lost their host.
+  `ProjectModelSync.CheckWithin` limits the entire check to two minutes, including the first wait for Rider's
+  ready signal. On timeout it logs one warning, remembers the disk times it saw and lets calls proceed with
+  possibly stale references. If Rider still isn't ready, checking resumes once it is. A change during the
+  wait will still be detected. `Refactoring.When_a_reload_outlasts_a_read` checks both a six-second reload
+  and a sixty-second hold with a six-second limit.
 - `ProjectInputs.Of` uses Rider's restore output folder and four filenames per sproj, plus the sproj file and
   `Directory.Build.props` and `Directory.Packages.props` up the directory tree. `Restores.SolutionInputs` shares
   paths between sprojs and reuses the list between loads. `Restores.InputTimes` checks disk times outside the read lock.
