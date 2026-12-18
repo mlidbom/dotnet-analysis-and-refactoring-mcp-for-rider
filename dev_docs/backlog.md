@@ -102,6 +102,19 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A rename batch that runs out of time can lose every remaining source position** (2026-12-18).
+  In `Refactoring.When_a_batch_of_renames_runs_out_of_time` on the restore-check merge `5149d2e`,
+  36 renames succeeded. The text on disk matched. Rider could no longer locate any of the 63 remaining
+  source targets in `ManyCoordinates.cs` to give their positions for retry. Only the compiled `System.Math`
+  item could be sent again as given. Six facts failed. The backend logged `ApplyEXTERNALDocumentChange`
+  for that file at 11:22:45.467, 116 ms after the batch answer. No MSBuild reload occurred in the batch.
+  Running the specification alone three times per revision in the same sandbox gave three passes on the
+  merge and two on `origin/main` (the Kymo memory probe change `10b7501`). The third run on main failed
+  the same six facts after nine renames, with all 90 remaining source positions missing and the external
+  change at 11:33:03.467, 259 ms after the answer. These runs establish that the failure predates the
+  shared check. The cause is still open. Check whether Rider's document has gone back to older text
+  between the last save and `RenameBatch.NotAttemptedInTime`. `RenameSite.TrackInCurrentDocument`
+  requires the whole text to match before it can safely reuse a range.
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
