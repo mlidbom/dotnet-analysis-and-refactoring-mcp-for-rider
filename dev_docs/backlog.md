@@ -102,29 +102,50 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **Taking in restores reloaded every sproj on almost every read, and never settled** (2026-12-18, from adopt-loynks-0-3;
-  rolled back). `ProjectModelSync`, deployed on 2026-12-17 at 23:53, found `src/Directory.Packages.props` changed in two
-  Cloyt worktrees of about 194 sprojs, rescanned it, and, Rider starting no load within its second, had Rider reload all
-  194, which took 5 to 7 s. A read gives the check 4 s and then ends it, and a check is remembered only once it reaches
-  its end, so the next call found the same change and reloaded them again: from 08:39 every few seconds while an aigent
-  read code, each read answering after 4 s with a note. The tools build was rolled back at 10:34, to the one before.
-  `main` still holds the code: deploy nothing from it until this is fixed. To do: a check, and the reload it asks for,
-  goes on to its end whatever the call that began it does, and later calls join it; find why Rider starts no load of
-  its own after the rescan of a changed `Directory.Packages.props`.
-- **Rider keeps resolving from an older release of a package whose DLLs all have one assembly version** (2026-12-18,
-  from adopt-loynks-0-3). Every Mavalonia release has assembly version 0.0.0.0; only the file version changes. After
-  Cloyt.Ui moved from Mavalonia 0.19.0 to 0.20.0-link-colour.1 and then 0.20.0, and was restored and reloaded
-  (`reload_projects`), the private Rider still resolved `Mavalonia.Markdown.Controls.TextLink` from
-  `~/.nuget/packages/mavalonia/0.19.0/lib/net11.0/Mavalonia.Markdown.Controls.dll`, which no restore output named any
-  more: `get_diagnostics` reported `TextLink.Foreground`, new in 0.20.0, unresolved. Likely, not yet shown: ReSharper
-  takes DLLs of one name and assembly version for one assembly, and keeps the first path it loaded. A `close_worktree`
-  and a reopen had Cloyt.Ui resolve 0.20.0, which fits. Mavalonia gives each release its own assembly version from its
-  next release on (its 87ba217), but a prerelease and its release still share one, so the case stays. And after the
-  reopen, `get_symbol_source` with symbolName `Mavalonia.Markdown.Controls.TextLink` still answered from 0.19.0's DLL,
-  while by position it answered from 0.20.0's: Rider held both, and Royder's lookup by fname took the first. To do
-  (haigent `royder-restore-check-settles`): confirm the cause in the sandbox; find what short of reopening has Rider take
-  the new path, or at least have Royder notice it; and have a lookup by fname prefer the assembly the sprojs reference,
-  or answer with an ambiguity naming each assembly's path.
+- **A rename batch that runs out of time can lose every remaining source position** (2026-12-18).
+  In `Refactoring.When_a_batch_of_renames_runs_out_of_time` on the restore-check merge `5149d2e`,
+  36 renames succeeded. The text on disk matched. Rider could no longer locate any of the 63 remaining
+  source targets in `ManyCoordinates.cs` to give their positions for retry. Only the compiled `System.Math`
+  item could be sent again as given. Six facts failed. The backend logged `ApplyEXTERNALDocumentChange`
+  for that file at 11:22:45.467, 116 ms after the batch answer. No MSBuild reload occurred in the batch.
+  Running the specification alone three times per revision in the same sandbox gave three passes on the
+  merge and two on `origin/main` (the Kymo memory probe change `10b7501`). The third run on main failed
+  the same six facts after nine renames, with all 90 remaining source positions missing and the external
+  change at 11:33:03.467, 259 ms after the answer. These runs establish that the failure predates the
+  shared check. The cause is still open. Check whether Rider's document has gone back to older text
+  between the last save and `RenameBatch.NotAttemptedInTime`. `RenameSite.TrackInCurrentDocument`
+  requires the whole text to match before it can safely reuse a range.
+- **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
+  Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
+  change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
+  rescanned the same file. Rider had already taken it in, so started no new load. Royder then asked for all
+  192 sprojs under the file. The load took over six seconds. The read ended the check after four, losing
+  its record of the change. The next read did the same. In the `upgrade-to-the-latest-compze` worktree, the rescan of
+  eleven files at 05:11:03 did trigger Rider's own load of 192. At 05:11:27 Royder asked again.
+  The build deployed on 2026-12-17 at 23:53 was rolled back at 10:34 the next morning.
+  `ProjectModelSync.TakeInChanges` now shares a check that outlives the read. It leaves out unloaded and
+  filtered sprojs. Even if Rider stalls, the check ends after two minutes with one log warning and remembers
+  the disk times it saw, so later calls proceed without repeating the request.
+  `ChangedInputs.Since` compares Rider's tracked hashes after intervening loads and narrows a shared
+  file's reload to its known importers. `Refactoring.When_a_reload_outlasts_a_read` used to warn on all
+  three reads and now warns only on the first. See the 243-sproj measurement in `CLAUDE.md`.
+- **Fixed lookup by fname on 2026-12-18. Stale diagnostics before reopening remain unexplained.**
+  In the `adopt-loynks-0-3` worktree, Cloyt.Ui moved from Mavalonia 0.19.0 to 0.20.0-link-colour.1 and then
+  0.20.0. Even after restore and `reload_projects`, the private Rider resolved `Mavalonia.Markdown.Controls.TextLink`
+  from `~/.nuget/packages/mavalonia/0.19.0/lib/net11.0/Mavalonia.Markdown.Controls.dll`. No restore output still
+  referred to it. `get_diagnostics` reported `TextLink.Foreground`, new in 0.20.0, unresolved. All these releases
+  have assembly version 0.0.0.0 and different file versions. Mavalonia's change to version its assemblies
+  (87ba217) gives the next release its own assembly version, still shared with its prereleases.
+  After `close_worktree` and reopening, Cloyt.Ui resolved 0.20.0. Rider logged adding both assemblies.
+  `get_symbol_source` by position answered from 0.20.0, but by fname still answered from 0.19.0.
+  Those different paths ruled out a DLL replaced in place as the explanation for the lookup.
+  `PsiHelpers.ResolveSymbolByName` now prefers the DLLs the sprojs reference. For each fname,
+  `PsiHelpers.FindCandidates` keeps the first assembly sname and distinguishes its referenced paths.
+  `Navigation.When_two_DLLs_share_an_assembly_identity` reproduced the disagreement before the fix and now
+  checks both paths in the ambiguity. When the last reference switched, the sandbox dropped the old DLL
+  without a reopen. We have not reproduced the stale diagnostics or established why the private Rider still
+  held both DLLs after reopening. If it happens again, compare each sproj's references with the DLLs Rider
+  uses at the callers before closing the worktree.
 - **Fixed 2026-12-17. A rename missed usages silently after an external restore.** The aigent moved `Codex.CodexHome` from the sproj
   Codex to a new one, CodexAcl, that Codex references, so that callers reach it only through Codex: a transitive
   reference, which Rider reads from each caller's `obj/project.assets.json`. The private Rider opened the solution at

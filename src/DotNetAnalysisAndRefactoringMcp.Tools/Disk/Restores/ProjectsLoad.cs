@@ -21,8 +21,14 @@ sealed class ProjectsLoad
 
    public ProjectsLoad(IEnumerable<IProjectMark> projects) => _projects = ThreadShared.New(new Projects([.. projects]));
 
-   /// <summary>Those neither loaded nor loading when Rider's own trackers have had time to request a reload.</summary>
-   public IProjectMark[] NotStarted => _projects.Locked(it => it.WaitingFor.Except(it.Loading).ToArray());
+   /// <summary>Drop removed sprojs before asking Rider to reload the ones it hasn't started on.</summary>
+   public IProjectMark[] NotStarted(ISolutionHost host) =>
+      _projects.Locked(it =>
+      {
+         it.WaitingFor.RemoveWhere(project => host.GetProjectHost(project) == null);
+         if(it.WaitingFor.Count == 0) _done.TrySetResult(true);
+         return it.WaitingFor.Except(it.Loading).ToArray();
+      });
 
    public bool Observe(ISolutionHost host, Lifetime lifetime)
    {
@@ -33,6 +39,26 @@ sealed class ProjectsLoad
    }
 
    public Task Done => _done.Task;
+
+   /// <summary>
+   ///   Rider omits unloaded and filtered sprojs from its start signal. A sproj can also leave the
+   ///   solution between the rescan and the request to reload what Rider hasn't started on.
+   /// </summary>
+   public void IgnoreUnavailable(ISolutionHost host, ISolutionStructureContainer structure, Lifetime lifetime)
+   {
+      structure.ProjectMarkStateChanged.Advise(lifetime, ExcludeIfUnavailable);
+      foreach(var project in NotStarted(host)) ExcludeIfUnavailable(project);
+
+      void ExcludeIfUnavailable(IProjectMark project)
+      {
+         if(structure.GetProjectState(project) is ProjectMarkState.Unloaded or ProjectMarkState.Filtered)
+            _projects.Locked(it =>
+            {
+               it.WaitingFor.Remove(project);
+               if(it.WaitingFor.Count == 0) _done.TrySetResult(true);
+            });
+      }
+   }
 
    void Started(ICollection<IProjectMark> projects)
    {

@@ -87,11 +87,20 @@ plugin is a fork of.
 - Calls now wait for Rider to reload and index changed NuGet restore outputs, project files,
   `Directory.Build.props` and `Directory.Packages.props`. A rename could miss callers that had just gained
   a transitive reference. A read that runs out of time warns of possibly missing references. An edit that
-  cannot start in time is cancelled before it begins.
+  cannot start in time is cancelled before it begins. A slow reload continues after a read answers.
+  Later calls join it. Shared props changes use Rider's list of affected sprojs and skip content Rider
+  already loaded between calls. Royder excludes unloaded and filtered sprojs from the wait. If Rider
+  stalls for two minutes, Royder logs a warning and lets calls proceed with possibly stale references.
+
+- Looking up a compiled symbol by `symbolName` prefers the DLLs referenced by the solution's sprojs.
+  If several referenced copies of one assembly define the same type, the ambiguity lists their paths.
+  A position in the caller picks the one it uses. Previously `get_symbol_source` could silently show an
+  older package version. Types such as `System.String` in different framework assemblies still resolve once.
 
 - Royder's private Rider cancels and logs modal prompts such as "Cannot Save Files", which could block every
   worktree. If its frontend answers no rescan while an edit waits to begin, Royder cancels the edit and ends that
-  Rider. The next call opens the worktree again, cold. In a desktop Rider the answer suggests checking for a dialog.
+  Rider. This includes an edit still waiting for a file to appear in Rider at the deadline. The next call
+  opens the worktree again, cold. In a desktop Rider the answer suggests checking for a dialog.
 
 - A read waits up to 2 seconds for Rider's source generators to catch up with a change, and otherwise notes that code
   they generate, such as an Avalonia view's `InitializeComponent`, may be missing or reported unresolved. A new view's

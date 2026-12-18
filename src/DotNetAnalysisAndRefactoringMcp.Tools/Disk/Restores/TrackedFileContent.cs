@@ -12,9 +12,8 @@ using JetBrains.Util.Logging;
 namespace DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 
 /// <summary>
-///   Rider's comparison of an MSBuild file on disk with the content it has taken in. A new tools
-///   build has no earlier disk times. A file written since the backend started may have been loaded
-///   days ago, and reloading one shared props file can reload the entire solution.
+///   Rider's comparison of an MSBuild file on disk with the content it has taken in. After a load or
+///   tools swap a changed file may already be current, even if this build hasn't checked it yet.
 /// </summary>
 sealed class TrackedFileContent
 {
@@ -65,7 +64,7 @@ sealed class TrackedFileContent
       if(compare != null && hash != null) return new TrackedFileContent(compare, hash);
 
       Logger.GetLogger<TrackedFileContent>().Warn("Rider's FileContentTracker hash comparison is unavailable. " +
-                                                  "On the first call after a tools swap Royder will rescan MSBuild files written since the backend started.");
+                                                  "Royder will rescan suspect MSBuild files even if Rider already loaded them.");
       return null;
 
       T? Method<T>(string name, BindingFlags kind) where T : Delegate =>
