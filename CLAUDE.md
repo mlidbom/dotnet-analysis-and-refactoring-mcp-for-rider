@@ -345,7 +345,7 @@ before any of the following changes, so it can add a specification first (2026-1
 
 ### What the machine stall recorder relies on
 
-The machine stall recorder, Kymo (raigent `kymo-owner-rep`, formerly `stallrecorder-owner-rep`), counts Royder's processes as
+The machine stall recorder, Kymo (raigent `kymo-head`), counts Royder's processes as
 a session of their own, "Royder", by their command lines (`TheProcessOfASession` there). Tell it before changing
 either marker, such as at the product's rename (agreed 2026-12-08):
 

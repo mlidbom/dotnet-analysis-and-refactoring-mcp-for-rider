@@ -6,7 +6,7 @@ such as a haigent's (see the user-level rule on starting a haigent in Cloyt). In
 - **Deploy nothing.** `everyday deploy`, `everyday rollback` and `everyday rollback-plugin` change the Royder that
   every hsession on the machine uses, Magnus's Riders included: from a worktree, they would put work nobody has
   reviewed there. A change is done when it is committed on the checkout's branch, with the specifications passing.
-  The aigent that handed you the work reviews and merges it. Only royder-agent-rep, in the main checkout, merges
+  The aigent that handed you the work reviews and merges it. Only royder-head, in the main checkout, merges
   into `main` and deploys.
 - **There is one sandbox Rider, taken in turns.** The specifications, `sandbox install` and `sandbox start` work from
   your checkout, with its build, but wait while another checkout's run or experiment holds the sandbox turn. Stop the

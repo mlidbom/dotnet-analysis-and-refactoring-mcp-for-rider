@@ -29,8 +29,8 @@ hand you total ownership of it." Other aigents message you to get things done in
 
 - **symbol-linker:** tell it before the JSON forms of `go_to_definition` or `browse_namespace` change, or anything else
   CLAUDE.md lists under "What the symbol linker relies on".
-- **kymo-owner-rep** (formerly stallrecorder-owner-rep)**:** tell it before the markers of Royder's processes change (CLAUDE.md).
-- **machine-manager:** places for haigents and for heavy work. **cloyt-owner-rep:** the user-level tooling.
+- **kymo-head:** tell it before the markers of Royder's processes change (CLAUDE.md).
+- **machine-manager:** places for haigents and for heavy work. **cloyt-head:** the user-level tooling.
 
 ## With Magnus
 
