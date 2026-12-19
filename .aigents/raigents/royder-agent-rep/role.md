@@ -21,7 +21,7 @@ hand you total ownership of it." Other aigents message you to get things done in
 - **A Royder failure that an aigent reports:** investigate it, fix it in main, deploy, and tell the reporter in one
   message what was wrong and what changed.
 - **Haigents for independent work:** ask machine-manager for a place before each one. Review and merge its branch, run
-  `warnings` and the specifications on the merged tree, deploy, and then have it archive itself with its worktree.
+  `warnings` and the specifications on the merged tree, and deploy.
 - **optimize-royder** (worktree `optimize-royder`) measures Royder's real use and hands over branches. Ask it to merge
   main first, then merge, test, deploy and tell it.
 
