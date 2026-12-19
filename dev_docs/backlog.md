@@ -113,6 +113,15 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   members across the same grant resolve. To do: reproduce it in the fixture (a `private protected` member, a friend
   sproj, a derived type there); if it is ReSharper's, have `get_diagnostics` and `get_file_errors` say which errors
   the compiler doesn't give, or leave them out, rather than answer what the build contradicts.
+- **`get_diagnostics` reports CS8714 on a call to a compiled C# 14 extension member** (2026-12-19, from
+  unit-of-work-refuses-an-existing-transaction, Compze). In `Compze.UnitOfWork`'s `IScopeFactoryUnitOfWorkRunner.cs:50`,
+  the call of `IScopeFactoryCE.ExecuteInIsolatedScopeAsync<TResult>` gets "CS8714: Nullability of type argument
+  'TResult' must match 'notnull' constraint", also after `reload_projects`, and the build gives no warning. The method
+  comes from the package `Compze.DependencyInjection` 0.69.2-alpha, the version the sproj references. It is declared in
+  an `extension(IScopeFactory @this)` block, and its source in `Compze.DependencyInjection` constrains `TResult` not
+  at all. So ReSharper reads a `notnull` constraint that isn't there, likely from how C# 14 compiles an extension
+  block's type parameters to metadata. This is the second error the compiler doesn't give, after the `private
+  protected` one above: the same fix answers both.
 - **A rename batch that runs out of time can lose every remaining source position** (2026-12-18).
   In `Refactoring.When_a_batch_of_renames_runs_out_of_time` on the restore-check merge `5149d2e`,
   36 renames succeeded. The text on disk matched. Rider could no longer locate any of the 63 remaining
