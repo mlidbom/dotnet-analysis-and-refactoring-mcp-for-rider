@@ -80,6 +80,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- When Rider cannot see a friend assembly grant for an `internal` or `private protected` member,
+  `get_diagnostics`, `inspect_code` and `get_file_errors` identify the reference to check against the build.
+  The access errors and any subsequent errors remain visible.
+
 - `get_diagnostics` and `inspect_code` leave out a spurious CS8714 nullability warning on compiled C# 14 extension
   calls when only the generated static method requires `notnull`. Calling that method directly can still warn.
 

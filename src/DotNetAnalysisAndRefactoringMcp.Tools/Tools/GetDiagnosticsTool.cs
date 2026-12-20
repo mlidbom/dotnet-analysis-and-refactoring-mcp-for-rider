@@ -143,6 +143,7 @@ public class GetDiagnosticsTool : IMcpTool
       answer.Append($" at {Severities.Name(minSeverity)} or above");
       answer.Append(hasPosition ? $" at {posLine}:{posColumn}\n" : "\n");
 
+      InspectionIssue.AppendNotes(answer, issues);
       foreach(var issue in issues.OrderBy(it => it.Line).ThenBy(it => it.Column))
          answer.Append($"  {issue.Text}\n");
 

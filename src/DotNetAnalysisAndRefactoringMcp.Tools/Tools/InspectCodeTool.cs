@@ -229,6 +229,7 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
       {
          if(printed >= maxResults) break;
          answer.Append(root.Relative(file.Key)).Append('\n');
+         InspectionIssue.AppendNotes(answer, file);
          foreach(var issue in file.OrderBy(it => it.Line).ThenBy(it => it.Column))
          {
             if(printed++ >= maxResults) break;

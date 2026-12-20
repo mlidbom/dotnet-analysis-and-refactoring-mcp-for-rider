@@ -1,5 +1,8 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using JetBrains.DocumentModel;
 using JetBrains.ReSharper.Daemon.SolutionAnalysis;
 using JetBrains.ReSharper.Feature.Services.Daemon;
@@ -33,6 +36,8 @@ public sealed class InspectionIssue
    /// <summary>Whether a quick-fix is known to be available for it: <c>get_diagnostics</c> asks, <c>inspect_code</c> doesn't.</summary>
    public bool HasQuickFix { get; }
 
+   string? MissingGrant { get; init; }
+
    InspectionIssue(string file, int line, int column, Severity severity, string inspectionId, string message, bool hasQuickFix)
    {
       File = file;
@@ -59,7 +64,17 @@ public sealed class InspectionIssue
          return null;
 
       var (line, column) = PsiHelpers.GetLineColumn(start);
-      return new InspectionIssue(file.GetLocation().FullPath, line, column, severity, inspectionId, message, hasQuickFix);
+      return new InspectionIssue(file.GetLocation().FullPath, line, column, severity, inspectionId, message, hasQuickFix)
+      {
+         MissingGrant = inspectionId is "AccessRightsError" or "CSharpErrors" ? MissingFriendGrant.At(file, start.Offset) : null
+      };
+   }
+
+   /// <summary>A missing grant can affect dozens of calls in one file. Explain it once.</summary>
+   internal static void AppendNotes(StringBuilder answer, IEnumerable<InspectionIssue> issues)
+   {
+      foreach(var note in issues.Select(it => it.MissingGrant).OfType<string>().Distinct())
+         answer.Append(note).Append('\n');
    }
 
    /// <summary>

@@ -235,7 +235,8 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
          if(reference.GetName() == "_")
             continue;
 
-         var errorType = reference.Resolve().ResolveErrorType;
+         var resolution = reference.Resolve();
+         var errorType = resolution.ResolveErrorType;
          if(IsNoFailure(errorType))
             continue;
 
@@ -243,6 +244,12 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
          if(IsInADocComment(node))
          {
             report.AddUnresolvedInADocComment(reference, name);
+            continue;
+         }
+
+         if(errorType == ResolveErrorType.ACCESS_RIGHTS && MissingFriendGrant.For(resolution, node.GetPsiModule()) is {} note)
+         {
+            report.AddInaccessible(node, name, note);
             continue;
          }
 
@@ -309,6 +316,7 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
       /// <summary>By the line, and where on it the attribute's value begins: the first name in it not resolved.</summary>
       readonly Dictionary<(int, int), DiagnosticEntry> _unresolvedInAttributeValue = new Dictionary<(int, int), DiagnosticEntry>();
       readonly Dictionary<string, int> _inspectionFailures = new Dictionary<string, int>();
+      readonly HashSet<string> _missingGrants = new();
       string _failure;
 
       /// <summary>Whether the file is worth showing in changed mode: it has errors, or wasn't wholly checked.</summary>
@@ -323,6 +331,12 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
          var entry = Entry(node, severity, message);
          if(entry != null && !_entries.Any(x => x.Line == entry.Line && x.Column == entry.Column && x.Message == entry.Message))
             _entries.Add(entry);
+      }
+
+      public void AddInaccessible(ITreeNode node, string name, string note)
+      {
+         _missingGrants.Add(note);
+         AddUnresolved(node, "error", $"Cannot access symbol '{name}'");
       }
 
       /// <remarks>
@@ -400,6 +414,7 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
             text.Append($" (showing {max}; raise maxDiagnostics to see more)");
          text.Append('\n');
 
+         foreach(var note in _missingGrants) text.Append(note).Append('\n');
          foreach(var entry in ordered.Take(max))
             entry.AppendTo(text);
 
@@ -416,6 +431,7 @@ public class GetFileErrorsTool : IMcpTool, IMcpExpandableTool
          var errors = Errors.OrderBy(x => x.Line).ThenBy(x => x.Column).ToList();
          var text = new StringBuilder($"=== {filePath} — {errors.Count} errors ===\n");
          var shown = Math.Max(0, Math.Min(budget, errors.Count));
+         foreach(var note in _missingGrants) text.Append(note).Append('\n');
          foreach(var entry in errors.Take(shown))
             entry.AppendTo(text);
 

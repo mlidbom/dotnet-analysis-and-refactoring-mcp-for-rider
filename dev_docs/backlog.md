@@ -102,17 +102,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **`get_diagnostics` reports `private protected` members used from a friend assembly as inaccessible** (2026-12-18,
-  from create-pow-gets-better UI). `Cloyt.InstallationsOnTheDoubles.Testing`'s `TypermediaApiSpecification` declares
-  `TheFprojOf` and `Post<TAnswer>` `private protected`, and grants `InternalsVisibleTo` to `Cloyt.Specifications` in its
-  csproj, as the generated `AssemblyInfo.cs` shows. The compiler accepts their calls from the specifications deriving
-  from it, but Rider's analysis reports each as `AccessRightsError: Cannot access private protected method`, with
-  unresolved `RequireAccepted` and invalid casts after them: 43 errors in `When_creating_a_worktree_for_an_existing_pow.cs`,
-  44 in `When_an_aigent_is_managed_through_the_typermedia_api.cs`, in the private Rider, also after `reload_projects`.
-  Not shown: whether a desktop Rider reports the same, which would make it ReSharper's own, nor whether plain `internal`
-  members across the same grant resolve. To do: reproduce it in the fixture (a `private protected` member, a friend
-  sproj, a derived type there); if it is ReSharper's, have `get_diagnostics` and `get_file_errors` say which errors
-  the compiler doesn't give, or leave them out, rather than answer what the build contradicts.
 - **An edit's file that Rider's frontend fails to write loses the edit** (2026-12-20, from rename-fprojs-and-machine,
   Cloyt). Item 27 of a `renames` batch, `Scope.CodexsConfig` to `CodexConfig`, changed `ProjectScope.cs` and
   `Scope.cs`. At 01:05:30.639 the private Rider's frontend failed to write `Scope.cs`: "Unable to open the file for
