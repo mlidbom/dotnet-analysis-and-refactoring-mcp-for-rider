@@ -122,6 +122,8 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
   from it, but Rider's analysis reports each as `AccessRightsError: Cannot access private protected method`, with
   unresolved `RequireAccepted` and invalid casts after them: 43 errors in `When_creating_a_worktree_for_an_existing_pow.cs`,
   44 in `When_an_aigent_is_managed_through_the_typermedia_api.cs`, in the private Rider, also after `reload_projects`.
+  On 2026-12-20 the same file in `rename-ui-shell` was clean, with the same declarations and grant, so it may be the
+  state of that one solution rather than ReSharper's rule (that worktree is gone).
   Not shown: whether a desktop Rider reports the same, which would make it ReSharper's own, nor whether plain `internal`
   members across the same grant resolve. To do: reproduce it in the fixture (a `private protected` member, a friend
   sproj, a derived type there); if it is ReSharper's, have `get_diagnostics` and `get_file_errors` say which errors
