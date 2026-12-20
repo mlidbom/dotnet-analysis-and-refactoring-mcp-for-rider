@@ -173,9 +173,8 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var edits = EditsFiles(arguments);
       var modelBehind = _tool is not ReloadProjectsTool
                      && !await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.ProjectModelCaughtUp(edits)).ConfigureAwait(false);
-      var disk = await record.TimedAsync(ToolCallStep.DiskSync,
-                                         () => new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState)
-                                                  .Run(lifetime, execution, FileArguments.Absolute(arguments, _solution.Root), edits))
+      var sync = new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState);
+      var disk = await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.CheckFiles(sync, FileArguments.Absolute(arguments, _solution.Root), edits))
                              .ConfigureAwait(false);
 
       var refusal = Refusal(disk, arguments);
@@ -279,7 +278,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    /// <summary>Why an edit tool may not run: an edit applied to Rider's old copy of a file would be saved over the newer text on disk.</summary>
    string Refusal(DiskReport disk, JObject arguments)
    {
-      if(!EditsFiles(arguments) || (disk.Stale.Count == 0 && disk.Deleted.Count == 0))
+      if(!EditsFiles(arguments) || (disk.Stale.Count == 0 && !disk.NeedsReload))
          return null;
 
       var reasons = new List<string>();
@@ -290,8 +289,15 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
                    + "which no desktop Rider has open, nobody can save them: if it persists, close_worktree and warm_worktree, "
                    + "and Rider reads every file from disk again. reload_projects doesn't.");
       if(disk.Deleted.Count > 0)
-         reasons.Add(Deletion(disk.Deleted) + ". Retry the edit.");
+         reasons.Add($"{Paths(disk.Deleted)} {(disk.Deleted.Count == 1 ? "was" : "were")} deleted on disk, still in Rider's project model. "
+                   + "Restore missing files or remove any explicit includes.");
+      if(disk.PendingAdditions.Count > 0)
+         reasons.Add($"Rider hasn't finished checking whether these files belong to the solution: {Paths(disk.PendingAdditions)}.");
+      if(disk.NeedsReload)
+         reasons.Add($"Run reload_projects on {(disk.AffectedProjects.Count > 0 ? Paths(disk.AffectedProjects) : "the affected projects")} before retrying.");
       return $"Refused: {_tool.Name} edits Rider's copy of files and saves it.\n" + string.Join("\n", reasons);
+
+      string Paths(IReadOnlyList<string> files) => string.Join(", ", files.Select(_solution.Root.Relative));
    }
 
    List<string> Notes(DiskReport disk, IReadOnlyList<string> requested, bool indexingAsTheWorkBegan, bool sourceGeneratorsBehind, bool modelBehind, SavedEdit saved)

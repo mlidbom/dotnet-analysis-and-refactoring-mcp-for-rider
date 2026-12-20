@@ -161,7 +161,8 @@ measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
 
 1. Suspects = files the call names (`FileArguments`) + files `DiskChanges` (a `FileSystemWatcher` over the
    work tree and project directories) saw change + files found stale earlier.
-2. Under a read lock, compare each suspect's document text with disk (line endings and BOM normalized).
+2. Under a read lock, check membership for all reported source paths. Compare document text with disk for the
+   first 500 watcher paths plus requested and stale files. Normalize line endings and the byte order mark.
 3. Stale documents without unsaved edits: `DocumentOperationsImpl.SynchronizeDocumentContentsWithStorage` on the
    main thread under the write lock (Rider's own reconcile: an external change, file marked reconciled).
 4. Files the watcher saw change whose change the project model hasn't registered, as it still has their old last
@@ -179,6 +180,19 @@ measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
    a rescan and then didn't pass a deletion on within the 10 s (`tests/live_deletion_under_load.py`). Closed files
    match at once after step 3; a tab open in an editor matches whenever the frontend reloads it. A file still stale
    after that wait is "settled": it is not waited on again until its disk time changes.
+7. Before editing, `ReadinessForAnEdit.CheckFiles` checks both ends of a move, even when a read already waited.
+   `DiskSyncState.AwaitingFirstCheck` retains watched additions missing under a sproj folder until Rider takes
+   them in or the sproj evaluates them. `DiskSyncState.Deleted` remembers deleted files Rider still lists.
+   `ProjectModelSync.Reload` requests the sprojs that contain the additions and those still listing the deletions,
+   including linked files. After loading and indexing, check again. Trust the evaluation for excluded additions.
+   If a deletion is still listed or the reload couldn't finish in time, refuse the edit and list the files
+   and sprojs for `reload_projects`. The search for unresolved usages can only see files Rider has.
+
+On 2026-12-20 the sandbox moved an implementation and a caller into a folder where MSBuild includes them at
+the next evaluation. After a read, a batch reported success changing only the interface. With the reload it
+changed all three. See `Serving.When_a_rename_follows_files_moved_on_disk`,
+`Serving.When_a_changed_source_file_is_excluded_by_its_project`, `Serving.When_Rider_keeps_a_file_moved_out_of_a_project`
+and `Serving.When_a_linked_compile_item_is_deleted_on_disk`.
 
 A linked `Compile` item can stay in its project after deletion. When its file is back on disk,
 `DiskSync` waits until Rider clears `IProjectFile.IsMissing` as well as checking the document's text.

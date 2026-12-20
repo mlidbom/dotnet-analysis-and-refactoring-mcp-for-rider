@@ -102,23 +102,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **Files deleted on disk that Rider's project model keeps fail the next edit's refactoring** (2026-12-20, from
-  rename-hosting, Cloyt). After a tool moved 94 files, the first `rename_symbol` batch spent 10 s in its disk sync and
-  was refused: "15 files … were deleted on disk, still in Rider's project model. Retry the edit." The retry, 37 s
-  later, went ahead: the disk sync had settled those files after its wait and didn't wait on them again. Three
-  batches' items then failed in ReSharper and were rolled back, 33 of them: "Cannot initialize buffer for closed
-  chameleon" in `FinderSearchDomainVisitor`, after "Document [… StandInSpecification.cs] does not exist on disk", and
-  an `ArgumentOutOfRangeException`. The backend log names about 20 such files, such as
-  `StartOfTheAssemblyOfSpecifications.cs`, 61 times. The caller's `reload_projects` on four of their files cleared it,
-  and the next batch of 41 passed. **Worse, some items that answered success had missed references** (the reporter,
-  by a Roslyn comparison): `IClaudeCodeHProcessTestDouble.GoesOnTo` → `AdvanceTo` reported 4 files, and
-  `ScenarioClaudeCodeHProcessTestDouble.GoesOnTo` stayed. Five more interface members missed implementations, and
-  `TypermediaApiSpecification.Ask` and four more missed uses in `When_waiting_to_reload_an_aigent.cs` and its partial.
-  Those files were presumably among the moved ones that Rider's model didn't yet hold at their new paths, and
-  `UsagesLeftBehind` searches only what Rider holds. To do: a deletion that Rider's project model keeps after the
-  disk sync's wait, or a new file in a project's folder that it doesn't yet hold, isn't settled for an edit. Reload the sprojs that list it, as `ProjectModelSync.Reload` does, and go on once
-  they're loaded. If that fails, refuse and name the files and `reload_projects`.
-
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
@@ -526,8 +509,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   then waits for the item to disappear. The sandbox specifications check the first `search_symbol`, `find_usages`
   and `get_file_errors` independently, including an unresolved reference in another project.
   [Deletion specifications](../tests/DotNetAnalysisAndRefactoringMcp.Specifications/Serving/When_a_file_declaring_a_type_is_deleted_on_disk.cs)
-  Rider keeps a deleted linked `Compile` item in its project. Calls that wait for its removal report the deletion
-  and refuse edits if the wait expires. Later calls can edit other files without a warning about the missing item.
+  Rider can keep a deleted linked `Compile` item. The first read warns. Since 2026-12-20 edits reload
+  the owning sprojs and refuse while Rider still lists the deletion, even on a retry.
   [Linked file specifications](../tests/DotNetAnalysisAndRefactoringMcp.Specifications/Serving/When_a_linked_compile_item_is_deleted_on_disk.cs)
   The headless host has no frontend to service that rescan. In the spike a tracker commit removed the symbol and
   reloading the owning project removed the remaining empty project item.

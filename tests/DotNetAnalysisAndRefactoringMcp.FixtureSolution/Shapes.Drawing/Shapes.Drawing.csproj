@@ -12,6 +12,13 @@
     <ProjectReference Include="..\Shapes\Shapes.csproj" />
   </ItemGroup>
 
+  <!-- The moved files join the sproj only at the next evaluation. A script in the same folder never joins it. -->
+  <ItemGroup>
+    <Compile Remove="AfterMove\**\*.cs" />
+    <Compile Include="AfterMove\Printer.cs" Condition="Exists('AfterMove\Printer.cs')" />
+    <Compile Include="AfterMove\Poster.cs" Condition="Exists('AfterMove\Poster.cs')" />
+  </ItemGroup>
+
   <!-- Built from tests/DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer and its .CodeFixes, and put here in each copy of
        the solution. -->
   <ItemGroup>

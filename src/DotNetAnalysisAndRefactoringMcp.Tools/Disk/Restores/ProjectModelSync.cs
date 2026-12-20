@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
@@ -95,7 +96,8 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
          if(now.SameAs(before)) return sample;
          var changed = await _read.Run(() => ChangedInputs.Since(before, now, _solution, _trackedFiles)).ConfigureAwait(false);
          if(!Ready || !inputs.StillCurrent(_host)) continue;
-         if(changed.Projects.Count > 0) await Reload(changed).ConfigureAwait(false);
+         if(changed.Projects.Count > 0 && !await Reload(changed.Projects, changed).ConfigureAwait(false))
+            throw new InvalidOperationException("Rider doesn't report project loads.");
          Current.Locked(it => it.Remember(_host, now));
          if(changed.Projects.Count == 0) return sample;
       }
@@ -110,24 +112,29 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
    Task Pause() => Task.Delay(50, _lifetime);
 
    /// <summary>
-   ///   Let Rider group its own reloads, including its two-second wait for further NuGet changes.
-   ///   Ask it directly only for sprojs it didn't start loading, as when a fresh restore had no
-   ///   previous tracker mark to compare with.
+   ///   With MSBuild or NuGet <paramref name="changes"/>, let Rider group its own reloads first.
+   ///   For membership changes that outlasted the disk sync's rescans, ask directly. In either case,
+   ///   only request sprojs that Rider hasn't started loading.
    /// </summary>
-   async Task Reload(ChangedInputs changes)
+   internal async Task<bool> Reload(IReadOnlyCollection<IProjectMark> projects, ChangedInputs? changes = null)
    {
+      if(projects.Count == 0) return true;
       using var watch = Lifetime.Define(_lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectModelSync");
       var observing = watch.Lifetime;
-      var load = new ProjectsLoad(changes.Projects);
-      if(!load.Observe(_host, observing)) throw new InvalidOperationException("Rider doesn't report project loads.");
+      var load = new ProjectsLoad(projects);
+      if(!load.Observe(_host, observing)) return false;
       var structure = _solution.ProjectsHostContainer().GetComponent<ISolutionStructureContainer>();
       await _solution.Locks.Tasks.StartNew(observing, Scheduling.MainGuard,
                                           () => load.IgnoreUnavailable(_host, structure, observing)).ConfigureAwait(false);
-      if(load.Done.IsCompleted) return;
+      if(load.Done.IsCompleted) return true;
 
-      Log.Verbose($"Rescanning {changes.Paths.Count} changed MSBuild or NuGet files for {changes.Projects.Count} projects.");
-      await _rescans.UntilAnswered(changes.Paths, _lifetime).ConfigureAwait(false);
-      var waitForTracker = TimeSpan.FromSeconds(changes.IncludesRestore ? 3 : 1);
+      var waitForTracker = TimeSpan.Zero;
+      if(changes != null)
+      {
+         Log.Verbose($"Rescanning {changes.Paths.Count} changed MSBuild or NuGet files for {projects.Count} projects.");
+         await _rescans.UntilAnswered(changes.Paths, _lifetime).ConfigureAwait(false);
+         waitForTracker = TimeSpan.FromSeconds(changes.IncludesRestore ? 3 : 1);
+      }
       var timer = Stopwatch.StartNew();
       while(!load.Done.IsCompleted && (timer.Elapsed < waitForTracker || !Ready)) await Pause().ConfigureAwait(false);
       if(!load.Done.IsCompleted)
@@ -141,6 +148,7 @@ sealed class ProjectModelSync(ISolution solution, Lifetime lifetime, Rescans res
 
       while(!load.Done.IsCompleted || !Ready || timer.Elapsed < _holdReload) await Pause().ConfigureAwait(false);
       await new Indexing(_solution).Done(_lifetime).ConfigureAwait(false);
+      return true;
    }
 
    sealed class Checks
