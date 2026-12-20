@@ -102,6 +102,19 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **`inspect_code` can return stale solution-wide results after a reload** (2026-12-20). In two full sandbox
+  runs, `Inspections.When_a_derived_type_calls_private_protected_methods_in_a_friend_assembly` hid the
+  friend grant from Rider's design-time build. `reload_projects` confirmed loading and indexing first
+  `Shapes.csproj`, then `Shapes.Web.csproj`. On `PictureFrame.cs`, `get_diagnostics` reported four errors,
+  `inspect_code` reported zero with solution-wide analysis, then `get_file_errors` reported three.
+  The grant was restored after all three calls.
+  In both failing runs the backend logged `SolutionAnalysisConfiguration.Completed` as true but no
+  `SOLUTION_ANALYSIS` pass on that file between the change and the answer. It ran `GLOBAL_WARNINGS`
+  on the file. In a passing full run and when run alone the file had a fresh `SOLUTION_ANALYSIS` pass
+  and `inspect_code` reported four errors. Why the reload sometimes misses the caller is still open.
+  Check how `InspectCodeTool.ExecuteAsync` can detect stale per-file results before relying on
+  `CollectInspectionResults.RunGlobalInspections`. Until then, check suspect files with `get_diagnostics`.
+
 - **A rename that hides an inherited protected member gets casts the compiler rejects** (2026-12-20, from
   rename-endpoints-aigents-pass-2, Cloyt). In `When_an_aigent_is_managed_through_the_typermedia_api.cs`, renaming
   `When_an_aigent_is_managed_through_the_typermedia_api.AigentsListed` to `ListAigents` hid the protected
