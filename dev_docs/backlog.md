@@ -110,8 +110,13 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   chameleon" in `FinderSearchDomainVisitor`, after "Document [… StandInSpecification.cs] does not exist on disk", and
   an `ArgumentOutOfRangeException`. The backend log names about 20 such files, such as
   `StartOfTheAssemblyOfSpecifications.cs`, 61 times. The caller's `reload_projects` on four of their files cleared it,
-  and the next batch of 41 passed. To do: a deletion that Rider's project model keeps after the disk sync's wait
-  isn't settled for an edit. Reload the sprojs that list it, as `ProjectModelSync.Reload` does, and go on once
+  and the next batch of 41 passed. **Worse, some items that answered success had missed references** (the reporter,
+  by a Roslyn comparison): `IClaudeCodeHProcessTestDouble.GoesOnTo` → `AdvanceTo` reported 4 files, and
+  `ScenarioClaudeCodeHProcessTestDouble.GoesOnTo` stayed. Five more interface members missed implementations, and
+  `TypermediaApiSpecification.Ask` and four more missed uses in `When_waiting_to_reload_an_aigent.cs` and its partial.
+  Those files were presumably among the moved ones that Rider's model didn't yet hold at their new paths, and
+  `UsagesLeftBehind` searches only what Rider holds. To do: a deletion that Rider's project model keeps after the
+  disk sync's wait, or a new file in a project's folder that it doesn't yet hold, isn't settled for an edit. Reload the sprojs that list it, as `ProjectModelSync.Reload` does, and go on once
   they're loaded. If that fails, refuse and name the files and `reload_projects`.
 
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
