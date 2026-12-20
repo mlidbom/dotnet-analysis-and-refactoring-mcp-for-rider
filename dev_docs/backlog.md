@@ -115,6 +115,17 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
 
 ## Known bugs
 
+- **A rename's file rename refused by a file Rider remembers from an earlier checkout** (2026-12-20, from
+  rename-cfprojs-rest, Cloyt). After a branch change and a cold reopen of the worktree, a batch renamed
+  `WindowsFacilities.LongPaths.FolderOfThisProgram` to `ProgramDirectory`. Rider then refused to rename its file: "Can't
+  move file or folder: Destination file …/LongPaths/ProgramDirectory.cs already exists". The file wasn't on disk, and git
+  tracked only the source. The checkout at that path before the branch change, closed in Royder about 55 minutes
+  earlier, had `ProgramDirectory.cs`. So the private Rider's persistent file system cache still listed it: IntelliJ
+  checks the destination in its cache, not on disk. The answer's warning was accurate, and the caller finished with
+  `git mv`. To do: before an edit that renames or moves files, ask the frontend to rescan each destination's folder
+  (`Disk/Rescans.cs`) and wait for the answer. Where Rider still refuses a destination that disk doesn't have, move
+  the file as `FileMoves` does and wait for the project model to take it in.
+
 - **The private Rider's plugin uses one internal API, so `Build.ps1 -Verify` fails** (2026-12-20, from
   royder-late-answers-and-failed-opens). `experiments/RemoteCloseWorktree`'s `ModalDialogs` implements
   `AppLifecycleListener.appStarted`, which IntelliJ marks internal. The Plugin Verifier answers "Compatible. 1 usage
