@@ -59,10 +59,12 @@ sealed class FaultsForSpecifications
    /// </summary>
    public const string FailTheSaveKey = "dev.magnus.royder/failTheSave";
 
+   const string ErrorCheckSecondsKey = "dev.magnus.royder/errorCheckSeconds";
+
    static readonly bool Allowed = Environment.GetEnvironmentVariable(AllowedVariable) == "allowed";
 
    FaultsForSpecifications(TimeSpan holdTheMainThread, TimeSpan holdTheModuleReferences, TimeSpan holdRescanAnswers,
-                           TimeSpan holdReload, TimeSpan? checkTimeout, TimeSpan timeout, bool failTheSave, bool missingTrackerMethod)
+                           TimeSpan holdReload, TimeSpan? checkTimeout, TimeSpan timeout, bool failTheSave, bool missingTrackerMethod, TimeSpan? errorCheckBudget)
    {
       HoldTheMainThread = holdTheMainThread;
       HoldTheModuleReferences = holdTheModuleReferences;
@@ -72,6 +74,7 @@ sealed class FaultsForSpecifications
       Timeout = timeout;
       FailTheSave = failTheSave;
       MissingTrackerMethod = missingTrackerMethod;
+      ErrorCheckBudget = errorCheckBudget;
    }
 
    /// <summary>How long Rider's main thread is held as the call's work begins there: none, but for a specification's call.</summary>
@@ -98,6 +101,8 @@ sealed class FaultsForSpecifications
    /// <summary>Whether <see cref="Disk.Restores.TrackedFileContent"/> should try to bind a missing comparison.</summary>
    public bool MissingTrackerMethod { get; }
 
+   public TimeSpan? ErrorCheckBudget { get; }
+
    /// <summary>The faults the params of a <c>tools/call</c> ask for in their <c>_meta</c>, if this Rider allows them; else none.</summary>
    public static FaultsForSpecifications Of(JObject callParameters) =>
       new(Allowed ? Seconds(callParameters, HoldKey) ?? TimeSpan.Zero : TimeSpan.Zero,
@@ -107,7 +112,8 @@ sealed class FaultsForSpecifications
           Allowed ? Seconds(callParameters, CheckTimeoutKey) : null,
           (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds),
           Enabled(callParameters, FailTheSaveKey),
-          Enabled(callParameters, MissingTrackerMethodKey));
+          Enabled(callParameters, MissingTrackerMethodKey),
+          Allowed ? Seconds(callParameters, ErrorCheckSecondsKey) : null);
 
    static bool Enabled(JObject callParameters, string key) =>
       Allowed && callParameters?["_meta"]?[key] is { Type: JTokenType.Boolean } value && value.Value<bool>();

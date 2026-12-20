@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
+using DotNetAnalysisAndRefactoringMcp.FileErrors;
 using DotNetAnalysisAndRefactoringMcp.Threading;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 using DotNetAnalysisAndRefactoringMcp.Tools;
@@ -62,6 +63,10 @@ public sealed class McpToolExecution
    /// <summary>This call's requests to Rider's frontend, including the disk sync's and any retries before an edit.</summary>
    internal Rescans Rescans { get; }
 
+   internal ErrorsOfEdit ErrorCheck { get; set; }
+
+   T Run<T>(Func<T> work) => ErrorCheck is {} check ? check.During(work) : work();
+
    /// <summary>
    ///   How long the caller still waits for the answer (<see cref="CallersDeadline"/>): work that would go on longer, such
    ///   as an inspection of many files, stops before then and answers what it has.
@@ -92,7 +97,7 @@ public sealed class McpToolExecution
                                          {
                                             BeginOnTheMainThread();
                                             _solution.GetPsiServices().Files.CommitAllDocuments();
-                                            return work();
+                                            return Run(work);
                                          });
 
    /// <summary>
@@ -101,28 +106,17 @@ public sealed class McpToolExecution
    ///   such as ReSharper's code cleanup.
    /// </summary>
    public Task<T> UnderTheWriteLock<T>(string tool, bool inItsOwnTransactions, Func<T> work) =>
-      _locks.ExecuteOrQueueReadLockAsync(Lifetime,
-                                         $"DotNetAnalysisAndRefactoringMcp.{tool}",
-                                         () =>
-                                         {
-                                            var result = default(T);
-                                            _locks.ExecuteWithWriteLock(() =>
-                                            {
-                                               BeginOnTheMainThread();
-                                               var psiServices = _solution.GetPsiServices();
-                                               psiServices.Files.CommitAllDocuments();
-                                               if(inItsOwnTransactions)
-                                               {
-                                                  result = work();
-                                                  return;
-                                               }
-
-                                               using var transaction = PsiTransactionCookie.CreateAutoCommitCookieWithCachesUpdate(psiServices, $"DotNetAnalysisAndRefactoringMcp.{tool}");
-                                               result = work();
-                                            });
-
-                                            return result;
-                                         });
+      OnMainThread(tool, () =>
+      {
+         var result = default(T);
+         _locks.ExecuteWithWriteLock(() =>
+         {
+            using var transaction = inItsOwnTransactions ? null :
+               PsiTransactionCookie.CreateAutoCommitCookieWithCachesUpdate(_solution.GetPsiServices(), $"DotNetAnalysisAndRefactoringMcp.{tool}");
+            result = work();
+         });
+         return result;
+      });
 
    /// <remarks>
    ///   Prepare may be retried. The SDK reruns it if another write invalidates its main-thread continuation.
@@ -147,7 +141,7 @@ public sealed class McpToolExecution
       scope.MainReadAction(() =>
       {
          BeginOnTheMainThread();
-         return work();
+         return Run(work);
       });
 
    /// <summary>

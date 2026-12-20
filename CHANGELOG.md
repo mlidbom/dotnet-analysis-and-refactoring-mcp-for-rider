@@ -11,6 +11,10 @@ plugin is a fork of.
 
 ### Added
 
+- Edits warn about new syntax, resolve and access errors that Rider finds in the changed files.
+  The check lists up to ten locations, warns when it runs out of time, and runs for each
+  rename in a batch. JSON answers include the warnings in `notes`.
+
 - `rename_symbol` accepts up to 100 `renames` per call. Give each symbol or position as it was before the first edit.
   The answer reports each rename, preview or refusal in order, including the files it changed. Each edit uses the
   same disk synchronization and save as a single rename. A batch starts renames until 15 seconds before the caller's deadline,

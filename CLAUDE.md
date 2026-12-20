@@ -281,7 +281,7 @@ it reverted a file the agent had just restored. `tests/live_disk_sync.py` checks
 serves (`SwappableTools.FirstFolder`): `%LOCALAPPDATA%\Royder\calls` for the everyday Riders and the standalone
 primary's private Rider, `%LOCALAPPDATA%\Royder\sandbox\calls` for the sandbox and its peer. A record has
 the time the call began, the solution, the tool, how many files the arguments named, the total time and each step's
-in milliseconds (`expand`, `diskSync`, `indexing`, `moduleReferences`, `work`, `save`, `fileMoves`, those the call ran;
+in milliseconds (`expand`, `diskSync`, `indexing`, `moduleReferences`, `work`, `errorCheck` within `work`, `save`, `fileMoves`, those the call ran;
 see `ToolCallStep`), and whether it
 answered with an error: an object with an `error`, or a throw, the timeout included. Each edit of a batch
 (`IMcpEditBatchTool`) runs as a call of its own and has a record of its own, with `batch`, the batch's `id`, and `edit`,
@@ -748,6 +748,28 @@ even where the tuples in `new[]` disagree and the common type drops it. Keeping 
 CS8123, an ignored tuple label. `Refactoring.When_renaming_a_field_that_names_tuple_elements` checks
 this alongside a generic call where the old label is needed.
 
+### New errors in edited files
+
+`FileErrors.SourceErrors` is the PSI walk shared with `get_file_errors`. It includes syntax,
+resolve and access errors, a protected call through a cast of `this` among them. It cannot
+replace a build. Warnings such as ignored tuple labels are outside its scope.
+
+`FileErrors.ErrorsOfEdit` listens for the first physical tree or document change on Rider's
+main thread. A Roslyn fix can edit the document directly. Commit the documents before reading
+the resulting trees, or the check still sees the old code. Compare errors by message and node
+text, counting repeats separately so line shifts alone don't count. An identical error removed
+in one place and introduced in another in the same file can cancel out. Report up to ten
+new errors by file, line and column. The one-second budget counts the checks before and after
+the edit together, checked between files and tree nodes. Each batch item has its own check.
+An interrupted check warns that results may be missing. Object answers keep warnings in
+`notes`. See `Refactoring.When_an_edit_introduces_errors` and
+`Refactoring.When_a_batch_leaves_an_unresolved_call`.
+
+On 2026-12-20 the sandbox ran `Refactoring.When_a_batch_renames_a_field_used_across_partial_files`.
+The 43 edits took 9,739.3 ms over two calls (42 and one retry). The `errorCheck` step inside
+`work` took 291.3 ms in total, 6.3 ms median, 7.4 ms at the 90th percentile and 15.1 ms maximum.
+These are main-thread checks measured in the sandbox's `calls.jsonl`, rounded to 0.1 ms per item.
+
 ### Unresolved usages after a rename
 
 `UsagesLeftBehind` checks the old sname in the committed code after the rename, or the original code for a
@@ -880,6 +902,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     CallScope.cs                       # The code followed: the solution's, narrowed to namespaces, widened to assemblies
     CallsNotShown.cs                   # The calls left out, by assembly, for the answer's last line
   TypeHierarchies/                     # get_type_hierarchy's trees: Supertypes, Subtypes; TypeHierarchy writes the outline
+  FileErrors/                          # SourceErrors collects a FileReport for get_file_errors and ErrorsOfEdit
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
     IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files

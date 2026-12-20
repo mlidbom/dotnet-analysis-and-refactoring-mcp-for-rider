@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
+using DotNetAnalysisAndRefactoringMcp.FileErrors;
 using DotNetAnalysisAndRefactoringMcp.Serving;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
 using DotNetAnalysisAndRefactoringMcp.Tools.Json;
@@ -201,12 +202,25 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.RescanDestinations(destinations, arguments)).ConfigureAwait(false);
 
       var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
-      var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
+      var check = saves ? new ErrorsOfEdit(_solution.Solution, _faults.ErrorCheckBudget) : null;
+      object result;
+      execution.ErrorCheck = check;
+      try
+      {
+         result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
+      }
+      finally
+      {
+         execution.ErrorCheck = null;
+         if(check != null) record.Took(ToolCallStep.ErrorCheck, check.Elapsed);
+      }
       var pending = result as EditWithFileMoves;
       var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record, pending).ConfigureAwait(false);
       batchItem?.AfterSave(saved);
 
-      return WithNotes(pending?.Answer() ?? result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved)], JsonFormat.IsAskedFor(arguments));
+      var notes = Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved);
+      if(check != null) notes.AddRange(check.Warnings(_solution.Root, pending?.Moves ?? (_tool as IMcpFileMovingTool)?.FileMoves));
+      return WithNotes(pending?.Answer() ?? result, [.. moved, .. notes], JsonFormat.IsAskedFor(arguments) || saves);
    }
 
    /// <summary>
