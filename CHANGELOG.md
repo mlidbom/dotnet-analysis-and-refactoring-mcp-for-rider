@@ -85,6 +85,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` allows two sibling C# lambdas in one expression to use the same parameter sname.
+  A duplicate within one lambda still refuses the rename.
+
 - `rename_symbol` updates the uses of C# range variables in later query clauses. It previously changed
   only the declaration in `from`, `let`, `join` and `into`.
 

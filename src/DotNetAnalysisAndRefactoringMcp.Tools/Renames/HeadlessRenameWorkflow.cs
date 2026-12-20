@@ -96,7 +96,7 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
    }
 
    /// <summary>The conflicts <see cref="RenameTheCode"/> found, read now: inside its transaction, before a rollback.</summary>
-   public RenameConflicts ReadTheConflicts() => new(_driver);
+   public RenameConflicts ReadTheConflicts() => new(_driver, DataModel.InitialDeclaredElement);
 
    /// <summary>
    ///   The rest of Rider's Rename, once its PSI transaction is committed (<see cref="RenameWorkflow.PostExecute"/>):

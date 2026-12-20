@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.ReSharper.Feature.Services.Refactorings;
 using JetBrains.ReSharper.Feature.Services.Refactorings.Conflicts;
+using JetBrains.ReSharper.Psi;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
@@ -23,11 +24,12 @@ sealed class RenameConflicts
    ///   The conflicts <paramref name="driver"/> collected, each read once: what ReSharper fails to read of one counts
    ///   once in <see cref="UnreadableLine"/>.
    /// </summary>
-   public RenameConflicts(RefactoringDriverWithConflicts driver)
+   public RenameConflicts(RefactoringDriverWithConflicts driver, IDeclaredElement? renamed = null)
    {
       var lines = new List<string>();
       foreach(var conflict in driver.Conflicts.Where(it => it != null))
       {
+         if(SiblingLambdaParameters.CanShareTheName(renamed, conflict)) continue;
          var isValid = _unreadable.Read(() => "whether a conflict is valid", () => (bool?)conflict.IsValid);
          lines.Add(LineOf(conflict, isValid));
          HasAnError |= conflict.Severity == ConflictSeverity.Error && isValid != false;

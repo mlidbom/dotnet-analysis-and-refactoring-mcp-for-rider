@@ -686,6 +686,10 @@ follows each source root down to sibling implementations and reports compiled me
 searches for all their usages and checks their conflicts in one transaction. The answer lists the members
 and identifies the compiled ones that keep their parameter snames.
 
+For lambda parameters, `Renames.SiblingLambdaParameters` checks the declaration that a duplicate parameter
+conflict points to. ReSharper reports a conflict between sibling lambdas in a chain or in a single call.
+Ignore it only for two disjoint C# lambdas. A duplicate in the same parameter list remains an error.
+
 ### C# range variables in queries
 
 Rider uses an inline rename. Its search and the headless workflow's search both found all six uses of a
@@ -832,6 +836,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
     ParameterHierarchy.cs              # The parameter at one position across members and the compiled members that keep it
+    SiblingLambdaParameters.cs         # Duplicate parameter conflicts between lambdas with disjoint scopes
     QueryRangeVariableUsages.cs        # Usages that resolve to generated query parameters and anonymous type properties
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
