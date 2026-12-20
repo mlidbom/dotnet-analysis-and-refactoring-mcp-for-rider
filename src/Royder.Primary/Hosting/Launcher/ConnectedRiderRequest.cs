@@ -38,7 +38,7 @@ public static class ConnectedRiderRequest
       using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false);
       var tag = response.Headers.ETag;
       var message = "";
-      if(!response.IsSuccessStatusCode && response.Content.Headers.ContentType?.MediaType == "text/plain")
+      if(response.Content.Headers.ContentType?.MediaType == "text/plain")
       {
          using var reader = new System.IO.StreamReader(await response.Content.ReadAsStreamAsync().ConfigureAwait(false));
          var buffer = new char[1024];

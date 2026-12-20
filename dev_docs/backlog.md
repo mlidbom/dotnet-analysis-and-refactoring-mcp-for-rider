@@ -115,16 +115,6 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
 
 ## Known bugs
 
-- **A failed open leaves the private Rider a project that nothing can close** (2026-12-20). Opening
-  `C:\Dev\Cloyt\Cloyt.slnx` in the private Rider, for `get_diagnostics`, ran past its 4 minutes at 01:58:57: "The
-  project failed to open and cleanup also failed … The private JVM still has a project at … with no confirmed
-  backend identity". Its backend, process 14460 at 1.8 GB, went on running. `SharedRiderHost.CloseAsync` refuses to
-  close a project whose backend it can't identify: `RiderBackendCluster.BackendOf` never answered, so no
-  `OpenIdentity` was written. The worktree's maintenance retried every 4 s, 141 times by 02:09, and `close_worktree`
-  answered the same error. Only ending the whole private Rider frees it, and every other worktree's backend with it.
-  To do: identify the backend of a failed open another way and close it, for example as the one live backend no
-  registered solution has, or by asking the JVM's plugin, and back off the maintenance's retries.
-
 - **`get_diagnostics` reports `private protected` members used from a friend assembly as inaccessible** (2026-12-18,
   from create-pow-gets-better UI). `Cloyt.InstallationsOnTheDoubles.Testing`'s `TypermediaApiSpecification` declares
   `TheFprojOf` and `Post<TAnswer>` `private protected`, and grants `InternalsVisibleTo` to `Cloyt.Specifications` in its

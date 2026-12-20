@@ -80,6 +80,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- The standalone primary can close a worktree whose backend never answered during opening, leaving other
+  worktrees running. Automatic retries of a failed close wait progressively longer and log the same failure once.
+
 - The standalone primary now gives the path to the complete answer when a late rename batch exceeds
   1,500 characters. This keeps the arguments to retry every rename that ran out of time.
 

@@ -1,12 +1,14 @@
 """Exercise the installed primary, two disposable Git worktrees and one private Rider JVM on Windows."""
 import argparse
 import concurrent.futures
+from contextlib import ExitStack
 import hashlib
 import http.client
 import json
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -71,7 +73,7 @@ def everyday_settings(appdata, rider):
 
 
 def verify(args):
-    lab = Path(tempfile.mkdtemp(prefix="royder-on-demand-"))
+    lab = Path(tempfile.mkdtemp(prefix="royder-"))
     repo, first, second = [lab / name for name in ("repository", "first", "second")]
     if args.main_checkout:
         first = repo
@@ -103,7 +105,7 @@ def verify(args):
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
         '<ItemGroup><Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll;'
         '$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false"/></ItemGroup></Project>')
-    command("dotnet", "build", analyzer / "Fixture.csproj", "-c", "Release", "-maxCpuCount:8", "--disable-build-servers", "-p:NuGetAudit=false")
+    command("dotnet", "build", "-maxCpuCount:8", "-lowPriority", analyzer / "Fixture.csproj", "-c", "Release", "--disable-build-servers", "-p:NuGetAudit=false")
     shutil.copyfile(analyzer / "bin/Release/net10.0/Fixture.dll", repo / "Fixture.dll")
     (repo / PROJECT).write_text(
         '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>'
@@ -205,6 +207,42 @@ def verify(args):
         assert text.startswith("Closed") or text.startswith("Nothing to close"), text
         assert backend is None or not alive(backend), f"close_worktree answered {text!r} while backend {backend} still ran"
         return text
+
+    def failed_open():
+        # Leave the first worktree serving. Reopen the second after a successful close so its old receipt
+        # cannot stand in for the new backend. This time there is no port for the new MCP server.
+        generated(first)
+        generated(second)
+        solution = second / SOLUTION
+        assert closed(solution).startswith("Closed")
+        run, jvm = generation()
+
+        def backend_pids():
+            state = json.loads((run / "state.json").read_text(encoding="utf-8-sig"))
+            return {it["pid"] for it in state["members"] if it["name"] == "Rider.BackendHost"}
+
+        siblings = backend_pids()
+        assert len(siblings) == 1, siblings
+        key = hashlib.sha256(str(solution).upper().encode()).hexdigest().upper()
+        with ExitStack() as ports, concurrent.futures.ThreadPoolExecutor(1) as pool:
+            for port in range(args.backend_port + 2, args.backend_port + 10):
+                reserved = ports.enter_context(socket.socket())
+                reserved.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                reserved.bind(("127.0.0.1", port))
+            opening = pool.submit(request, "tools/call", dict(name="warm_worktree", arguments=dict(solutionPath=str(solution))))
+            wait_until(lambda: (run / f"project-{key}.etag").exists(), 90, "the JVM to open the second solution")
+            failed, = wait_until(lambda: backend_pids() - siblings, 60, "the second backend to start")
+            assert not (run / f"opened-{key}.json").exists()
+            # Cancel the same wait the four-minute open deadline cancels.
+            assert closed(solution).startswith("Closed")
+            assert opening.result()["isError"], "A backend without a port answered the warm-up"
+            receipt = json.loads((run / f"closing-{key}.json").read_text(encoding="utf-8-sig"))
+            assert receipt["Process"]["Pid"] == failed and not alive(failed), receipt
+            assert backend_pids() == siblings and generation() == (run, jvm)
+            generated(first)
+        generated(second)
+        assert generation() == (run, jvm)
+        print("PASS: the failed open released only its own backend and the same JVM reopened the solution", flush=True)
 
     environment = None
     if args.check_timeout or args.check_close_during_call or args.check_dialog:
@@ -347,6 +385,9 @@ def verify(args):
         (late / "Late.cs").write_text("namespace Lates;\npublic class Late;\n")
         trusted = request("tools/call", dict(name="get_diagnostics", arguments=dict(filePath=str(late / "Late.cs"))))
         assert trusted.get("isError") and f"Worktree '{late}' contains" in trusted["content"][0]["text"], trusted
+        if args.check_failed_open:
+            failed_open()
+            return lab
         if args.check_solution_choice:
             # Until 2026-11-27 the primary refused a file of a work tree with several solutions in one folder, as Compze
             # has twenty: by where the file lies, every one of them fit as well.
@@ -628,6 +669,7 @@ if __name__ == "__main__":
     parser.add_argument("--catalog", type=Path, help="Previously captured catalog for this exact package build")
     parser.add_argument("--check-replacement", action="store_true", help="Immediately reuse an externally removed worktree path")
     parser.add_argument("--check-idle", action="store_true", help="Wait for the final idle solution and JVM to stop")
+    parser.add_argument("--check-failed-open", action="store_true", help="Close a solution whose backend never serves, with another still open")
     parser.add_argument("--check-dialog", action="store_true", help="Verify a modal save prompt returns Cancel, then recover from unanswered rescans")
     parser.add_argument("--check-timeout", action="store_true", help="Verify a timed-out cold edit never executes, and an edit still being applied past its timeout ends with the private Rider")
     parser.add_argument("--check-solution-choice", action="store_true", help="Verify which of several solutions in one folder is opened for a file: by its project, or as the repository names")

@@ -38,9 +38,9 @@ internal sealed class RiderSupervisor(SharedRiderSettings settings)
       return new { pid = self.Id, started = self.StartTime.ToUniversalTime().Ticks };
    }
 
-   sealed record Reply(bool Ok, int? Status, string? Error);
+   internal sealed record Reply(bool Ok, int? Status, int? BackendPid, string? Error);
 
-   public async Task<string> Command(string operation, string? solution, string? generation, CancellationToken cancellation)
+   public async Task<Reply> Command(string operation, string? solution, string? generation, CancellationToken cancellation)
    {
       cancellation.ThrowIfCancellationRequested();
       var script = Path.Combine(settings.AssetsDirectory, "launcher", "ManagedRider.ps1");
@@ -82,7 +82,7 @@ internal sealed class RiderSupervisor(SharedRiderSettings settings)
          if(!File.Exists(resultFile)) throw new InvalidOperationException($"The {operation} launcher exited without a result (exit {process.ExitCode}).");
          var reply = Read<Reply>(resultFile);
          if(!reply.Ok || process.ExitCode != 0) throw new InvalidOperationException($"Private Rider {operation} failed: {reply.Error}");
-         return reply.Status?.ToString(CultureInfo.InvariantCulture) ?? "";
+         return reply;
       }
       finally
       {

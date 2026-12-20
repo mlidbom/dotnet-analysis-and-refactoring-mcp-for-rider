@@ -62,6 +62,11 @@ desktop cluster uses port 23761 on this machine. The plugin alone uses its defau
   no call in flight. The launcher starts the private Rider only while its owning primary holds the base port. Until
   2026-12-07 a backend held it and relayed every call: closing its worktree cut the calls it relayed, an edit that
   landed among them.
+- If an open fails before the backend ever answers, `SharedRiderHost.BackendOfFailedOpen` asks the private
+  Rider's JVM for the process of that exact open instance. A PID confirmed against the supervisor's live
+  job members lets the primary wait for its workers after the usual close with the original ETag.
+  `verify_on_demand.py --check-failed-open` exercises this with every remaining MCP port occupied.
+  `ManagedWorktree.CloseFailure` delays automatic retries of failed closes, up to five minutes.
 
 Component breakdown:
 

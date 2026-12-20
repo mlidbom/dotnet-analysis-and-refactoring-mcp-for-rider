@@ -8,6 +8,8 @@ import com.intellij.openapi.project.ProjectManager;
 import com.intellij.openapi.vfs.LocalFileSystem;
 import com.jetbrains.rider.projectView.SolutionManager;
 import com.jetbrains.rider.projectView.solutionFileTypes.SolutionFileTypesHelper;
+import com.jetbrains.rider.protocol.IProtocolHostWithBackend;
+import com.jetbrains.rider.protocol.ProtocolKeys;
 import com.jetbrains.rider.services.security.TrustedSolutionManager;
 import com.jetbrains.rider.services.security.TrustedSolutionStore;
 import kotlin.coroutines.EmptyCoroutineContext;
@@ -45,7 +47,7 @@ public final class OpenWorktreeService extends ManagedWorktreeService {
             var registered = OpenProjectInstance.of(matches.get(0));
             if (openId != null && (registered == null || !openId.equals(registered.openId())))
                return new WorktreeReply(PRECONDITION_FAILED, "This project was not registered by the requested open");
-            return new WorktreeReply(OK, "", registered == null ? null : registered.etag());
+            return new WorktreeReply(OK, backendPid(matches.get(0)), registered == null ? null : registered.etag());
          });
       }
       if (route.equals("/api/" + getServiceName() + "/private")) {
@@ -59,6 +61,15 @@ public final class OpenWorktreeService extends ManagedWorktreeService {
          task -> ApplicationManager.getApplication().executeOnPooledThread(task)));
       result.whenComplete((answer, error) -> opening.remove(solution, result));
       return result;
+   }
+
+   /** The live backend of this exact project, even when it never started its MCP server. */
+   private static String backendPid(Project project) {
+      var host = project.getUserData(ProtocolKeys.Companion.getProtocolHostKey());
+      if (!(host instanceof IProtocolHostWithBackend backend)) return "";
+      var handler = backend.getResharperProcess().getResharperProcessHandler();
+      if (handler == null || !handler.getProcess().isAlive()) return "";
+      return Long.toString(handler.getProcess().pid());
    }
 
    /** Runs on the pool. Only project matching, registration and the update to Rider's trust store require EDT work. */

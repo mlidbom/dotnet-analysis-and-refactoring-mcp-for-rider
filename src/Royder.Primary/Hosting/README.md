@@ -48,8 +48,10 @@ Roslyn working directory. [Launcher behavior](Launcher/README.md)
   primary can adopt it. Before sending the bearer, the launcher opens a loopback TCP socket to the announced
   IntelliJ built-in HTTP port, verifies the connected peer's PID and JVM creation time, and sends the request
   on that exact connection. Its client disables proxies and redirects.
-- Close records the target incarnation before dispatch. A backend identity requires current job membership,
-  PID/creation time and the exact solution-open entry from that backend's own Rider log. The supervisor records
+- Close records the target incarnation before dispatch. A backend identifies its solution through `internal/status`.
+  When an open fails before that answer, `SharedRiderHost.BackendOfFailedOpen` asks the JVM for the PID of the
+  backend of the exact open instance. It must match one live backend of the job by PID and creation time across
+  the request and cannot be serving another solution. The supervisor records
   parent PIDs as it observes members. After close the adapter requires fresh job membership, waits for the
   backend and its descendants to disappear and reports any surviving or unaccounted identities. A successful
   HTTP close alone does not release the worktree for removal. The managed JVM starts with no project.

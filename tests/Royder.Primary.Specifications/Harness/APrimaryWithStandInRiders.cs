@@ -1,10 +1,12 @@
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Newtonsoft.Json.Linq;
 using Royder.Primary.Hosting;
 using Royder.Primary.Specifications.Harness.StandIns;
 using Royder.Primary.Transport;
+using Royder.Primary.Worktrees;
 using Xunit;
 
 namespace Royder.Primary.Specifications.Harness;
@@ -65,6 +67,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
    private protected GitRepositories Repositories { get; private set; } = null!;
    private protected StandInDesktopRider DesktopRiders { get; }
    private protected StandInPrivateRider PrivateRider { get; }
+   private protected WorktreeWarnings Warnings { get; } = new();
 
    /// <summary>The time of day the primary goes by, which a specification can move ahead.</summary>
    private protected MovableClock Clock { get; } = new();
@@ -93,6 +96,7 @@ public abstract class APrimaryWithStandInRiders : IAsyncLifetime
       var primary = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings { DisableDefaults = true });
       primary.Services.AddPrimary(PrimarySettings.Read(SettingsFile), _http);
       primary.Services.AddSingleton<IPrivateRider>(PrivateRider);
+      primary.Services.AddSingleton<ILogger<ManagedWorktrees>>(Warnings);
       primary.Services.AddSingleton<TimeProvider>(Clock);
       primary.Services.AddSingleton(PreviousPrimary.None);
       _primary = primary.Build();
