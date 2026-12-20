@@ -1,5 +1,6 @@
 #nullable enable
 using System.IO;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
@@ -13,22 +14,24 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 /// </remarks>
 sealed class FileNotRenamed
 {
-   readonly RenamedFile _planned;
+   public RenamedFile Planned { get; }
+   public FileMove? Retry { get; }
 
    /// <summary>Rider's reason for refusing it, the last time it was asked to.</summary>
    readonly string _reason;
 
    public FileNotRenamed(RenamedFile planned, string reason)
    {
-      _planned = planned;
+      Planned = planned;
+      if(!planned.DestinationExists && planned.StillHasItsOldName)
+         Retry = new FileMove(planned.From, planned.To);
       _reason = reason;
    }
 
-   /// <summary>
-   ///   Its line in an answer, saying what to do about it:
-   ///   <c>WARNING: Rider didn't rename Shapes\Circle.cs to Disk.cs (...). The code is renamed: rename the file with git mv.</c>
-   /// </summary>
+   /// <summary>What the caller should check before renaming the file by hand.</summary>
    public string LineIn(SolutionRoot root) =>
-      $"WARNING: Rider didn't rename {root.Relative(_planned.From)} to {Path.GetFileName(_planned.To)} ({_reason}). "
-    + "The code is renamed: rename the file with git mv.";
+      $"WARNING: Rider didn't rename {root.Relative(Planned.From)} to {Path.GetFileName(Planned.To)} ({_reason}). "
+    + (Retry?.Refusal is {} reason ? $"Royder didn't move it on disk because {reason}. Check both paths."
+       : Planned.DestinationExists ? "The code is renamed. Check the existing destination before renaming the file."
+       : "Check the saved code and both paths before renaming the file with git mv.");
 }

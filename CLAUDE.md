@@ -245,6 +245,18 @@ A tool that moves files (`IMcpFileMovingTool`, such as `move_type_to_namespace`)
 (`Disk/FileMoves.cs`), as `git mv` would, and waits until Rider's project model has them where they went. Not through
 the project model: a file it moved into a folder new to an SDK-style project became a `<Link>` in the project file.
 
+Before a type rename or a move to another namespace, `ReadinessForAnEdit.RescanDestinations` waits for the frontend to
+answer a rescan of the destination folders. The answer only acknowledges the request. Rider may still refuse a file
+rename because a previous checkout had a file there. On 2026-12-20 the sandbox reproduced the refusal by deleting
+the destination after disk sync while the backend's main thread was held.
+
+When Rider's retries fail and the path is free, `Renames.FilesNamedAfterTheRenamedTypes` leaves the move to
+`Disk.FileMoves` after the save. `SavedEdit.VerifiedTextOf` checks the source still holds the saved edit.
+The move never overwrites a file. The wait checks the text at the destination in Rider, since the model can
+already contain a file at that path. The answer and later batch items follow each successful move. An occupied
+destination still earns a warning if the caller applied the rename despite conflicts.
+See `Refactoring.When_a_type_rename_targets_a_file_Rider_has_seen`.
+
 **Never change a document's text from the backend** (`DocumentBindingUtil.SyncDocumentsWithFiles`, `ChangeDocument`):
 it is an in-memory edit, the document counts as unsaved, and Rider's autosave later writes it over disk. Observed:
 it reverted a file the agent had just restored. `tests/live_disk_sync.py` checks for this.
@@ -846,6 +858,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)
     IMcpMainThreadTool.cs              # Marker: main thread, read lock, as Rider runs a refactoring
     IMcpEditTool.cs                    # Markers: edits source files (stale guard); a batch of edits; expands arguments
+    EditWithFileMoves.cs               # An edit whose answer depends on the files moved after the save
     IMcpAsyncTool.cs                   # Read phase, then mutation phase, no lock held in between
     IMcpAlwaysLoadedTool.cs            # Marker: Claude Code loads the tool at a session's start (_meta anthropic/alwaysLoad)
     EditTransaction.cs                 # An edit tool's PSI transaction: committed, or rolled back and its files parsed anew

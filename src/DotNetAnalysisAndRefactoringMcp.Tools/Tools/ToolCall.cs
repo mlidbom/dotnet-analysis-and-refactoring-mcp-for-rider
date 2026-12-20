@@ -151,7 +151,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    {
       var record = batch.OfItsNextEdit();
       return record.Records(() => RunInSyncWithDisk(edit.Arguments, execution, record, readiness, savesTheEdit: true,
-                                                    work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit.AfterSave));
+                                                    work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit));
    }
 
    /// <summary>
@@ -162,7 +162,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    ///   step.
    /// </summary>
    async Task<object> RunInSyncWithDisk(JObject given, McpToolExecution execution, ToolCallRecord record, ReadinessForAnEdit readiness, bool savesTheEdit,
-                                        Func<JObject, Task<object>> work, Action<SavedEdit> afterSave = null)
+                                        Func<JObject, Task<object>> work, IBatchedEdit batchItem = null)
    {
       var lifetime = execution.Lifetime;
       // Files the caller named, not the ones an expansion added: only those deserve a note of their own.
@@ -198,12 +198,16 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          await record.TimedAsync(ToolCallStep.ModuleReferences, () => readiness.UntilTheModuleReferencesAreComputed(arguments, edits)).ConfigureAwait(false);
 
       var saves = savesTheEdit && edits;
+      if(saves && (batchItem ?? _tool as IFileDestinations) is {} destinations)
+         await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.RescanDestinations(destinations, arguments)).ConfigureAwait(false);
+
       var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
       var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
-      var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record).ConfigureAwait(false);
-      afterSave?.Invoke(saved);
+      var pending = result as EditWithFileMoves;
+      var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record, pending).ConfigureAwait(false);
+      batchItem?.AfterSave(saved);
 
-      return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved)], JsonFormat.IsAskedFor(arguments));
+      return WithNotes(pending?.Answer() ?? result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved)], JsonFormat.IsAskedFor(arguments));
    }
 
    /// <summary>
@@ -212,20 +216,20 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    ///   <see cref="SavedEdit.Failure"/>, which the answer warns of, with the edit's result: as the tool's error, it would
    ///   tell the agent that the edit failed.
    /// </summary>
-   async Task<(SavedEdit Saved, List<string> Moved)> SavedAndMoved(DocumentsOfAnEdit edit, McpToolExecution execution, ToolCallRecord record)
+   async Task<(SavedEdit Saved, List<string> Moved)> SavedAndMoved(DocumentsOfAnEdit edit, McpToolExecution execution, ToolCallRecord record, EditWithFileMoves pending)
    {
       var lifetime = execution.Lifetime;
-      var mover = _tool as IMcpFileMovingTool;
+      var moves = pending?.Moves ?? (_tool as IMcpFileMovingTool)?.FileMoves;
       SavedEdit saved = null;
       try
       {
          if(_faults.FailTheSave)
             throw new InvalidOperationException("the save failed as it began, as the specification's call asked");
          saved = await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);
-         var moved = mover == null || saved.Failure != null
+         var moved = moves == null || saved.Failure != null
                         ? []
                         : await record.TimedAsync(ToolCallStep.FileMoves,
-                                                  () => new FileMoves(_solution.Solution).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
+                                                  () => new FileMoves(_solution.Solution).Make(moves, saved, execution, _solution.Root, reportedByEdit: pending != null))
                                       .ConfigureAwait(false);
          return (saved, moved);
       }
@@ -233,7 +237,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       catch(Exception exception) when(lifetime.IsAlive)
       {
          var failure = ToolFailure.Logged(exception, saved == null ? "saving this edit's files" : "moving this edit's files");
-         var files = edit.ChangedFiles.Concat(mover?.FileMoves.Select(it => it.To) ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+         var files = edit.ChangedFiles.Concat(moves?.Select(it => it.To) ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
          return ((saved ?? SavedEdit.Nothing).With(new FailureAfterTheEdit(failure, files)), []);
       }
    }

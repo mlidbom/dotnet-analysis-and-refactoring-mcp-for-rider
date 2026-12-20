@@ -1,4 +1,5 @@
 #nullable enable
+using System;
 using System.IO;
 using JetBrains.Util;
 
@@ -20,8 +21,10 @@ sealed class RenamedFile
    public string From { get; }
    public string To { get; }
 
-   /// <summary>Whether the file is still on disk under its old name, and none under its new one: not renamed yet.</summary>
-   public bool StillHasItsOldName => File.Exists(From) && !File.Exists(To);
+   /// <summary>A real collision leaves both files on disk. A change of case can have only one.</summary>
+   public bool StillHasItsOldName => File.Exists(From) && !string.Equals(From, To, StringComparison.OrdinalIgnoreCase);
+
+   public bool DestinationExists => File.Exists(To) || Directory.Exists(To);
 
    /// <summary>
    ///   Its line in an answer: its new path relative to <paramref name="root"/>, and the name it had before:

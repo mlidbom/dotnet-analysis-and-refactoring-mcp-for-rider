@@ -17,6 +17,12 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 /// </remarks>
 public interface IMcpEditTool : IMcpTool {}
 
+/// <summary>Folders in which an edit may rename or move a file. Rider checks its cached children for collisions.</summary>
+interface IFileDestinations
+{
+   IReadOnlyCollection<string> DestinationFolders(JObject arguments);
+}
+
 /// <summary>
 /// An edit tool whose edit moves files too: on disk, once Rider has saved the edit, by the call (<see cref="FileMoves"/>),
 /// which adds what became of each to the answer.
@@ -48,7 +54,7 @@ interface IMcpEditBatchTool : IMcpEditTool
 }
 
 /// <summary>One edit of an <see cref="IMcpEditBatchTool"/>'s batch, which runs as a call of its own.</summary>
-interface IBatchedEdit
+interface IBatchedEdit : IFileDestinations
 {
    /// <summary>The edit's arguments, as a call of its own would have them: the files it names, and whether it is a dry run.</summary>
    JObject Arguments { get; }

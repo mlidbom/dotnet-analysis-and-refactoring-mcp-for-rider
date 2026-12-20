@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Tools;
@@ -23,6 +24,8 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
    bool _writingFailed;
 
    public JObject Arguments => _target.Arguments;
+   public IReadOnlyCollection<string> DestinationFolders(JObject arguments) => _target.DestinationFolders;
+
    /// <summary>Whether the files on disk may not hold this rename: <see cref="RenameBatch"/> then attempts none of the later ones.</summary>
    public bool SaveUnverified { get; private set; }
 
@@ -53,7 +56,12 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
          var failure = ToolFailure.Logged(exception, _target.OriginalName);
          if(!_started) return $"Not attempted: {failure}";
          SaveUnverified = true;
-         var outcome = _answerBeforeSaving == null ? "The refactoring started." : ToolText.Of(_answerBeforeSaving);
+         var outcome = _answerBeforeSaving switch
+         {
+            null => "The refactoring started.",
+            EditWithFileMoves pending => pending.Answer(),
+            _ => ToolText.Of(_answerBeforeSaving)
+         };
          return $"{outcome}\nWARNING: Could not verify the files on disk. {failure}";
       }
    }

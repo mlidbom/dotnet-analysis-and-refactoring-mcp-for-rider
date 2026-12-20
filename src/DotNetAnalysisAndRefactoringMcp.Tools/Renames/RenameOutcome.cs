@@ -77,14 +77,12 @@ sealed class RenameOutcome
 
    /// <summary>
    ///   The answer for a rename that was applied: the files it changed, each at its path after the renames of
-   ///   <paramref name="files"/>, a warning for each of those Rider refused to rename, the
-   ///   <paramref name="crefsLeftBehind"/>, the <paramref name="unresolvedUsages"/> in code, and the tuple elements' names it wrote out.
+   ///   <paramref name="files"/>, warnings for any it couldn't rename, and the <paramref name="notes"/> from the refactoring.
    /// </summary>
-   public string Applied(FilesNamedAfterTheRenamedTypes files, CrefsLeftBehind crefsLeftBehind, IEnumerable<string> unresolvedUsages) =>
+   public string Applied(FilesNamedAfterTheRenamedTypes files, IReadOnlyList<string> notes) =>
       string.Join("\n", [Text($"Renamed {_request}.", "Changed", files.Renamed),
                          .. files.NotRenamed.Select(it => it.LineIn(_root)),
-                         .. crefsLeftBehind.Lines(),
-                         .. unresolvedUsages,
+                         .. notes,
                          .. _tupleElementNamesWrittenOut]);
 
    /// <summary>The answer for a rename ReSharper's refactoring reported failing: what it changed nonetheless.</summary>

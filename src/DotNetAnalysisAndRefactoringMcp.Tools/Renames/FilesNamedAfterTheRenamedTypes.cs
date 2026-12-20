@@ -1,5 +1,9 @@
 #nullable enable
+using System;
 using System.Collections.Generic;
+using System.Linq;
+using DotNetAnalysisAndRefactoringMcp.Disk;
+using DotNetAnalysisAndRefactoringMcp.Tools;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
@@ -18,4 +22,22 @@ sealed class FilesNamedAfterTheRenamedTypes
    public IReadOnlyList<RenamedFile> Renamed { get; }
 
    public IReadOnlyList<FileNotRenamed> NotRenamed { get; }
+
+   /// <summary>
+   ///   A destination remembered by Rider may be free on disk. Try those moves after the save and let
+   ///   later batch items follow the files that actually moved.
+   /// </summary>
+   public object Answer(Func<FilesNamedAfterTheRenamedTypes, string> describe, Action<RenamedFile>? follow)
+   {
+      foreach(var file in Renamed) follow?.Invoke(file);
+      var retries = NotRenamed.Select(it => it.Retry).OfType<FileMove>().ToList();
+      if(retries.Count == 0) return describe(this);
+
+      return new EditWithFileMoves(retries, () =>
+      {
+         var moved = NotRenamed.Where(it => it.Retry?.Made == true).Select(it => it.Planned).ToList();
+         foreach(var file in moved) follow?.Invoke(file);
+         return describe(new([.. Renamed, .. moved], [.. NotRenamed.Where(it => it.Retry?.Made != true)]));
+      });
+   }
 }

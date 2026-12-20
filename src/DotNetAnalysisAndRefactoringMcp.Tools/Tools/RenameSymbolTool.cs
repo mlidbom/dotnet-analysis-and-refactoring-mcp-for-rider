@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Renames;
 using DotNetAnalysisAndRefactoringMcp.Renames.Batches;
@@ -19,11 +20,23 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///   ReSharper's own Rename does the work, run with no dialog: <see cref="HeadlessRenameWorkflow"/>. Its answer is the
 ///   <see cref="RenameOutcome"/>'s. A call's <c>renames</c> are a <see cref="RenameBatch"/>.
 /// </remarks>
-public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
+public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDestinations
 {
    readonly ISolution _solution;
 
    public RenameSymbolTool(ISolution solution) => _solution = solution;
+
+   IReadOnlyCollection<string> IFileDestinations.DestinationFolders(JObject arguments) => FoldersOf(Resolve(arguments).Named);
+
+   /// <summary>A type's files keep their folders through every rename of a batch, even when their paths change.</summary>
+   internal static IReadOnlyCollection<string> FoldersOf(IDeclaredElement target)
+   {
+      if(target is not ITypeElement type) return [];
+      var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+      foreach(var file in type.GetSourceFiles())
+         if(GeneratedFile.Of(file) == null) folders.Add(file.GetLocation().Directory.FullPath);
+      return folders;
+   }
 
    bool IMcpEditBatchTool.IsABatch(JObject arguments) => arguments["renames"] != null;
 
@@ -196,9 +209,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool
       if(request.IsADryRun) return outcome.Previewed(UsagesLeftBehind.InCode(_solution, request));
       if(!renamedTheCode) return outcome.NotCompleted();
       var files = workflow.RenameTheFiles();
-      if(followFile != null)
-         foreach(var file in files.Renamed) followFile(file);
-      return outcome.Applied(files, CrefsLeftBehind.After(_solution, request.OldName), UsagesLeftBehind.InCode(_solution, request));
+      string[] notes = [.. CrefsLeftBehind.After(_solution, request.OldName).Lines(), .. UsagesLeftBehind.InCode(_solution, request)];
+      return files.Answer(completed => outcome.Applied(completed, notes), followFile);
 
       // The answer of a rename that predicts its files (IHeadlessRename.PredictTheFiles), to a preview or for an error
       // conflict, given before it runs: its transaction, which changed nothing, has nothing to roll back. Null for one

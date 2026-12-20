@@ -1,6 +1,8 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
+using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using Newtonsoft.Json.Linq;
@@ -21,10 +23,12 @@ sealed class BatchRenameTarget
       if(arguments["filePath"]?.ToString() is {} requested)
          arguments["filePath"] = SolutionRoot.Of(solution).Absolute(requested);
       OriginalName = PsiHelpers.GetQualifiedName(element);
+      DestinationFolders = RenameSymbolTool.FoldersOf(element);
       _tracker = TrackerOf(solution, element, arguments);
    }
 
    public string OriginalName { get; }
+   public IReadOnlyCollection<string> DestinationFolders { get; }
    public JObject Arguments { get; }
    public RenameSite? Site => _tracker.Site;
 

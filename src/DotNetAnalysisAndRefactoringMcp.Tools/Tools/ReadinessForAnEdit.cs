@@ -70,6 +70,17 @@ sealed class ReadinessForAnEdit
                  $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them in time",
                  waitingForRescan: true);
 
+   /// <summary>
+   ///   A cold open can remember a destination from an earlier checkout, with no change for the file watcher.
+   ///   Ask the frontend before entering the main thread, where waiting for its answer would block delivery.
+   /// </summary>
+   public Task RescanDestinations(IFileDestinations destinations, JObject arguments) =>
+      Until(async () =>
+            {
+               var folders = await _execution.Read(() => destinations.DestinationFolders(arguments)).ConfigureAwait(false);
+               if(folders.Count > 0) await _execution.Rescans.UntilAnswered(folders, _execution.Lifetime).ConfigureAwait(false);
+            }, edit: true, "rescanning destination folders before moving files", waitingForRescan: true);
+
    /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
    public async Task<bool> ProjectModelCaughtUp(bool edit)
    {
