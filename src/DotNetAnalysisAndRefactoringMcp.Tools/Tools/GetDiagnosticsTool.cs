@@ -122,19 +122,14 @@ public class GetDiagnosticsTool : IMcpTool
                              if(positionOffset.HasValue && (positionOffset.Value < range.StartOffset.Offset || positionOffset.Value > range.EndOffset.Offset))
                                 return;
 
-                             var (line, column) = PsiHelpers.GetLineColumn(range.StartOffset);
-
                              // CouldHavePopupQuickFix(IHighlighting) is an unreliable false-negative headless: it reported no fix for
                              // a NotAccessedField.Local warning that list_quick_fixes found 3 real fixes for. So the QuickFixTable
                              // enumerates the fixes, as list_quick_fixes does.
-                             issues.Add(new InspectionIssue(sourceFile.GetLocation().FullPath,
-                                                            line,
-                                                            column,
-                                                            severity,
-                                                            highlighting.GetConfigurableSeverityId() ?? name,
-                                                            unreadable.Read(() => $"the message of {name}", () => highlighting.ToolTip ?? highlighting.ErrorStripeToolTip)
-                                                         ?? "(ReSharper failed to read its message)",
-                                                            unreadable.Read(() => $"the quick-fixes of {name}", () => DaemonHighlightingCollector.HasQuickFix(_solution, info))));
+                             var message = unreadable.Read(() => $"the message of {name}", () => highlighting.ToolTip ?? highlighting.ErrorStripeToolTip)
+                                        ?? "(ReSharper failed to read its message)";
+                             var hasFix = unreadable.Read(() => $"the quick-fixes of {name}", () => DaemonHighlightingCollector.HasQuickFix(_solution, info));
+                             if(InspectionIssue.At(sourceFile, range.StartOffset, severity, highlighting.GetConfigurableSeverityId() ?? name, message, hasFix) is {} issue)
+                                issues.Add(issue);
                           });
       }
 
@@ -148,6 +143,7 @@ public class GetDiagnosticsTool : IMcpTool
       answer.Append($" at {Severities.Name(minSeverity)} or above");
       answer.Append(hasPosition ? $" at {posLine}:{posColumn}\n" : "\n");
 
+      InspectionIssue.AppendNotes(answer, issues);
       foreach(var issue in issues.OrderBy(it => it.Line).ThenBy(it => it.Column))
          answer.Append($"  {issue.Text}\n");
 

@@ -28,6 +28,8 @@
     <!-- For their DLLs too, which every copy of the fixture solution gets as its Roslyn analyzer and its quick-fixes. -->
     <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.csproj" />
     <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.CodeFixes\DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer.CodeFixes.csproj" />
+    <!-- A compiled C# 14 extension block. Only its DLL is referenced in the fixture solution. -->
+    <ProjectReference Include="..\DotNetAnalysisAndRefactoringMcp.FixtureSolution\Glazes\Glazes.csproj" />
   </ItemGroup>
 
 </Project>
