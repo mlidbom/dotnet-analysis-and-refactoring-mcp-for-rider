@@ -54,7 +54,7 @@ static class ExtensionMethodArguments
       var resolution = argument.ParameterNameReference.Resolve();
       return resolution.ResolveErrorType == ResolveErrorType.OK
           && resolution.DeclaredElement is IParameter bound
-          && bound.ContainingParametersOwner.Equals(method.SecondaryMember)
+          && Equals(bound.ContainingParametersOwner, method.SecondaryMember)
           && SharesDeclaration(bound, parameter);
    }
 

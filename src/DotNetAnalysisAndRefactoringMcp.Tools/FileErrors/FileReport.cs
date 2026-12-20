@@ -27,7 +27,7 @@ sealed class FileReport
    public bool Incomplete => _failure != null || _inspectionFailures.Count > 0;
 
    public IEnumerable<DiagnosticEntry> Errors => _entries.Where(x => x.Severity == "error");
-   public IEnumerable<DiagnosticEntry> ErrorsAndCrefWarnings => _entries.Where(it => it.Severity == "error" || it.IsCref);
+   public IEnumerable<DiagnosticEntry> ErrorsAndCrefWarnings => _entries.Where(it => it.Severity == "error" || it.Cref != null);
 
    public static FileReport Failure(string message) => new FileReport { _failure = message };
 
@@ -92,7 +92,7 @@ sealed class FileReport
       var entry = new DiagnosticEntry
                   {
                      Severity = "warning",
-                     IsCref = reference is IDocCRefElement or IDocCRefParameterTypeName,
+                     Cref = reference is IDocCRefElement or IDocCRefParameterTypeName ? ((ITreeNode)reference).GetText() : null,
                      Message = ambiguous ? $"Ambiguous cref '{name}'" : $"Cannot resolve symbol '{name}' in a doc comment{knownMistake}",
                      Line = line,
                      Column = column,

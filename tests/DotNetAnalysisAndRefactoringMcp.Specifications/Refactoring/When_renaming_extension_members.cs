@@ -10,7 +10,7 @@ public class When_renaming_extension_members(TheSandboxWithTheFixtureSolution sa
    static readonly RunOnce<Observed> Once = new();
    readonly Observed _the = Once.Result(() => Rename(sandbox));
 
-   [XF] public void the_preview_lists_both_call_forms_and_the_crefs_files() =>
+   [XF] public void the_preview_lists_the_caller_and_both_overloads_crefs() =>
       _the.Preview.Must().Contain("PrintShop.cs").Contain("PrintFrame.cs").Contain("Print.cs").NotContain("conflict");
 
    [XF] public void the_preview_changes_no_file() => _the.AfterPreview.Must().Be(_the.Before);
@@ -45,10 +45,16 @@ public class When_renaming_extension_members(TheSandboxWithTheFixtureSolution sa
       _the.Answers.Must().NotContain("WARNING").NotContain("conflict").NotContain("error");
 
    [XF] public void the_rename_warns_when_a_cref_becomes_ambiguous() =>
-      _the.Ambiguity.Must().Contain("WARNING").Contain("Gallery.cs:3:").Contain("Ambiguous cref");
+      _the.Ambiguity.Must().Contain("WARNING: Rider found new cref warnings").Contain("Gallery.cs:3:").Contain("Ambiguous cref 'Display'");
+
+   [XF] public void editing_the_adjacent_cref_preserves_the_signatureless_cref() =>
+      _the.Gallery.Must().Contain("PrintExtensions.Display\"/> after <see cref=\"PrintExtensions.Attach(Print)");
+
+   [XF] public void editing_the_adjacent_cref_does_not_repeat_the_existing_warning() =>
+      _the.Answers.Must().NotContain("Ambiguous cref 'Display'");
 
    sealed record Observed(string Before, string Preview, string AfterPreview, string Conflict, string Print, string Frame,
-                          string Declarations, string Calls, string Answers, string Ambiguity);
+                          string Declarations, string Calls, string Answers, string Ambiguity, string Gallery);
 
    static Observed Rename(TheSandboxWithTheFixtureSolution sandbox)
    {
@@ -59,13 +65,13 @@ public class When_renaming_extension_members(TheSandboxWithTheFixtureSolution sa
       var preview = Call(new { renames = methods.Concat(parameters).ToArray(), dryRun = true });
       var afterPreview = Code();
       var conflict = Call(At(9, "margin", "height"));
+      var ambiguity = Call(At(11, "Hang", "Display"));
       var answers = Call(new { renames = methods }) + Call(new { renames = parameters })
                   + Call(At(7, "tone", "intensity", path: Caller));
-      var ambiguity = Call(At(11, "Hang", "Display"));
       return new(before, preview, afterPreview, conflict, Read(Folder + "Print.cs"), Read(Folder + "PrintFrame.cs"),
-                 File.ReadAllText(filePath), Read(Caller), answers, ambiguity);
+                 File.ReadAllText(filePath), Read(Caller), answers, ambiguity, Read(Folder + "Gallery.cs"));
 
-      string Code() => File.ReadAllText(filePath) + Read(Folder + "Print.cs") + Read(Folder + "PrintFrame.cs") + Read(Caller);
+      string Code() => File.ReadAllText(filePath) + Read(Folder + "Print.cs") + Read(Folder + "PrintFrame.cs") + Read(Folder + "Gallery.cs") + Read(Caller);
       string Read(string path) => File.ReadAllText(sandbox.PathOf(path));
       string Call(object arguments) => sandbox.McpServer.CallTool("rename_symbol", arguments);
       object At(int line, string oldName, string newName, bool renameParameterInHierarchy = true, string? path = null)

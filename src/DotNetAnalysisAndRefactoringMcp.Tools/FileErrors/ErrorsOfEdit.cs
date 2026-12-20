@@ -15,7 +15,7 @@ using JetBrains.ReSharper.Psi.Tree;
 namespace DotNetAnalysisAndRefactoringMcp.FileErrors;
 
 /// <summary>
-///   New errors in the documents an edit changed. Listen only during its main-thread work.
+///   New errors and cref warnings in the documents an edit changed. Listen only during its main-thread work.
 ///   A refactoring changes the tree first, while a Roslyn fix can edit the document directly.
 ///   Read each original tree just once, whichever notification comes first.
 /// </summary>
@@ -26,7 +26,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    readonly TimeSpan _budget = budget ?? TimeSpan.FromSeconds(1);
    readonly Stopwatch _time = new();
    readonly Dictionary<IDocument, Original> _originals = [];
-   readonly Dictionary<string, List<string>> _errors = new(StringComparer.OrdinalIgnoreCase);
+   readonly Dictionary<string, List<DiagnosticEntry>> _errors = new(StringComparer.OrdinalIgnoreCase);
    readonly HashSet<IDocument> _changed = [];
    readonly SkippedElements _skipped = new();
    bool _incomplete;
@@ -103,8 +103,8 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
       if(document.GetPsiSourceFile(_solution) is not {} file || before.Incomplete) return;
       var after = SourceErrors.Inspect(file, Stop);
       _incomplete |= after.Incomplete;
-      var lines = before.NewErrors(after).Select(it => $"{it.Line}:{it.Column} {it.Message}").Take(Limit + 1).ToList();
-      if(lines.Count > 0) _errors.Add(path, lines);
+      var diagnostics = before.NewErrors(after).Take(Limit + 1).ToList();
+      if(diagnostics.Count > 0) _errors.Add(path, diagnostics);
    }
 
    bool Stop() => _stopped |= Elapsed >= _budget;
@@ -113,7 +113,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    {
       if(_errors.Count > 0)
       {
-         yield return "WARNING: Rider found new errors or cref warnings in the files this edit changed.";
+         yield return $"WARNING: Rider found new {Findings()} in the files this edit changed.";
          var count = 0;
          foreach(var entry in _errors)
          {
@@ -121,14 +121,21 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
             var moved = moves?.FirstOrDefault(it => it.Made && string.Equals(it.From, path, StringComparison.OrdinalIgnoreCase));
             foreach(var error in entry.Value)
             {
-               if(++count <= Limit) yield return $"  {root.Relative(moved?.To ?? path)}:{error}";
+               if(++count <= Limit) yield return $"  {root.Relative(moved?.To ?? path)}:{error.Line}:{error.Column} {error.Message}";
             }
          }
-         if(count > Limit) yield return $"  Showing only the first {Limit} errors.";
+         if(count > Limit) yield return $"  Showing only the first {Limit} diagnostics.";
       }
       if(_stopped) yield return "WARNING: checking for new errors reached its time limit. Some files or errors may be missing.";
       if(_incomplete) yield return "WARNING: Rider could not check every changed file for new errors.";
       if(_skipped.Line is {} skipped) yield return "WARNING: checking for new errors, " + skipped;
+   }
+
+   string Findings()
+   {
+      var diagnostics = _errors.Values.SelectMany(it => it).ToList();
+      if(diagnostics.All(it => it.Cref == null)) return "errors";
+      return diagnostics.All(it => it.Cref != null) ? "cref warnings" : "errors and cref warnings";
    }
 
    sealed class Original(string text, FileReport report)
@@ -154,11 +161,11 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
       public IEnumerable<DiagnosticEntry> NewErrors(FileReport after)
       {
          HashSet<(int, string)> tracked = [.. _errors.Where(it => it.Offset >= 0).Select(it => (it.Offset, it.Message))];
-         var replaced = _errors.Where(it => it.Offset < 0).GroupBy(it => (it.Message, it.Text)).ToDictionary(it => it.Key, it => it.Count());
+         var replaced = _errors.Where(it => it.Offset < 0).GroupBy(it => it.ComparisonKey).ToDictionary(it => it.Key, it => it.Count());
          foreach(var error in after.ErrorsAndCrefWarnings)
          {
             if(tracked.Remove((error.Offset, error.Message))) continue;
-            var key = (error.Message, error.Text);
+            var key = error.ComparisonKey;
             if(replaced.TryGetValue(key, out var count) && count > 0) replaced[key] = count - 1;
             else yield return error;
          }
