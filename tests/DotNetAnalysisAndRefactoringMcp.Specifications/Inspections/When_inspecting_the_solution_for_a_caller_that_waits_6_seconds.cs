@@ -25,7 +25,9 @@ public class When_inspecting_the_solution_for_a_caller_that_waits_6_seconds(TheS
 
    [XF] public void it_answers_before_its_caller_gives_up() => _the.AnsweredAfter.Must().BeLessThan(TimeSpan.FromSeconds(6));
 
-   [XF] public void with_the_issues_it_found() => _the.Answer.Must().Satisfy(it => !it.IsError && it.Text.ContainsOrdinal(" issues at hint or above in "));
+   [XF] public void with_the_issues_it_found_or_a_warning_if_it_could_not_check_any_files() =>
+      _the.Answer.Must().Satisfy(it => !it.IsError && (it.Text.ContainsOrdinal(" issues at hint or above in ") ||
+                                                      it.Text.ContainsOrdinal("WARNING:") && it.Text.ContainsOrdinal("get_diagnostics")));
 
    static (ToolAnswer, TimeSpan) Inspect(TheSandboxWithTheFixtureSolution sandbox)
    {

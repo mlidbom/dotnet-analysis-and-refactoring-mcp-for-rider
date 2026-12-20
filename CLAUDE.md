@@ -120,7 +120,8 @@ Rider reads transitive references from the caller's `project.assets.json`. On 20
 callers because Rider hadn't noticed an external restore six minutes earlier.
 
 - Calls in one tools build join the same `ProjectModelSync.TakeInChanges` check. A read waits four seconds
-  and then answers with a note. An edit waits until it must begin. The check has its own lifetime under the
+  and then answers with a note. `inspect_code` waits within its inspection budget and declines to count
+  issues if the model is still loading. An edit waits until it must begin. The check has its own lifetime under the
   solution and keeps the tools build loaded until it finishes. Its load subscriptions end with each reload.
   A call that joined after the final disk sample began needs another sample. Earlier callers can proceed.
 - `ProjectsLoad.IgnoreUnavailable` excludes unloaded and filtered sprojs, even if Rider changes their state
@@ -333,7 +334,7 @@ writes it, under `Royder`, so that cleaning that out is safe. Never a temporary 
 | `get_call_hierarchy` | Call hierarchy of a method or property as a text outline (`CallTrees/`): `incoming` (callers via `IFinder.FindReferences`, each with its call sites' lines) or `outgoing` (callees, implementations followed, the solution's code by default) |
 | `get_type_hierarchy` | Inheritance hierarchy of a type as a text outline (`TypeHierarchies/`): `supertypes` (base types and interfaces, compiled ones included) or `subtypes` (the solution's, via `FindInheritors`) |
 | `get_diagnostics` | Run the daemon (`DaemonHighlightingCollector`) on a file: severity, inspection id, message, location, quick-fix availability |
-| `inspect_code` | Inspect Code's engine (`CollectInspectionResults`) over files, folders, projects, the solution, or the files changed since a git ref; solution-wide inspections when SWEA is complete |
+| `inspect_code` | Inspect Code's engine (`CollectInspectionResults`) over files, folders, projects, the solution, or the files changed since a git ref. Includes solution-wide inspections when the requested files have current results |
 | `list_quick_fixes` | List ReSharper quick-fixes (bulb actions) available at a position |
 | `complete_at` | Get code completion suggestions at a caret position (runs on the R# main thread) |
 | `reload_projects` | Rider's Reload Project for the projects of the given files, waited for until loaded and indexed |
@@ -803,6 +804,26 @@ Never show the notice from a tool (it is a modal `MessageBox`).
 - `psiFile.Descendants().OfType<T>()` returns a struct enumerator, not `IEnumerable<T>`: `foreach` it, no LINQ.
 
 ### Daemon API
+
+After a reload, `SolutionAnalysisConfiguration.Completed` and even
+`SolutionAnalysisManager.IsFileUpToDate` can both be true for a caller whose access rights have
+changed. Rider can coalesce a file's removal and addition when its timestamp stayed the same.
+Completion covers the files the daemon queued. `CollectInspectionResults.RunGlobalInspections`
+then reads the saved issues. Its `GLOBAL_WARNINGS` pass doesn't run the access checks.
+
+`Tools.SolutionInspection` requests fresh analysis of each inspected file that participates in
+solution-wide analysis, once per file version and load in this tools build. On Rider's main
+thread, `SolutionAnalysisService.ReanalyzeFile` marks it new. `ISolutionHost.GetTotalReloadsTime`
+distinguishes loads, including reloads requested outside Royder. Wait up to two seconds and at
+most a quarter of the remaining inspection budget. Check completion and each file again before
+using the results. Otherwise inspect locally. An interrupted inspection identifies files to check
+with `get_diagnostics`. A reload during inspection invalidates its answer.
+
+On 2026-12-20 the sandbox held back the daemon while it reloaded `Shapes.csproj`, then reported
+the analysis cycle complete. The cached inspection had zero errors in `PictureFrame.cs` and both
+status checks said it was current. See
+`Inspections.When_a_derived_type_calls_private_protected_methods_in_a_friend_assembly`.
+
 `get_diagnostics`, `inspect_code` and `get_file_errors` explain an access failure when Rider sees no
 `InternalsVisibleTo` from the declaring module to the caller. `MissingFriendGrant.For` checks the resolved
 member's access rights and Rider's view of the grant. The note identifies the reference and asks for a build
@@ -1011,6 +1032,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     GetTypeHierarchyTool.cs            # get_type_hierarchy — supertype/subtype tree
     GetDiagnosticsTool.cs              # get_diagnostics — daemon inspections with quick-fix availability
     InspectCodeTool.cs                 # inspect_code — Inspect Code's engine over a scope, local or with SWEA's results
+    SolutionInspection.cs              # Fresh solution-wide analysis after a reload or file change
     ListQuickFixesTool.cs              # list_quick_fixes — bulb actions at a position
     CompleteAtTool.cs                  # complete_at — code completion suggestions (main-thread dispatch)
     RenameSymbolTool.cs                # rename_symbol — semantic solution-wide rename (self-transacting write)

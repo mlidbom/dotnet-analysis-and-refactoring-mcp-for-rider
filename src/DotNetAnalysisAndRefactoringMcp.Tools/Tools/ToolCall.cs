@@ -12,6 +12,7 @@ using DotNetAnalysisAndRefactoringMcp.Tools.Json;
 using JetBrains.Application.Threading;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
+using JetBrains.ReSharper.Daemon;
 using JetBrains.Util;
 using JetBrains.Util.Logging;
 using Newtonsoft.Json.Linq;
@@ -172,8 +173,17 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var arguments = _tool is IMcpExpandableTool expandable ? record.Timed(ToolCallStep.Expand, () => expandable.Expand(given)) : given;
 
       var edits = EditsFiles(arguments);
+      var inspecting = _tool is InspectCodeTool;
+      TimeSpan? readBudget = inspecting ? InspectCodeTool.HowLongInspectingMayTake(execution) : null;
+      if(readBudget == TimeSpan.Zero)
+         return record.Answered(InspectCodeTool.CannotInspect(arguments, "The deadline left no time to inspect."));
+
+      using var suspension = _faults.HoldSolutionAnalysis && inspecting ? DaemonBase.GetInstance(_solution.Solution).Suspend() : null;
       var modelBehind = _tool is not ReloadProjectsTool
-                     && !await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.ProjectModelCaughtUp(edits)).ConfigureAwait(false);
+                     && !await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.ProjectModelCaughtUp(edits, readBudget)).ConfigureAwait(false);
+      if(inspecting && modelBehind)
+         return record.Answered(InspectCodeTool.CannotInspect(arguments, "Rider is still loading the project model."));
+
       var sync = new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState);
       var disk = await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.CheckFiles(sync, FileArguments.Absolute(arguments, _solution.Root), edits))
                              .ConfigureAwait(false);
@@ -196,6 +206,13 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
 
       if(_tool is IMcpMainThreadTool)
          await record.TimedAsync(ToolCallStep.ModuleReferences, () => readiness.UntilTheModuleReferencesAreComputed(arguments, edits)).ConfigureAwait(false);
+
+      if(suspension != null)
+         await execution.OnMainThread(_tool.Name, () =>
+         {
+            SolutionAnalysisService.GetInstance(_solution.Solution).AllFilesAnalyzed();
+            return true;
+         }).ConfigureAwait(false);
 
       var saves = savesTheEdit && edits;
       if(saves && (batchItem ?? _tool as IFileDestinations) is {} destinations)
