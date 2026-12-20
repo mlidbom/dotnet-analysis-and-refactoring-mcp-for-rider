@@ -16,9 +16,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.UnfinishedEdits;
 /// </summary>
 /// <remarks>
 ///   The dry run holds the main thread as its work begins there, a fault a specification's call can ask for
-///   (<c>FaultsForSpecifications</c>), as Rider's frontend held it on 2026-12-02. The rename is sent once the dry run's
-///   work has had a second to begin. A method rename queues the edit itself. A type rename would wait first
-///   for the main thread to send a rescan of the destination folder.
+///   (<c>FaultsForSpecifications</c>), as Rider's frontend held it on 2026-12-02. A method rename queues the edit itself.
+///   A type rename would wait first for the main thread to send a rescan of the destination folder.
 /// </remarks>
 public class When_Rider_cannot_begin_an_edit_before_the_callers_deadline(TheSandboxWithTheFixtureSolution sandbox)
 {
@@ -46,7 +45,8 @@ public class When_Rider_cannot_begin_an_edit_before_the_callers_deadline(TheSand
    {
       var holding = Task.Run(() => sandbox.McpServer.CallWithMeta("rename_symbol", new { symbolName = "Shapes.Drawing.UnfinishedEdits.Stove", newName = "Hob", dryRun = true },
                                                                   new JsonObject { ["dev.magnus.royder/holdTheMainThreadSeconds"] = 8 }));
-      Thread.Sleep(TimeSpan.FromSeconds(1));
+      // The dry run can spend 1.1 s waiting for indexing after a reload before it starts holding the main thread.
+      Thread.Sleep(TimeSpan.FromSeconds(3));
       var timer = Stopwatch.StartNew();
       var answer = sandbox.McpServer.CallWithMeta("rename_symbol", new { symbolName = "Shapes.Drawing.UnfinishedEdits.Kettle.Boil", newName = "Bubble" },
                                                   new JsonObject { ["dev.magnus.royder/answerWithinSeconds"] = CallersDeadlineSeconds });
