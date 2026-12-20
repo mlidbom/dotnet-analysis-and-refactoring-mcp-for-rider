@@ -122,6 +122,21 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   at all. So ReSharper reads a `notnull` constraint that isn't there, likely from how C# 14 compiles an extension
   block's type parameters to metadata. This is the second error the compiler doesn't give, after the `private
   protected` one above: the same fix answers both.
+- **An edit's file that Rider's frontend fails to write loses the edit** (2026-12-20, from rename-fprojs-and-machine,
+  Cloyt). Item 27 of a `renames` batch, `Scope.CodexsConfig` to `CodexConfig`, changed `ProjectScope.cs` and
+  `Scope.cs`. At 01:05:30.639 the private Rider's frontend failed to write `Scope.cs`: "Unable to open the file for
+  writing … The requested operation cannot be performed on a file with a user-mapped section open"
+  (`AsyncableFileIOTaskExecutor`, `idea.log`). The caller's own `git diff --check` had begun in the worktree 80 ms
+  earlier, and git maps the files it diffs. The frontend didn't write it again, even when the call asked it to save
+  half a second later. The call waited its 10 s and answered "Rider hadn't saved … Scope.cs after this edit yet", and
+  the batch stopped. Then Rider's copy went back to the file's text, as `get_symbol_source` showed 30 s later. So disk
+  held half a rename, the override renamed and its base not, and the answer read as if the save were only late.
+  Sending the item again completed it. Four saves of about 5,500 since 2026-12-03 took 10 s or more. To do:
+  reproduce it with a fault for specifications that maps a file the edit changes during its save, and see what the
+  frontend does after the failed write. Make the save complete, by having the frontend write it again or else by
+  writing the edit's text with the file's encoding, BOM and line endings. Where it can't, say that the write failed,
+  which files hold the edit and which don't, and the item to send again, with Rider's copy reconciled with disk
+  first.
 - **A rename batch that runs out of time can lose every remaining source position** (2026-12-18).
   In `Refactoring.When_a_batch_of_renames_runs_out_of_time` on the restore-check merge `5149d2e`,
   36 renames succeeded. The text on disk matched. Rider could no longer locate any of the 63 remaining
