@@ -58,7 +58,10 @@ public class When_renaming_a_parameter_in_a_hierarchy(TheSandboxWithTheFixtureSo
       _the.Code.Must().Contain("abstract int Compare(int first, int y);").Contain("override int Compare(int first, int y) => first.CompareTo(y)");
 
    [XF] public void the_answer_identifies_the_compiled_interface_that_keeps_its_parameter() =>
-      _the.FromOverride.Must().Contain("compiled").Contain("System.Collections.Generic.IComparer.Compare").Contain("x");
+      _the.FromOverride.Must().Contain("Unchanged compiled member: System.Collections.Generic.IComparer.Compare (x)");
+
+   [XF] public void duplicate_tuple_elements_stay_unnamed_even_for_the_implementation_with_a_different_spelling() =>
+      _the.Code.Must().Contain("Same((sourceCoordinate, sourceCoordinate))");
 
    sealed record Observed(string Before, string Preview, string AfterPreview, string FromInterface, string Batch, string FromOverride, string Code);
 

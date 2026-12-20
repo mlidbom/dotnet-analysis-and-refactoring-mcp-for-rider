@@ -118,6 +118,7 @@ sealed class RenameOutcome
       var filesHeading = files.Count == 0 ? $"{verb} no file." : $"{verb} {files.Count} {(files.Count == 1 ? "file" : "files")}:";
       List<string> lines = [heading];
       if(_whatTheFilesArePredictedFrom is {} predictedFrom) lines.Add(predictedFrom);
+      if(_request.Hierarchy is {} hierarchy) lines.AddRange(hierarchy.Lines());
       lines.AddRange(_conflicts.Lines);
       lines.Add(filesHeading);
       lines.AddRange(files.Select(it => "  " + it));

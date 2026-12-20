@@ -1,5 +1,7 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.CSharp;
 
@@ -16,19 +18,31 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 sealed class RenameRequest
 {
    /// <summary>A rename of <paramref name="named"/>, the symbol as the call names it, to <paramref name="newName"/>.</summary>
-   public RenameRequest(IDeclaredElement named, string newName, bool isADryRun, bool appliesDespiteConflicts)
+   public RenameRequest(IDeclaredElement named, string newName, bool isADryRun, bool appliesDespiteConflicts, bool renameParameterInHierarchy)
    {
       OldName = named.ShortName;
-      Symbol = named is INamedTupleComponent tupleElement
-                  ? $"tuple element {named.ShortName} of {tupleElement.ContainingType.GetPresentableName(CSharpLanguage.Instance)}"
-                  : $"{Signature.KindOf(named)} {PsiHelpers.GetQualifiedName(named)}";
+      Symbol = named switch
+      {
+         INamedTupleComponent tuple => $"tuple element {OldName} of {tuple.ContainingType.GetPresentableName(CSharpLanguage.Instance!)}",
+         IParameter { ContainingParametersOwner: IOverridableMember member } => $"parameter {PsiHelpers.GetQualifiedName(member)}.{OldName}",
+         _ => $"{Signature.KindOf(named)} {PsiHelpers.GetQualifiedName(named)}"
+      };
       NewName = newName;
       IsADryRun = isADryRun;
       AppliesDespiteConflicts = appliesDespiteConflicts;
+      if(renameParameterInHierarchy && !KeepsTheName)
+         Hierarchy = ParameterHierarchy.Of(named, newName);
+      OldNames = Hierarchy == null ? [OldName] : [.. Hierarchy.AdditionalParameters.Select(it => it.ShortName).Prepend(OldName).Distinct()];
    }
+
+   /// <summary>The parameters to include with the selected one, when the caller wants the whole hierarchy.</summary>
+   public ParameterHierarchy? Hierarchy { get; }
 
    /// <summary>The symbol's name before the rename: <c>Area</c>.</summary>
    public string OldName { get; }
+
+   /// <summary>Every spelling to check for implicit tuple elements and unresolved references, captured before editing.</summary>
+   public IReadOnlyList<string> OldNames { get; }
 
    /// <summary>The symbol by its kind and qualified name, as the answers name it: <c>method Shapes.IShape.Area</c>.</summary>
    public string Symbol { get; }

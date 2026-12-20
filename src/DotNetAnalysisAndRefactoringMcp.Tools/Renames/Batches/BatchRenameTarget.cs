@@ -65,6 +65,7 @@ sealed class BatchRenameTarget
    {
       if(_tracker.ArgumentsThatResolveItNow() is not {} item) return null;
       item["newName"] = Arguments["newName"];
+      if(Arguments["renameParameterInHierarchy"] is {} hierarchy) item["renameParameterInHierarchy"] = hierarchy;
       return item;
    }
 

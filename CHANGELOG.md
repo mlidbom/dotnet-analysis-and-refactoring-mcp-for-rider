@@ -37,6 +37,11 @@ plugin is a fork of.
 
 ### Changed
 
+- `rename_symbol` now renames a parameter at the same position throughout its member's hierarchy, including
+  sibling implementations, even when the spelling differs. The answer lists the members and identifies compiled
+  ones that stay unchanged. Set `renameParameterInHierarchy` to false on the call or a batch item to rename
+  only the selected declaration and its usages.
+
 - What the plugin keeps on disk is in `%LOCALAPPDATA%\Royder`: the tools builds the development tools deploy, in
   `tools`, the call records, and the standalone primary's installation, whose settings give the plugin its port. Until
   now it was in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp`, which the primary's next update moves, leaving a

@@ -45,11 +45,12 @@ sealed class ImplicitlyNamedTupleElements
       _skipped = skipped;
    }
 
-   /// <summary>Those in <paramref name="solution"/>'s C# files before a rename of what is named <paramref name="oldName"/>.</summary>
-   public static ImplicitlyNamedTupleElements Before(ISolution solution, string oldName)
+   /// <summary>Those in <paramref name="solution"/>'s C# files with any of the rename's <paramref name="oldNames"/>.</summary>
+   public static ImplicitlyNamedTupleElements Before(ISolution solution, IEnumerable<string> oldNames)
    {
       var skipped = new SkippedElements();
       List<ImplicitlyNamedTupleElement> elements = [];
+      foreach(var oldName in oldNames)
       foreach(var sourceFile in OldName.CandidateFiles(solution, oldName))
          skipped.Guard(() => sourceFile.GetLocation().Name, () => elements.AddRange(In(sourceFile, oldName)));
       return new(elements, SolutionRoot.Of(solution), skipped);

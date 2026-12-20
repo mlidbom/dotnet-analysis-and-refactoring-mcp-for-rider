@@ -47,7 +47,7 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
       var workflow = new HeadlessRenameWorkflow(solution, lifetime);
       var options = workflow.LanguageSpecific[RenameUtil.GetPsiLanguageTypeOrKnownLanguage(element)].GetOptionsModel(element, null, lifetime);
       var dataModel = new RenameDataModel(
-                         [element],
+                         [element, .. request.Hierarchy?.AdditionalParameters ?? []],
                          null,
                          request.IsADryRun ? RenameFilesOption.NothingToRename : RenameFilesOption.RenameWithoutConfirmation,
                          lifetime,
