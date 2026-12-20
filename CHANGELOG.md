@@ -90,6 +90,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- Positions in a file that one sproj holds as a `None` item and another compiles, such as Compze's
+  documentation examples, now resolve to the compiled copy, and edits there no longer hang Rider on
+  a message box or report the file's other copies as missing the edit.
+
 - `rename_symbol` preserves the receiver, type spellings and spacing in crefs to C# 14
   extension methods. Renaming overloads together used to drop one signature and expand another.
 

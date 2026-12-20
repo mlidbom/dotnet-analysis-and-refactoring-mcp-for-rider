@@ -15,4 +15,9 @@
     <Reference Include="Glazes"><HintPath>..\Libraries\Glazes.dll</HintPath></Reference>
   </ItemGroup>
 
+  <!-- Shapes holds its examples as None items: only this sproj compiles them. -->
+  <ItemGroup>
+    <Compile Include="..\Shapes\Examples\*.cs" LinkBase="Examples" />
+  </ItemGroup>
+
 </Project>

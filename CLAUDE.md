@@ -821,6 +821,22 @@ budget of one second, checked between files and whole-word matches on Rider's ma
 `OldName` narrows the search by ReSharper's word index, as for implicit tuple elements and crefs.
 `CrefsLeftBehind` checks doc comments separately and only walks a file's tree when the text has a matching cref.
 
+### A file that several sprojs hold
+
+Compze's sprojs hold their documentation examples as `None` items, and its website compiles them through links. Rider
+parses a `None` item too, but `IPsiSourceFileProperties.ProvidesCodeModel` is false for it: nothing it declares
+resolves. `PsiHelpers.ResolveFile` takes the source file that provides the code model among the project items at a
+path. Until 2026-12-20 it took the first, so a rename at a position in such a file refused with CanNotBeRenamed, and
+so did a batch rename by name, whose `RenameSite` finds its target again by path.
+
+Rider's backend keeps a document for each project item at a path, which `SharedDocumentsSynchronizer` keeps equal
+after each transaction. A rename there changed the declaration in both documents and the call only in the compiled
+one. Rider then copied one text over the other and asked in a modal message box on its main thread whether to open
+the file: the sandbox hung on it, and the private Rider's save reported the other documents as missing the edit.
+`EditTransaction` calls `Disk.DocumentsOfOneFile.Align` before it commits, which gives every document changed at one
+path the compiled one's text. See `Refactoring.When_renaming_in_a_file_only_another_sproj_compiles`. A file that no
+sproj compiles, such as a `dotnet run --file` program, stays out of reach (backlog).
+
 ### Decompiled sources
 `DecompiledSource` calls `IMetadataTranslator.TranslateTopLevelTypeElement` with the user's `TranslatorOptions`.
 Method bodies only when `DecompilerSettings.DecompilerLegalNoticeAccepted` is set; otherwise a metadata view.
@@ -1012,6 +1028,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     FileSave.cs                        # Rider's save of an edit's text to a file, looked at on disk (FileSaveState): done, writing, not begun, another text
     SafeWrite.cs                       # IntelliJ's safe write, by which the frontend saves a file: name~ beside it, the file empty until written
     DocumentEdit.cs                    # The text before the first change and after the last, for a failed write
+    DocumentsOfOneFile.cs              # A file's documents, one per sproj item, given one text before an edit commits
     FailedWrite.cs                     # Recovery by replacement on disk when the original text still matches
     DocumentNotSaved.cs                # A file still missing the edit after recovery, and why
     FileNotTheEditsResult.cs           # One that, saved, doesn't hold the edit's result: the edit landed at old offsets

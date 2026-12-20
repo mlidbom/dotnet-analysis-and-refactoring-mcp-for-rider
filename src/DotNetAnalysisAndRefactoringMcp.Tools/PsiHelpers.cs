@@ -44,24 +44,24 @@ public static class PsiHelpers
       if(string.IsNullOrWhiteSpace(filePath))
          return new FileResolveResult { Error = "File path is required" };
 
-      IProjectFile projectFile = null;
+      List<IProjectFile> projectFiles = [];
       filePath = SolutionRoot.Trimmed(filePath);
       var absolutePath = SolutionRoot.Of(solution).Absolute(filePath) ?? filePath;
 
       if(Path.IsPathRooted(absolutePath))
-         projectFile = solution.FindProjectItemsByLocation(VirtualFileSystemPath.Parse(absolutePath, InteractionContext.SolutionContext))
-                               .OfType<IProjectFile>()
-                               .FirstOrDefault();
+         projectFiles = [.. solution.FindProjectItemsByLocation(VirtualFileSystemPath.Parse(absolutePath, InteractionContext.SolutionContext))
+                                    .OfType<IProjectFile>()];
 
-      projectFile ??= ProjectFileComparedIgnoringCase(solution, filePath, absolutePath);
+      if(projectFiles.Count == 0 && ProjectFileComparedIgnoringCase(solution, filePath, absolutePath) is {} comparedIgnoringCase)
+         projectFiles = [comparedIgnoringCase];
 
-      if(projectFile == null)
+      if(projectFiles.Count == 0)
          return new FileResolveResult { Error = NotInSolution(solution, filePath, absolutePath) };
 
-      // Project file found — try to get the PSI source file
-      var sourceFile = projectFile.ToSourceFiles().FirstOrDefault();
-      if(sourceFile != null)
-         return new FileResolveResult { SourceFile = sourceFile, ProjectFile = projectFile };
+      if(SourceFileOf(projectFiles) is {} found)
+         return new FileResolveResult { SourceFile = found.Source, ProjectFile = found.File };
+
+      var projectFile = projectFiles[0];
 
       // Fallback: search PSI modules directly for a source file at this path.
       // ToSourceFiles() can return empty when the PSI cache is stale or the file
@@ -85,6 +85,27 @@ public static class PsiHelpers
                 ProjectFile = projectFile,
                 Error = $"File exists in project but PSI source is not available (index may be stale): {projectFile.Location.FullPath}"
              };
+   }
+
+   /// <summary>
+   ///   The source file of one of <paramref name="projectFiles"/>, all at one path: the first that declares its code to
+   ///   the code model, else the first at all.
+   /// </summary>
+   /// <remarks>
+   ///   A file can be an item of several sprojs. Compze's documentation examples are <c>None</c> items of the sproj whose
+   ///   folder holds them and compile only in a website's sproj, which links them. Rider still parses the <c>None</c>
+   ///   item, but nothing it declares resolves: on 2026-12-20 a rename at a position in one refused with
+   ///   CanNotBeRenamed, and so did a batch rename by name, which finds its target again by path.
+   /// </remarks>
+   static (IProjectFile File, IPsiSourceFile Source)? SourceFileOf(IEnumerable<IProjectFile> projectFiles)
+   {
+      List<(IProjectFile File, IPsiSourceFile Source)> sourceFiles = [];
+      foreach(var file in projectFiles)
+         foreach(var source in file.ToSourceFiles())
+            sourceFiles.Add((file, source));
+      return sourceFiles.Where(it => it.Source.Properties.ProvidesCodeModel).Concat(sourceFiles)
+                        .Select(it => ((IProjectFile File, IPsiSourceFile Source)?)it)
+                        .FirstOrDefault();
    }
 
    /// <summary>
