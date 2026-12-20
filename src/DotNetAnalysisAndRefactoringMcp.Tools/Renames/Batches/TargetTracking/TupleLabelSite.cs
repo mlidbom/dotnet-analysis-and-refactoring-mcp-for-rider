@@ -5,8 +5,9 @@ using JetBrains.Util;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 
-/// <summary>Rider can replace a complete type usage to rename one component. Find its siblings
-///   in the same declaration before the transaction commits and the tree can be reparsed.</summary>
+/// <summary>Rider can replace a complete type usage to rename one component. Find each label
+///   in the same declaration before the transaction commits and the tree can be reparsed.
+///   A change that propagated from another declaration can already have renamed this label.</summary>
 sealed class TupleLabelSite(IDeclaration owner, int ordinal, string label)
 {
    readonly IDeclaration _owner = owner;
@@ -26,12 +27,19 @@ sealed class TupleLabelSite(IDeclaration owner, int ordinal, string label)
       return null;
    }
 
-   public TextRange? AfterTypeReplacement()
+   public (TextRange Range, bool Renamed)? AfterTypeReplacement(RenameRequest request)
    {
       if(!_owner.IsValid()) return null;
       var index = 0;
       foreach(var component in _owner.Descendants().OfType<ITupleTypeComponent>())
-         if(index++ == _ordinal) return component.ExplicitName == _label ? component.NameIdentifier?.GetDocumentRange().TextRange : null;
+      {
+         if(index++ != _ordinal) continue;
+         if(component.NameIdentifier is not {} identifier) return null;
+         var range = identifier.GetDocumentRange().TextRange;
+         if(component.ExplicitName == _label) return (range, false);
+         if(_label == request.OldName && component.ExplicitName == request.NewName) return (range, true);
+         return null;
+      }
       return null;
    }
 }

@@ -25,4 +25,21 @@ public static class Thermometer
    public static (int Low, int High) Limits() => (Freezing, Boiling);
    public static (int, int)[] EitherOrder() => new[] { (Freezing, Boiling), (Boiling, Freezing) };
    public static (int, int)[] EitherLimit(bool cold) => new[] { cold ? (Freezing, 1) : (Boiling, 2) };
+
+   public static bool Compared() => (Freezing, Boiling).Must().Be((0, 100));
+
+   public static int ByPosition()
+   {
+      var reading = (Freezing, Boiling);
+      return reading.Item1;
+   }
+
+   public static int ByLabel()
+   {
+      var reading = (Freezing, Boiling);
+      var other = (Freezing, 100);
+      return reading.Freezing + other.Item1;
+   }
+
+   public static bool ExplicitLabel() => (Freezing: Freezing, Boiling).Must().Be((0, 100));
 }

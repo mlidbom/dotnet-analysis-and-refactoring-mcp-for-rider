@@ -66,7 +66,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       "update correctly or a protected member it would hide, is not applied unless 'applyDespiteConflicts' is true. " +
       "An unsafe change of receiver or virtual dispatch rolls back even then. " +
       $"Pass 1 to {RenameBatch.MaximumSize} items in 'renames' for a batch. Use positions and symbolNames from before the first edit. " +
-      "Each item reports its result in order and a conflict refuses only its item. Set dryRun and applyDespiteConflicts on the whole call. " +
+      "Each item reports its result in order, including when an earlier item already renamed the requested tuple label. " +
+      "A conflict refuses only its item. Set dryRun and applyDespiteConflicts on the whole call. " +
       "Disk synchronization and saving run for each edit. A batch starts renames for about 40 seconds, to answer before the MCP client " +
       "gives up: each rename it didn't start says so, with the item to send it again as, at its position after the earlier renames.";
 
@@ -212,7 +213,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
 
          var tupleElements = ImplicitlyNamedTupleElements.Before(_solution, request.OldNames);
          renamedTheCode = transaction.Run(workflow.RenameTheCode);
-         transaction.Run(tupleElements.TakeOutTheNamesCSharpDidntGive);
+         transaction.Run(tupleElements.KeepOnlyLabelsReadByCode);
          var conflicts = workflow.ReadTheConflicts();
          var changedFiles = transaction.ChangedFiles;
          outcome = new RenameOutcome(request, conflicts, changedFiles, tupleElements, SolutionRoot.Of(_solution));
@@ -222,7 +223,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
             return $"Didn't rename {request}. Rider's rename changed no source file. Try the declaration or the expression that supplies the value.";
          if(!request.IsADryRun && transaction.Run(() => conflicts.Hidden.CorrectCasts(transaction)) is {} unsafeCast)
             return $"Didn't rename {request}. {unsafeCast} The rename was rolled back.";
-         if(!request.IsADryRun) targets?.RememberPositionsBeforeCommit();
+         if(!request.IsADryRun) targets?.RememberPositionsBeforeCommit(request);
          transaction.Complete();
       }
 
