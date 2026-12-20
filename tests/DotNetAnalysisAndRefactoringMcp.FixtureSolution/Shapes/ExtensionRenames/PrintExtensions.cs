@@ -1,5 +1,6 @@
 namespace Shapes.ExtensionRenames;
 
+/// <summary>Mounts, trims and shows prints, as <see cref="PrintExtensions.Display"/> does.</summary>
 public static class PrintExtensions
 {
    extension(Print @this)

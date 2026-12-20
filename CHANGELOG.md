@@ -94,8 +94,11 @@ plugin is a fork of.
   documentation examples, now resolve to the compiled copy, and edits there no longer hang Rider on
   a message box or report the file's other copies as missing the edit.
 
-- `rename_symbol` preserves the receiver, type spellings and spacing in crefs to C# 14
-  extension methods. Renaming overloads together used to drop one signature and expand another.
+- `rename_symbol` keeps a cref's parameter list as its author spelled it, for every method it renames:
+  implementations, overrides and C# 14 extension methods included. Renaming overloads to one sname
+  in a batch used to drop the first one's parameter list, which left its crefs ambiguous (CS0419), and
+  expand the other's types. A cref written without a parameter list gets one only where the new sname is
+  overloaded.
 
 - When the private Rider is full, the standalone primary closes the least recently used idle worktree
   before opening another. Set `maxPrivateWorktrees` to 1 through 9 (default 9). If every worktree is in

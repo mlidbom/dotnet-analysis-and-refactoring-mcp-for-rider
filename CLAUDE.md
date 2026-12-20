@@ -703,14 +703,22 @@ For lambda parameters, `Renames.SiblingLambdaParameters` checks the declaration 
 conflict points to. ReSharper reports a conflict between sibling lambdas in a chain or in a single call.
 Ignore it only for two disjoint C# lambdas. A duplicate in the same parameter list remains an error.
 
+### Crefs to renamed methods
+
+`DocCommentBlock.BindReferenceTo` omits a cref's signature if the new sname alone resolves, otherwise
+`DocCommentBlock.GetSignatureText` uses long type spellings. Renaming the next overload in a batch
+then left the first cref ambiguous (CS0419): in Compze.DbPool and Compze.Threading on 2026-12-20.
+`Renames.MethodCrefs` captures the C# cref references to every method in `RenameDataModel.AllRenames`
+before the rename, under each form `ExtensionBlockMember.FormsOf` gives. For each comment token
+holding one written with a parameter list, it restores the original token with only those
+identifiers changed inside the PSI transaction. A token whose crefs have no parameter list stays as
+ReSharper binds it, which adds one only where the new sname is overloaded. See
+`Refactoring.When_a_batch_renames_overloads_that_crefs_name_with_a_parameter_list`.
+
 ### C# 14 extension methods
 
-ReSharper resolves a cref such as `PrintExtensions.Mount(Print)` to the generated static method.
-`DocCommentBlock.BindReferenceTo` omits the signature if the new sname alone resolves, otherwise
-`DocCommentBlock.GetSignatureText` uses long type spellings. Renaming the next overload in a batch
-can make the first cref ambiguous. `Renames.ExtensionMethodCrefs` captures the resolved references
-under `ICSharpExtensionMemberWithSecondaryMember.SecondaryMember` before the rename. It restores
-each original comment token with only those identifiers changed inside the PSI transaction.
+ReSharper resolves a cref such as `PrintExtensions.Mount(Print)` to the generated static method,
+which `Renames.MethodCrefs` covers as well.
 
 Named arguments in extension and static calls both resolve to the generated method's parameter.
 `ExtensionMethodArguments.Include` finds it by shared declaration, searches its references with
@@ -984,7 +992,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
     ParameterHierarchy.cs              # The parameter at one position across members and the compiled members that keep it
     ExtensionMethodArguments.cs        # Named arguments bound to the generated method's parameter
-    ExtensionMethodCrefs.cs            # Original comment tokens and the resolved method identifiers to rename
+    MethodCrefs.cs                     # Crefs to the renamed methods written with a parameter list, kept as their authors spelled them
     SiblingLambdaParameters.cs         # Duplicate parameter conflicts between lambdas with disjoint scopes
     QueryRangeVariableUsages.cs        # Usages that resolve to generated query parameters and anonymous type properties
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back

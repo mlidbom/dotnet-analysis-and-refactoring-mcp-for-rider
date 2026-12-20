@@ -90,7 +90,7 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
       var query = DataModel.InitialDeclaredElement is IQueryRangeVariable variable
                      ? new QueryRangeVariableUsages(variable, DataModel.ReferencesStore)
                      : null;
-      var crefs = ExtensionMethodCrefs.Capture(DataModel.InitialDeclaredElement, DataModel.ReferencesStore);
+      var crefs = MethodCrefs.Capture(DataModel);
       ExtensionMethodArguments.Include(DataModel.InitialDeclaredElement, DataModel.ReferencesStore);
       if(!new RenameRefactoring(this, Solution, _driver).Execute(progress)) return false;
       query?.Rename(LanguageSpecific[DataModel.LanguageType]);

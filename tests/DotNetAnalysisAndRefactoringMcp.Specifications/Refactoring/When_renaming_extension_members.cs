@@ -45,7 +45,7 @@ public class When_renaming_extension_members(TheSandboxWithTheFixtureSolution sa
       _the.Answers.Must().NotContain("WARNING").NotContain("conflict").NotContain("error");
 
    [XF] public void the_rename_warns_when_a_cref_becomes_ambiguous() =>
-      _the.Ambiguity.Must().Contain("WARNING: Rider found new cref warnings").Contain("Gallery.cs:3:").Contain("Ambiguous cref 'Display'");
+      _the.Ambiguity.Must().Contain("WARNING: Rider found new cref warnings").Contain("PrintExtensions.cs:3:").Contain("Ambiguous cref 'Display'");
 
    [XF] public void editing_the_adjacent_cref_preserves_the_signatureless_cref() =>
       _the.Gallery.Must().Contain("PrintExtensions.Display\"/> after <see cref=\"PrintExtensions.Attach(Print)");
@@ -60,12 +60,12 @@ public class When_renaming_extension_members(TheSandboxWithTheFixtureSolution sa
    {
       var filePath = sandbox.PathOf(Folder + "PrintExtensions.cs");
       var before = Code();
-      var methods = new[] { At(7, "Mount", "Attach"), At(8, "Mount", "Attach") };
-      var parameters = new[] { At(9, "margin", "border"), At(9, "height", "length", false) };
+      var methods = new[] { At(8, "Mount", "Attach"), At(9, "Mount", "Attach") };
+      var parameters = new[] { At(10, "margin", "border"), At(10, "height", "length", false) };
       var preview = Call(new { renames = methods.Concat(parameters).ToArray(), dryRun = true });
       var afterPreview = Code();
-      var conflict = Call(At(9, "margin", "height"));
-      var ambiguity = Call(At(11, "Hang", "Display"));
+      var conflict = Call(At(10, "margin", "height"));
+      var ambiguity = Call(At(12, "Hang", "Display"));
       var answers = Call(new { renames = methods }) + Call(new { renames = parameters })
                   + Call(At(7, "tone", "intensity", path: Caller));
       return new(before, preview, afterPreview, conflict, Read(Folder + "Print.cs"), Read(Folder + "PrintFrame.cs"),
