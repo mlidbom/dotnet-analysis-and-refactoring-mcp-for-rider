@@ -23,22 +23,34 @@ static class StandInPort
    /// <remarks>
    ///   Until 2026-12-10 the range reached 49999: on 2026-12-10 a run's port, 49870, was taken in between, the primary
    ///   waited for it until its deadline, and the specification found nothing listening there.
+   ///   On 2026-12-20 an IPv6 listener on port 42050 allowed an IPv4 loopback socket but blocked the HTTP prefix.
    /// </remarks>
    public static int AFreeOneForTheBaseOfThePrivateRider()
    {
-      using var free = Bind(40000, 49150, portsPerCluster: 10);
-      return ((IPEndPoint)free.LocalEndPoint!).Port;
+      const int first = 40000, ports = 10, clusters = (49152 - first) / ports;
+      for(var attempt = 0; attempt < clusters; attempt++)
+      {
+         var basePort = first + Interlocked.Increment(ref _nextCluster) % clusters * ports;
+         using var probe = new HttpListener();
+         foreach(var port in Enumerable.Range(basePort, ports)) probe.Prefixes.Add($"http://127.0.0.1:{port}/");
+         try
+         {
+            probe.Start();
+            return basePort;
+         }
+         catch(HttpListenerException taken) when(taken.ErrorCode is 183 or 32 or 5) { } // A registration, socket or URL reservation.
+      }
+      throw new IOException("No ten-port range was available for the private Rider.");
    }
 
-   static Socket Bind(int first, int pastLast, int portsPerCluster = 1)
+   static Socket Bind(int first, int pastLast)
    {
-      var clusters = (pastLast - first) / portsPerCluster;
 #pragma warning disable CA5394 //review: it picks where to start looking for a free port, so that runs side by side don't all try the same one first. Nothing secret depends on it.
-      var firstTried = portsPerCluster == 1 ? Random.Shared.Next(clusters) : Interlocked.Increment(ref _nextCluster) % clusters;
+      var firstTried = Random.Shared.Next(first, pastLast);
 #pragma warning restore CA5394
-      for(var offset = 0; offset < clusters; offset++)
+      for(var offset = 0; offset < pastLast - first; offset++)
       {
-         var port = first + (firstTried + offset) % clusters * portsPerCluster;
+         var port = first + (firstTried - first + offset) % (pastLast - first);
          var candidate = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true };
          try
          {

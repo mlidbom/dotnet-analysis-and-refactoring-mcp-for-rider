@@ -21,7 +21,8 @@ public class When_every_backend_port_is_taken : APrimaryWithStandInRiders
       foreach(var port in Enumerable.Range(PrivateRider.BasePort + 1, 8))
          otherService.Prefixes.Add($"http://127.0.0.1:{port}/");
       otherService.Start();
-      using var last = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { ExclusiveAddressUse = true };
+      using var last = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+      last.ExclusiveAddressUse = true;
       last.Bind(new IPEndPoint(IPAddress.Loopback, PrivateRider.BasePort + 9));
       _answer = await CallNamingAFileIn(Repositories.Named).WaitAsync(TimeSpan.FromSeconds(5));
    }

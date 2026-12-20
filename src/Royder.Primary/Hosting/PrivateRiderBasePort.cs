@@ -83,10 +83,10 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
          using var probe = TryListen(port);
          if(probe != null) return null;
       }
-      return $"All private Rider backend ports ({Number + 1}-{last}) are in use.";
+      return $"No private Rider backend ports ({Number + 1}-{last}) are available.";
    }
 
-   static HttpListener? TryListen(int port)
+   HttpListener? TryListen(int port)
    {
       var listener = new HttpListener();
       try
@@ -95,8 +95,9 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
          listener.Start();
          return listener;
       }
-      // Another HTTP registration (183) or a socket of another process (32).
-      catch(HttpListenerException taken) when(taken.ErrorCode is 183 or 32)
+      // Another registration (183), socket (32) or URL reservation denying access (5).
+      // The backend can skip a denied prefix. Denial on the required base port must fail immediately.
+      catch(HttpListenerException taken) when(taken.ErrorCode is 183 or 32 || taken.ErrorCode == 5 && port != Number)
       {
          listener.Close();
          return null;

@@ -21,8 +21,9 @@ sealed class ManagedWorktree(RegisteredWorktree registration, PendingWorktree op
    static readonly TimeSpan HowLongItsBackendMayTakeToSay = TimeSpan.FromSeconds(5);
 
    readonly IThreadShared<Activity> _activity = IThreadShared.New(new Activity(clock.GetTimestamp()));
+   readonly PendingWorktree _opening = opening;
    public RegisteredWorktree Registration { get; } = registration;
-   public string SolutionPath { get; } = opening.Solution;
+   public string SolutionPath => _opening.Solution;
 
    /// <summary>Rider's backend for its solution, the Royder server at the backend's own port: null until Rider has opened it.</summary>
    public RiderEndpoint? Backend => _activity.Locked(it => it.Backend);
@@ -106,7 +107,7 @@ sealed class ManagedWorktree(RegisteredWorktree registration, PendingWorktree op
    public bool CanMakeRoom => _activity.Locked(CanCloseForCapacity);
 
    bool CanCloseForCapacity(Activity activity) =>
-      activity.Ready && !opening.HasWaitingCalls && activity.WhyItCannotClose(clock.GetUtcNow()) == null;
+      activity.Ready && !_opening.HasWaitingCalls && activity.WhyItCannotClose(clock.GetUtcNow()) == null;
 
    public void MarkReady()
    {
