@@ -281,7 +281,7 @@ it reverted a file the agent had just restored. `tests/live_disk_sync.py` checks
 serves (`SwappableTools.FirstFolder`): `%LOCALAPPDATA%\Royder\calls` for the everyday Riders and the standalone
 primary's private Rider, `%LOCALAPPDATA%\Royder\sandbox\calls` for the sandbox and its peer. A record has
 the time the call began, the solution, the tool, how many files the arguments named, the total time and each step's
-in milliseconds (`expand`, `diskSync`, `indexing`, `moduleReferences`, `work`, `save`, `fileMoves`, those the call ran;
+in milliseconds (`expand`, `diskSync`, `indexing`, `moduleReferences`, `work`, `errorCheck` within `work`, `save`, `fileMoves`, those the call ran;
 see `ToolCallStep`), and whether it
 answered with an error: an object with an `error`, or a throw, the timeout included. Each edit of a batch
 (`IMcpEditBatchTool`) runs as a call of its own and has a record of its own, with `batch`, the batch's `id`, and `edit`,
@@ -712,6 +712,64 @@ part of the rename. `Renames.QueryRangeVariableUsages` reads the references unde
 copies the new identifier and checks that every use resolves back to the declaration inside the transaction.
 `Refactoring.When_renaming_a_query_range_variable` exercises `from`, `let`, `join`, `join … into` and a continuation.
 
+### Hiding an inherited protected member
+
+Rider's `NewTypeMemberConflictSearcher` gives the dialog a warning. In the sandbox its text
+even had the declarations backwards, saying `Instrument.Measure` would hide `MeasuringStick.Measure`.
+`CSharpReferenceBindingUtil.SafeQualifierCast` uses `base` for the immediate parent and can
+cast `this` to a more distant ancestor. That cast fails CS1540, illegal protected access.
+`Renames.HiddenProtectedMembers` checks the declarations in the hierarchy conflict against
+`ITypeMember.GetHiddenMembers` and makes hiding a protected member an error. When explicitly
+applied, it follows the transaction's rollback changes to identify new casts. It replaces casts
+of `this` with `base` only if dispatch and the resolved member are preserved. Otherwise the rename
+rolls back. See `Refactoring.When_a_rename_hides_a_protected_member`.
+
+### Renaming projected tuple elements
+
+Rider's `RenameTupleComponentWorkflow` can replace a complete return type. The next batch
+target can lose its marker even when the edit is the same length. `TargetTracking.TupleLabelSite`
+finds a sibling by its ordinal and sname within the same declaration before commit.
+
+On 2026-12-20 the sandbox's unmodified workflow left a `Select` lambda's labels behind when
+renaming elements of the return type of a collection spread. C# allows those different labels.
+At a usage in `Where` the workflow reported success and changed nothing. At a usage after
+`ToList` it wrote out a nullable list type in place of `var` and left the literal alone.
+`Renames.ProjectedTuple` follows a resolved `Enumerable` chain to its selector. For an inferred
+sequence it starts at the literal and lets `RenameTupleComponentContext.FixStateAfterChange`
+update the affected usages. For a declared return type it updates the corresponding explicit
+label after the workflow. A rename changing no source file now says so instead of reporting
+success. See `Refactoring.When_renaming_projected_tuple_elements`.
+
+### Inferred tuple labels
+
+Before a rename, `ImplicitlyNamedTupleElement.KeepsInferredName` checks for duplicate labels and
+asks `CSharpExpressionUtil.GetTargetType` which labels survive conversion. ReSharper writes a label
+even where the tuples in `new[]` disagree and the common type drops it. Keeping that label causes
+CS8123, an ignored tuple label. `Refactoring.When_renaming_a_field_that_names_tuple_elements` checks
+this alongside a generic call where the old label is needed.
+
+### New errors in edited files
+
+`FileErrors.SourceErrors` is the PSI walk shared with `get_file_errors`. It includes syntax,
+resolve and access errors, a protected call through a cast of `this` among them. It cannot
+replace a build. Warnings such as ignored tuple labels are outside its scope.
+
+`FileErrors.ErrorsOfEdit` listens for the first physical tree or document change on Rider's
+main thread. A Roslyn fix can edit the document directly. Commit the documents before reading
+the resulting trees, or the check still sees the old code. Follow each error's offset through
+document changes. Where Rider replaces the range itself, compare by message and node text,
+counting repeats separately. Identical errors inside a replacement can cancel out. Report up to ten
+new errors by file, line and column. The one-second budget counts the checks before and after
+the edit together, checked between files and tree nodes. Each batch item has its own check.
+An interrupted check warns that results may be missing. Object answers keep warnings in
+`notes`. See `Refactoring.When_an_edit_introduces_errors` and
+`Refactoring.When_a_batch_leaves_an_unresolved_call`.
+
+On 2026-12-20 the sandbox ran `Refactoring.When_a_batch_renames_a_field_used_across_partial_files`.
+The 43 edits took 10,085.4 ms over two calls (42 and one retry). The `errorCheck` step inside
+`work` took 342.1 ms in total, 7.2 ms median, 8.9 ms at the 90th percentile and 24.8 ms maximum.
+These are main-thread checks measured in the sandbox's `calls.jsonl`, rounded to 0.1 ms per item.
+
 ### Unresolved usages after a rename
 
 `UsagesLeftBehind` checks the old sname in the committed code after the rename, or the original code for a
@@ -844,6 +902,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     CallScope.cs                       # The code followed: the solution's, narrowed to namespaces, widened to assemblies
     CallsNotShown.cs                   # The calls left out, by assembly, for the answer's last line
   TypeHierarchies/                     # get_type_hierarchy's trees: Supertypes, Subtypes; TypeHierarchy writes the outline
+  FileErrors/                          # SourceErrors collects a FileReport for get_file_errors and ErrorsOfEdit
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
     IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files

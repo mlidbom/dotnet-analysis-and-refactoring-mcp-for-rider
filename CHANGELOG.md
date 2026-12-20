@@ -11,6 +11,10 @@ plugin is a fork of.
 
 ### Added
 
+- Edits warn about new syntax, resolve and access errors that Rider finds in the changed files.
+  The check lists up to ten locations, warns when it runs out of time, and runs for each
+  rename in a batch. JSON answers include the warnings in `notes`.
+
 - `rename_symbol` accepts up to 100 `renames` per call. Give each symbol or position as it was before the first edit.
   The answer reports each rename, preview or refusal in order, including the files it changed. Each edit uses the
   same disk synchronization and save as a single rename. A batch starts renames until 15 seconds before the caller's deadline,
@@ -84,6 +88,17 @@ plugin is a fork of.
   and that `get_diagnostics`, or `inspect_code` with `changedSince`, reports those. It called itself a compile check.
 
 ### Fixed
+
+- `rename_symbol` follows tuple labels through LINQ projections, keeps `var` in inferred lists
+  and tracks sibling tuple elements in a batch when Rider replaces the return type. A rename
+  that changes no source file no longer reports success.
+
+- `rename_symbol` refuses to hide an inherited protected member unless `applyDespiteConflicts` is set.
+  When applied, it replaces illegal casts of `this` with `base` and checks the binding. An unsafe
+  change of receiver or virtual dispatch rolls back the rename.
+
+- `rename_symbol` drops inferred tuple labels that the target tuple type would ignore, including
+  inconsistent labels in an implicitly typed array. This avoids compiler warning CS8123.
 
 - A `rename_symbol` batch keeps later targets in a file when ReSharper commits many edits as a single
   replacement. Renaming a widely used field could previously leave every later item in that file unavailable.

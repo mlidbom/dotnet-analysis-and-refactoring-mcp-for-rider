@@ -63,7 +63,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       "changed, saved before it answers. A rename or preview warns of unresolved code usages of the old name to check by hand. " +
       "Set 'dryRun' to true to preview conflicts and affected files WITHOUT " +
       "modifying any code or renaming any file. A rename with an error conflict, such as a usage ReSharper can't " +
-      "update correctly, is not applied unless 'applyDespiteConflicts' is true. " +
+      "update correctly or a protected member it would hide, is not applied unless 'applyDespiteConflicts' is true. " +
+      "An unsafe change of receiver or virtual dispatch rolls back even then. " +
       $"Pass 1 to {RenameBatch.MaximumSize} items in 'renames' for a batch. Use positions and symbolNames from before the first edit. " +
       "Each item reports its result in order and a conflict refuses only its item. Set dryRun and applyDespiteConflicts on the whole call. " +
       "Disk synchronization and saving run for each edit. A batch starts renames for about 40 seconds, to answer before the MCP client " +
@@ -212,9 +213,15 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          var tupleElements = ImplicitlyNamedTupleElements.Before(_solution, request.OldNames);
          renamedTheCode = transaction.Run(workflow.RenameTheCode);
          transaction.Run(tupleElements.TakeOutTheNamesCSharpDidntGive);
-         outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, tupleElements, SolutionRoot.Of(_solution));
+         var conflicts = workflow.ReadTheConflicts();
+         var changedFiles = transaction.ChangedFiles;
+         outcome = new RenameOutcome(request, conflicts, changedFiles, tupleElements, SolutionRoot.Of(_solution));
          if(outcome.IsRefused)
             return outcome.Refused();
+         if(!request.IsADryRun && changedFiles.Count == 0)
+            return $"Didn't rename {request}. Rider's rename changed no source file. Try the declaration or the expression that supplies the value.";
+         if(!request.IsADryRun && transaction.Run(() => conflicts.Hidden.CorrectCasts(transaction)) is {} unsafeCast)
+            return $"Didn't rename {request}. {unsafeCast} The rename was rolled back.";
          if(!request.IsADryRun) targets?.RememberPositionsBeforeCommit();
          transaction.Complete();
       }

@@ -142,7 +142,7 @@ sealed class ToolCallRecord
       return answer;
    }
 
-   void Took(ToolCallStep step, TimeSpan time) => _measured.Locked(it => it.Took(step, time));
+   public void Took(ToolCallStep step, TimeSpan time) => _measured.Locked(it => it.Took(step, time));
 
    /// <summary>
    ///   Whether <paramref name="answer"/> is an error, as the tools answer one: an object with an <c>error</c>, such as

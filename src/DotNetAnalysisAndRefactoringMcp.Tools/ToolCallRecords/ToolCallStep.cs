@@ -31,6 +31,9 @@ enum ToolCallStep
    /// <summary>The tool's own work: for a batch of edits, every edit, each a call of its own with a record of its own.</summary>
    Work,
 
+   /// <summary>Time within the work spent comparing errors before and after the edit.</summary>
+   ErrorCheck,
+
    /// <summary>
    ///   Saving the documents an edit changed: what was unsaved before it, and the save after it, through
    ///   <see cref="Disk.UnsavedDocuments"/>.

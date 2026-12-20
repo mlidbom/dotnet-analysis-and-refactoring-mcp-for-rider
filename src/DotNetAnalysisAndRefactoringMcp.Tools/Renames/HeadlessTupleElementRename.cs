@@ -39,7 +39,10 @@ sealed class HeadlessTupleElementRename : IHeadlessRename
 
    readonly RenameTupleComponentWorkflow _workflow;
 
-   HeadlessTupleElementRename(RenameTupleComponentWorkflow workflow) => _workflow = workflow;
+   readonly ProjectedTuple? _projection;
+
+   HeadlessTupleElementRename(RenameTupleComponentWorkflow workflow, ProjectedTuple? projection) =>
+      (_workflow, _projection) = (workflow, projection);
 
    /// <summary>
    ///   A rename to <paramref name="newName"/> of the tuple element <paramref name="reference"/> names, which lasts as long
@@ -49,7 +52,7 @@ sealed class HeadlessTupleElementRename : IHeadlessRename
    {
       var workflow = new RenameTupleComponentWorkflow(solution, "DotNetAnalysisAndRefactoringMcp.RenameTupleElement");
       var context = solution.GetComponent<DataContexts>().CreateWithDataRules(lifetime, DataRulesFor(solution, reference, newName));
-      return workflow.Initialize(context) ? new HeadlessTupleElementRename(workflow) : null;
+      return workflow.Initialize(context) ? new HeadlessTupleElementRename(workflow, ProjectedTuple.At(reference, newName)) : null;
    }
 
    /// <summary>Whether <paramref name="reference"/> names a tuple element that ReSharper can rename from it.</summary>
@@ -73,7 +76,10 @@ sealed class HeadlessTupleElementRename : IHeadlessRename
    public bool RenameTheCode()
    {
       using var progress = NullProgressIndicator.Create();
-      return _workflow.CreateRefactoring(_driver).Execute(progress);
+      if(_projection is { StartsAtAUse: true }) return _projection.RenameAtLiteral(_driver, progress);
+      if(!_workflow.CreateRefactoring(_driver).Execute(progress)) return false;
+      _projection?.FollowReturnType();
+      return true;
    }
 
    /// <summary>The conflicts <see cref="RenameTheCode"/> found, read now: inside its transaction, before a rollback.</summary>

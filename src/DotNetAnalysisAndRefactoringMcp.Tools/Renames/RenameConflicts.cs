@@ -17,6 +17,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 /// </remarks>
 sealed class RenameConflicts
 {
+   public HiddenProtectedMembers Hidden { get; } = new();
+
    /// <summary>The conflicts' and their parts' failures to be read, which cost only what failed.</summary>
    readonly SkippedElements _unreadable = new();
 
@@ -31,6 +33,12 @@ sealed class RenameConflicts
       {
          if(SiblingLambdaParameters.CanShareTheName(renamed, conflict)) continue;
          var isValid = _unreadable.Read(() => "whether a conflict is valid", () => (bool?)conflict.IsValid);
+         if(isValid != false && Hidden.ConflictIn(conflict) is {} hiding)
+         {
+            lines.Add(hiding);
+            HasAnError = true;
+            continue;
+         }
          lines.Add(LineOf(conflict, isValid));
          HasAnError |= conflict.Severity == ConflictSeverity.Error && isValid != false;
       }

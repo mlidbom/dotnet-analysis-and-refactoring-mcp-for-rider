@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using JetBrains.DocumentManagers.Transactions;
+using JetBrains.DocumentModel;
 using JetBrains.DocumentModel.Transactions;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
@@ -57,6 +58,9 @@ sealed class EditTransaction : IDisposable
    /// </remarks>
    public IReadOnlyList<IPsiSourceFile> ChangedFiles => _changedBeforeTheRollback ?? FilesWhoseTextChanged();
 
+   /// <summary>The changes that take each edited document back to its original text, last edit first.</summary>
+   public Dictionary<IDocument, List<DocumentChange>> RollbackChanges => TheDocumentTransaction.GetCurrentRollbackChanges();
+
    /// <summary>
    ///   Runs <paramref name="refactoring"/>, ReSharper's own code, in the transaction. What it throws is thrown again as a
    ///   <see cref="RolledBackEdit"/>, which tells the caller that nothing was changed, and <paramref name="whenItThrows"/>,
@@ -99,7 +103,7 @@ sealed class EditTransaction : IDisposable
    IReadOnlyList<IPsiSourceFile> FilesWhoseTextChanged()
    {
       var affectedFiles = ThePsiTransaction.AffectedFiles;
-      var changesARollbackUndoes = TheDocumentTransaction.GetCurrentRollbackChanges();
+      var changesARollbackUndoes = RollbackChanges;
       return [.. affectedFiles.Where(it => changesARollbackUndoes.ContainsKey(it.Document))];
    }
 
