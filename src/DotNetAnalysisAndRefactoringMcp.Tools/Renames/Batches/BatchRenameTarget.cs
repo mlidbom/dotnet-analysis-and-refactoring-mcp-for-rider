@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.ProjectModel;
@@ -31,6 +32,12 @@ sealed class BatchRenameTarget
    public IReadOnlyCollection<string> DestinationFolders { get; }
    public JObject Arguments { get; }
    public RenameSite? Site => _tracker.Site;
+
+   /// <summary>A previous item supplied exactly the requested label. Verify the saved file before reporting it.</summary>
+   public string? AlreadyRenamed() =>
+      Site is { LastRename: {} rename } site && rename.Label == Arguments.Value<string>("newName") && site.Matches(DiskText.Now(site.File))
+         ? $"{OriginalName} was already renamed by item {rename.Item} to {rename.Label}."
+         : null;
 
    public void Follow(RenamedFile file)
    {

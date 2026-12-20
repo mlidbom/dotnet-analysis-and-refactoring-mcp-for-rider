@@ -739,6 +739,11 @@ rolls back. See `Refactoring.When_a_rename_hides_a_protected_member`.
 Rider's `RenameTupleComponentWorkflow` can replace a complete return type. The next batch
 target can lose its marker even when the edit is the same length. `TargetTracking.TupleLabelSite`
 finds a sibling by its ordinal and sname within the same declaration before commit.
+When the label itself changes from the current item's old sname to its new one, remember
+the new position and the item number. A field's rename can reach a method's return type
+through a generic call and `TaskAwaiter.GetResult`. `BatchRenameTarget.AlreadyRenamed`
+credits the earlier item only for the same requested label and the whole text verified
+on disk. See `Refactoring.When_a_batch_renames_a_tuple_field_and_the_method_that_supplies_it`.
 
 On 2026-12-20 the sandbox's unmodified workflow left a `Select` lambda's labels behind when
 renaming elements of the return type of a collection spread. C# allows those different labels.
@@ -755,8 +760,11 @@ success. See `Refactoring.When_renaming_projected_tuple_elements`.
 Before a rename, `ImplicitlyNamedTupleElement.KeepsInferredName` checks for duplicate labels and
 asks `CSharpExpressionUtil.GetTargetType` which labels survive conversion. ReSharper writes a label
 even where the tuples in `new[]` disagree and the common type drops it. Keeping that label causes
-CS8123, an ignored tuple label. `Refactoring.When_renaming_a_field_that_names_tuple_elements` checks
-this alongside a generic call where the old label is needed.
+CS8123, an ignored tuple label. Even where the tuple type keeps a label, a comparison or a
+positional read needs none. `ImplicitlyNamedTupleElement.KeepOnlyIfRead` finds the old label's
+readers in the containing member, removes the label inserted by Rider and restores it only if
+a reader loses its binding. Existing explicit labels stay. See
+`Refactoring.When_renaming_a_field_that_names_tuple_elements`.
 
 ### New errors in edited files
 

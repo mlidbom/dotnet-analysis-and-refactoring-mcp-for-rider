@@ -1,11 +1,16 @@
 #nullable enable
+using System;
 using System.Linq;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.CSharp.Tree;
 using JetBrains.ReSharper.Psi.CSharp.Util;
+using JetBrains.ReSharper.Psi.Resolve;
 using JetBrains.ReSharper.Psi.Tree;
 using JetBrains.ReSharper.Psi.Util;
+using JetBrains.ReSharper.Refactorings.CSharp.ChangeType;
+using JetBrains.ReSharper.Refactorings.RenameTupleComponent;
+using JetBrains.ReSharper.Resources.Shell;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
@@ -47,7 +52,7 @@ sealed class ImplicitlyNamedTupleElement
    /// <summary>
    ///   Whether the inferred sname survives both duplicate labels and conversion to the target tuple type.
    /// </summary>
-   public bool CSharpNamesIt { get; }
+   bool CSharpNamesIt { get; }
 
    /// <summary>
    ///   Whether a rename has written out the element's implicit name, its old name, as ReSharper's rename does where the
@@ -59,8 +64,31 @@ sealed class ImplicitlyNamedTupleElement
    && _element.Value is IReferenceExpression { NameIdentifier: {} renamed }
    && renamed.Name != _implicitName;
 
-   /// <summary>Takes the name written for the element out again, with its colon: <c>(Frost, Frost)</c>, not <c>(Freezing: Frost, Freezing: Frost)</c>.</summary>
-   public void TakeOutItsWrittenName() => _element.SetComponentName(null);
+   /// <summary>
+   ///   Remove the label that Rider added. Keep it only if a reader loses its binding without it.
+   ///   Even two locals in one method with identical tuple types can need different labels.
+   /// </summary>
+   public bool KeepOnlyIfRead()
+   {
+      using var context = CompilationContexts.For(_file);
+      var readers = CSharpNamesIt ? Readers() : [];
+      using var writing = WriteLockCookie.Create();
+      _element.SetComponentName(null);
+      if(readers.All(StillReadsTheElement)) return false;
+      _element.SetComponentName(_implicitName);
+      return true;
+   }
+
+   IReference[] Readers()
+   {
+      var scope = CSharpChangeScopeHelper.GetContainingMemberDeclarationOrTopLevelCodeOrFile(_element)
+               ?? throw new InvalidOperationException("The inferred tuple label has no source scope.");
+      return [.. NamedTupleComponentSearcher.GetInstance(_element.Language).FindReferencesInScope(_implicitName, scope)
+                                           .Where(it => it.GetTreeNode() is not (ITupleComponent or ITupleTypeComponent))];
+   }
+
+   bool StillReadsTheElement(IReference reader) =>
+      reader.IsValid() && reader.Resolve().DeclaredElement is INamedTupleComponent component && component.ShortName == _implicitName;
 
    /// <summary>Where the element is: the path of its file in the work tree, its line number, and the line.</summary>
    public string Place(SolutionRoot root)

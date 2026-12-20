@@ -31,8 +31,14 @@ public class When_renaming_a_field_that_names_tuple_elements(TheSandboxWithTheFi
    [XF] public void the_element_CSharp_names_by_it_keeps_its_old_name_written() =>
       _the.Source.Must().Contain("FreezingReadByItsName() => Same((Freezing: Frost, Boiling)).Freezing;");
 
-   [XF] public void the_answer_says_the_old_name_is_written_out_for_one_element() =>
-      _the.Rename.Must().Contain("\nRider's Rename writes the old name out for 1 tuple element that C# names by it");
+   [XF] public void the_answer_counts_only_the_two_elements_that_are_read_by_their_label() =>
+      _the.Rename.Must().Contain("2 tuple elements");
+
+   [XF] public void a_generic_comparison_needs_no_label() => _the.Source.Must().Contain("Compared() => (Frost, Boiling).Must()");
+   [XF] public void reading_by_position_needs_no_label() => _the.Source.Must().Contain("var reading = (Frost, Boiling);");
+   [XF] public void a_local_read_by_label_keeps_it() => _the.Source.Must().Contain("var reading = (Freezing: Frost, Boiling);");
+   [XF] public void a_read_of_another_local_in_the_same_method_does_not_count() => _the.Source.Must().Contain("var other = (Frost, 100);");
+   [XF] public void an_existing_explicit_label_is_left_alone() => _the.Source.Must().Contain("ExplicitLabel() => (Freezing: Frost, Boiling).Must()");
 
    [XF] public void and_lists_that_element_by_its_file_and_line() => _the.Rename.Must().Contain(TheElementCSharpNamesByIt);
 
