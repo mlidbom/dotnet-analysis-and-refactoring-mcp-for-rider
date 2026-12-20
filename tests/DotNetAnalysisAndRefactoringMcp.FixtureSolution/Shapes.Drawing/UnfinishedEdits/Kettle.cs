@@ -1,6 +1,6 @@
 namespace Shapes.Drawing.UnfinishedEdits;
 
-/// <summary>Renamed by an edit Rider can't begin before the caller's deadline, which is cancelled: it keeps its name.</summary>
+/// <summary>A cancelled edit must leave <see cref="Boil"/> unchanged even after Rider's main thread becomes free.</summary>
 public sealed class Kettle
 {
   public int Boil() => 100;

@@ -10,14 +10,15 @@ using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 namespace DotNetAnalysisAndRefactoringMcp.Specifications.UnfinishedEdits;
 
 /// <summary>
-///   A rename of <c>Kettle</c>, whose caller's deadline is 4 seconds, while a dry run holds Rider's main thread for 8: an
+///   A rename of <c>Kettle.Boil</c>, whose caller's deadline is 4 seconds, while a dry run holds Rider's main thread for 8: an
 ///   edit Rider can't begin until after its caller has given up. Until 2026-12-03 it would have begun, and landed, once
 ///   the main thread was free, after its call had timed out.
 /// </summary>
 /// <remarks>
 ///   The dry run holds the main thread as its work begins there, a fault a specification's call can ask for
 ///   (<c>FaultsForSpecifications</c>), as Rider's frontend held it on 2026-12-02. The rename is sent once the dry run's
-///   work has had a second to begin.
+///   work has had a second to begin. A method rename queues the edit itself. A type rename would wait first
+///   for the main thread to send a rescan of the destination folder.
 /// </remarks>
 public class When_Rider_cannot_begin_an_edit_before_the_callers_deadline(TheSandboxWithTheFixtureSolution sandbox)
 {
@@ -37,7 +38,7 @@ public class When_Rider_cannot_begin_an_edit_before_the_callers_deadline(TheSand
 
    [XF] public void the_answer_comes_before_the_callers_deadline() => _the.AnsweredAfter.Must().BeLessThan(TimeSpan.FromSeconds(CallersDeadlineSeconds));
 
-   [XF] public void the_edit_never_lands_once_the_main_thread_is_free() => _the.KettleOnceTheMainThreadWasFree.Must().Contain("public sealed class Kettle");
+   [XF] public void the_edit_never_lands_once_the_main_thread_is_free() => _the.KettleOnceTheMainThreadWasFree.Must().Contain("public int Boil()");
 
    sealed record Observed(ToolAnswer Answer, TimeSpan AnsweredAfter, string KettleOnceTheMainThreadWasFree);
 
@@ -47,7 +48,7 @@ public class When_Rider_cannot_begin_an_edit_before_the_callers_deadline(TheSand
                                                                   new JsonObject { ["dev.magnus.royder/holdTheMainThreadSeconds"] = 8 }));
       Thread.Sleep(TimeSpan.FromSeconds(1));
       var timer = Stopwatch.StartNew();
-      var answer = sandbox.McpServer.CallWithMeta("rename_symbol", new { symbolName = "Shapes.Drawing.UnfinishedEdits.Kettle", newName = "Teapot" },
+      var answer = sandbox.McpServer.CallWithMeta("rename_symbol", new { symbolName = "Shapes.Drawing.UnfinishedEdits.Kettle.Boil", newName = "Bubble" },
                                                   new JsonObject { ["dev.magnus.royder/answerWithinSeconds"] = CallersDeadlineSeconds });
       var answeredAfter = timer.Elapsed;
       holding.GetAwaiter().GetResult();
