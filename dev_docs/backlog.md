@@ -102,6 +102,26 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **Renaming a C# 14 extension block's method rewrites its crefs wrongly** (2026-12-20, from
+  odd-non-standard-terminology-inventory, Compze). In
+  `src\Compze.Teventive.MemoryImageStateStore\Testing\TaggregateFilesBuilderTestingCE.cs`, a batch of 11 renamed the
+  two overloads `OnAFileSystemInMemory` to `UseInMemoryFileSystem`, by position at lines 16 and 24. The crefs to them in
+  `TaggregateFilesBuilder.cs`, `Testing\IFileSystemInMemory.cs` and `_private\Files\FileSystemInMemory.cs` were
+  rewritten wrongly:
+  - `<see cref="TaggregateFilesBuilderTestingCE.OnAFileSystemInMemory(TaggregateFilesBuilder)"/>`, the overload with no
+    parameters of its own, lost its parameter list. That is CS0419, an ambiguous cref.
+  - `…OnAFileSystemInMemory(TaggregateFilesBuilder,IFileSystemInMemory)` got its parameter types fully qualified.
+
+  The answers said only "Changed N files", with no conflict and no warning. Before and after are in Compze's git: the
+  parent of commit `460e0ec01e` on the branch `odd-non-standart-terminology-inventory`, and that commit, repaired by
+  hand. Likely ReSharper rewrites a cref to an extension member from the generated static method's signature, with the
+  receiver as its first parameter. To do: keep a cref's own form, only the sname changed. Make the new-errors check
+  (`FileErrors.ErrorsOfEdit`) see cref errors, since it said nothing here.
+- **A parameter rename on an extension method left a named argument** (same reporter). `listenOn` in
+  `TcpEndpointTransport(listenOn: IPAddress.Loopback)` in `test\Compze.Tests.SameMachine.EndpointHostProcess\Program.cs`
+  kept its old name. `UsagesLeftBehind` warned. To do: a named argument to a C# 14 extension member's parameter
+  follows the rename.
+
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
