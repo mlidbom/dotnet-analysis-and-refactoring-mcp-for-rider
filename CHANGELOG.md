@@ -85,6 +85,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` updates the uses of C# range variables in later query clauses. It previously changed
+  only the declaration in `from`, `let`, `join` and `into`.
+
 - After files move on disk, an edit reloads affected projects if Rider still lists deleted files or hasn't
   picked up new source files. A rename could otherwise report success while missing implementations and callers.
   If a deletion persists or the reload cannot finish, the refusal lists the files and projects for `reload_projects`.
