@@ -56,7 +56,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       "Namespace does: its declarations, the namespaces nested in it, and the using directives and qualified names, " +
       "moving no file or folder; a qualified 'newName' moves it into another namespace. A named tuple element, such as " +
       "Name in (bool Found, string? Name), is renamed from the position of its name in its tuple type or where code " +
-      "reads it, with the code that reads it. " +
+      "reads it, with the code that reads it. A parameter rename includes the same position throughout the member's " +
+      "hierarchy by default. Set renameParameterInHierarchy to false for just that declaration and its usages. " +
       "Provide either a symbolName (e.g. 'MyClass' or 'Namespace.MyClass') or a file path with position " +
       "(line/column), plus the required 'newName'. Returns any conflicts the refactoring detected, and the files it " +
       "changed, saved before it answers. A rename or preview warns of unresolved code usages of the old name to check by hand. " +
@@ -67,6 +68,12 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       "Each item reports its result in order and a conflict refuses only its item. Set dryRun and applyDespiteConflicts on the whole call. " +
       "Disk synchronization and saving run for each edit. A batch starts renames for about 40 seconds, to answer before the MCP client " +
       "gives up: each rename it didn't start says so, with the item to send it again as, at its position after the earlier renames.";
+
+   static object RenameParameterInHierarchyOption => new
+   {
+      type = "boolean",
+      description = "Rename the parameter at the same position in interface members, implementations, base members and overrides, even when spelled differently. Compiled members stay unchanged. Set false for only the selected declaration and its usages. Defaults to true. A batch item can override the call's setting."
+   };
 
    public object InputSchema => new
                                 {
@@ -79,6 +86,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
                                                    line = new { type = "integer", description = "1-based line number of the symbol" },
                                                    column = new { type = "integer", description = "1-based column number of the symbol" },
                                                    newName = new { type = "string", description = "The new name for the symbol (required)." },
+                                                   renameParameterInHierarchy = RenameParameterInHierarchyOption,
                                                    renames = new
                                                              {
                                                                 type = "array",
@@ -95,7 +103,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
                                                                                            filePath = new { type = "string" },
                                                                                            line = new { type = "integer" },
                                                                                            column = new { type = "integer" },
-                                                                                           newName = new { type = "string" }
+                                                                                           newName = new { type = "string" },
+                                                                                           renameParameterInHierarchy = RenameParameterInHierarchyOption
                                                                                         },
                                                                            required = new[] { "newName" }
                                                                         }
@@ -129,9 +138,13 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
    internal object Rename(IDeclaredElement named, JObject arguments, Action<RenamedFile> followFile = null)
    {
       var request = new RenameRequest(named, arguments["newName"].ToString(), isADryRun: arguments["dryRun"]?.Value<bool>() ?? false,
-                                      appliesDespiteConflicts: arguments["applyDespiteConflicts"]?.Value<bool>() ?? false);
+                                      appliesDespiteConflicts: arguments["applyDespiteConflicts"]?.Value<bool>() ?? false,
+                                      renameParameterInHierarchy: arguments["renameParameterInHierarchy"]?.Value<bool>() ?? true);
       if(request.KeepsTheName)
          return $"{request.Symbol} is named {request.NewName} already: nothing to rename.";
+
+      if(request.Hierarchy?.Error is {} error)
+         return new { error };
 
       if(named is INamedTupleComponent tupleElement)
          return RenameTupleElement(tupleElement, request, arguments);
@@ -196,7 +209,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          if(TheAnswerBeforeItRuns() is {} answer)
             return answer;
 
-         var tupleElements = ImplicitlyNamedTupleElements.Before(_solution, request.OldName);
+         var tupleElements = ImplicitlyNamedTupleElements.Before(_solution, request.OldNames);
          renamedTheCode = transaction.Run(workflow.RenameTheCode);
          transaction.Run(tupleElements.TakeOutTheNamesCSharpDidntGive);
          outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, tupleElements, SolutionRoot.Of(_solution));

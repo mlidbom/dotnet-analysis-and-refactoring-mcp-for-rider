@@ -11,6 +11,7 @@ using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Feature.Services.Refactorings;
 using JetBrains.ReSharper.Feature.Services.Refactorings.Specific.Rename;
 using JetBrains.ReSharper.Psi;
+using JetBrains.ReSharper.Psi.CSharp.DeclaredElements;
 using JetBrains.ReSharper.Refactorings.Rename;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
@@ -47,7 +48,7 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
       var workflow = new HeadlessRenameWorkflow(solution, lifetime);
       var options = workflow.LanguageSpecific[RenameUtil.GetPsiLanguageTypeOrKnownLanguage(element)].GetOptionsModel(element, null, lifetime);
       var dataModel = new RenameDataModel(
-                         [element],
+                         [element, .. request.Hierarchy?.AdditionalParameters ?? []],
                          null,
                          request.IsADryRun ? RenameFilesOption.NothingToRename : RenameFilesOption.RenameWithoutConfirmation,
                          lifetime,
@@ -86,11 +87,16 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
    public bool RenameTheCode()
    {
       using var progress = NullProgressIndicator.Create();
-      return new RenameRefactoring(this, Solution, _driver).Execute(progress);
+      var query = DataModel.InitialDeclaredElement is IQueryRangeVariable variable
+                     ? new QueryRangeVariableUsages(variable, DataModel.ReferencesStore)
+                     : null;
+      if(!new RenameRefactoring(this, Solution, _driver).Execute(progress)) return false;
+      query?.Rename(LanguageSpecific[DataModel.LanguageType]);
+      return true;
    }
 
    /// <summary>The conflicts <see cref="RenameTheCode"/> found, read now: inside its transaction, before a rollback.</summary>
-   public RenameConflicts ReadTheConflicts() => new(_driver);
+   public RenameConflicts ReadTheConflicts() => new(_driver, DataModel.InitialDeclaredElement);
 
    /// <summary>
    ///   The rest of Rider's Rename, once its PSI transaction is committed (<see cref="RenameWorkflow.PostExecute"/>):

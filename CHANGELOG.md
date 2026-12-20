@@ -37,6 +37,11 @@ plugin is a fork of.
 
 ### Changed
 
+- `rename_symbol` now renames a parameter at the same position throughout its member's hierarchy, including
+  sibling implementations, even when the spelling differs. The answer lists the members and identifies compiled
+  ones that stay unchanged. Set `renameParameterInHierarchy` to false on the call or a batch item to rename
+  only the selected declaration and its usages.
+
 - What the plugin keeps on disk is in `%LOCALAPPDATA%\Royder`: the tools builds the development tools deploy, in
   `tools`, the call records, and the standalone primary's installation, whose settings give the plugin its port. Until
   now it was in `%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp`, which the primary's next update moves, leaving a
@@ -79,6 +84,12 @@ plugin is a fork of.
   and that `get_diagnostics`, or `inspect_code` with `changedSince`, reports those. It called itself a compile check.
 
 ### Fixed
+
+- `rename_symbol` allows two sibling C# lambdas in one expression to use the same parameter sname.
+  A duplicate within one lambda still refuses the rename.
+
+- `rename_symbol` updates the uses of C# range variables in later query clauses. It previously changed
+  only the declaration in `from`, `let`, `join` and `into`.
 
 - After files move on disk, an edit reloads affected projects if Rider still lists deleted files or hasn't
   picked up new source files. A rename could otherwise report success while missing implementations and callers.

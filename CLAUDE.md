@@ -673,6 +673,33 @@ preview predicts the files (`Renames/HeadlessNamespaceRename`, 2026-12-10). A sp
 namespace as a nested namespace or a type missing, or a type listed many times, and in a namespace's rename preview as
 fewer files than declare the namespace.
 
+### Parameter renames in a hierarchy
+
+`rename_symbol` matches a parameter by position across interface members, implementations, base members and
+overrides. Set `renameParameterInHierarchy` to false for just the selected declaration and its usages.
+An item in `renames` can override the call's setting. Retry items keep the setting.
+
+`Renames.ParameterHierarchy` uses Rider's member rename finder, `OverridesSupport.OverridesFinder`. The lighter
+finder used for parameter suggestions can stop at the root when starting in an implementation. The full finder
+follows each source root down to sibling implementations and reports compiled members at the boundary.
+`HeadlessRenameWorkflow.Of` supplies the source parameters together to `Rename.RenameDataModel`, so ReSharper
+searches for all their usages and checks their conflicts in one transaction. The answer lists the members
+and identifies the compiled ones that keep their parameter snames.
+
+For lambda parameters, `Renames.SiblingLambdaParameters` checks the declaration that a duplicate parameter
+conflict points to. ReSharper reports a conflict between sibling lambdas in a chain or in a single call.
+Ignore it only for two disjoint C# lambdas. A duplicate in the same parameter list remains an error.
+
+### C# range variables in queries
+
+Rider uses an inline rename. Its search and the headless workflow's search both found all six uses of a
+`let` variable in the sandbox. The headless workflow stored them under the generated anonymous type property,
+leaving none under the range variable. Royder's `DotNetAnalysisAndRefactoringMcp.ReferenceSearch` isn't
+part of the rename. `Renames.QueryRangeVariableUsages` reads the references under
+`IQueryRangeVariable.RelatedDeclaredElements` before the declaration changes, preserves projected snames,
+copies the new identifier and checks that every use resolves back to the declaration inside the transaction.
+`Refactoring.When_renaming_a_query_range_variable` exercises `from`, `let`, `join`, `join … into` and a continuation.
+
 ### Unresolved usages after a rename
 
 `UsagesLeftBehind` checks the old sname in the committed code after the rename, or the original code for a
@@ -808,6 +835,9 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
   Renames/                             # rename_symbol's parts: Rider's Rename run with no dialog, and its answer
     IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
+    ParameterHierarchy.cs              # The parameter at one position across members and the compiled members that keep it
+    SiblingLambdaParameters.cs         # Duplicate parameter conflicts between lambdas with disjoint scopes
+    QueryRangeVariableUsages.cs        # Usages that resolve to generated query parameters and anonymous type properties
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
     HeadlessTupleElementRename.cs      # Rider's rename of a named tuple element, from a reference to it at the caller's position
     CrefsLeftBehind.cs                 # The crefs a rename left with the old name, which no reference resolves to code

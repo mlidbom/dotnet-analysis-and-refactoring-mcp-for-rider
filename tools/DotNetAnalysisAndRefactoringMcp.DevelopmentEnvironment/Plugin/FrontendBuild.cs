@@ -76,6 +76,8 @@ sealed class FrontendBuild(string repository, RiderInstallation rider)
 
    IEnumerable<string> Sources() =>
    [
+      //performance: A change to Unreleased alone cost a 249 s plugin build on 2026-12-20. Give development
+      //   jars fixed change notes in build.gradle.kts so FrontendBuild.Inputs can omit CHANGELOG.md.
       Path.Combine(_repository, "CHANGELOG.md"),
       .. Directory.EnumerateFiles(_plugin),
       .. Directory.EnumerateFiles(Path.Combine(_plugin, "gradle"), "*", SearchOption.AllDirectories),
