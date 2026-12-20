@@ -85,6 +85,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` follows tuple labels through LINQ projections, keeps `var` in inferred lists
+  and tracks sibling tuple elements in a batch when Rider replaces the return type. A rename
+  that changes no source file no longer reports success.
+
 - `rename_symbol` refuses to hide an inherited protected member unless `applyDespiteConflicts` is set.
   When applied, it replaces illegal casts of `this` with `base` and checks the binding. An unsafe
   change of receiver or virtual dispatch rolls back the rename.

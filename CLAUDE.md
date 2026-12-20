@@ -724,6 +724,22 @@ applied, it follows the transaction's rollback changes to identify new casts. It
 of `this` with `base` only if dispatch and the resolved member are preserved. Otherwise the rename
 rolls back. See `Refactoring.When_a_rename_hides_a_protected_member`.
 
+### Renaming projected tuple elements
+
+Rider's `RenameTupleComponentWorkflow` can replace a complete return type. The next batch
+target can lose its marker even when the edit is the same length. `TargetTracking.TupleLabelSite`
+finds a sibling by its ordinal and sname within the same declaration before commit.
+
+On 2026-12-20 the sandbox's unmodified workflow left a `Select` lambda's labels behind when
+renaming elements of the return type of a collection spread. C# allows those different labels.
+At a usage in `Where` the workflow reported success and changed nothing. At a usage after
+`ToList` it wrote out a nullable list type in place of `var` and left the literal alone.
+`Renames.ProjectedTuple` follows a resolved `Enumerable` chain to its selector. For an inferred
+sequence it starts at the literal and lets `RenameTupleComponentContext.FixStateAfterChange`
+update the affected usages. For a declared return type it updates the corresponding explicit
+label after the workflow. A rename changing no source file now says so instead of reporting
+success. See `Refactoring.When_renaming_projected_tuple_elements`.
+
 ### Inferred tuple labels
 
 Before a rename, `ImplicitlyNamedTupleElement.KeepsInferredName` checks for duplicate labels and

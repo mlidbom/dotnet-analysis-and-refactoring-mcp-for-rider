@@ -13,7 +13,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 ///   A source range that follows edits within a refactoring, and survives Rider reparsing or renaming the file
 ///   between refactorings. A saved offset transfers to another document only while the whole text still matches.
 /// </summary>
-sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
+sealed class RenameSite(IPsiSourceFile source, DocumentRange original, bool tupleElement = false)
 {
    public string File { get; private set; } = source.GetLocation().FullPath;
    public IPsiSourceFile Source { get; private set; } = source;
@@ -22,6 +22,7 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
    TextRange _range = original.TextRange;
    (int Line, int Column)? _position = PsiHelpers.GetLineColumn(original.StartOffset);
    IRangeMarker? _marker;
+   TupleLabelSite? _label;
 
    /// <summary>
    ///   Where the last rename left the site, captured before Rider could reload an older copy during the save.
@@ -56,6 +57,7 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
       Source = current;
       _document = current.Document;
       _marker = _range.CreateRangeMarker(_document);
+      if(tupleElement) _label = TupleLabelSite.At(PsiHelpers.NodeAt(current, _range.StartOffset));
    }
 
    /// <summary>
@@ -67,8 +69,8 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
       if(_marker == null) return;
       var text = _document.GetText();
       if(text == _text) return;
-      _range = _marker.Range;
-      _position = Current is {} range ? PsiHelpers.GetLineColumn(range.StartOffset) : null;
+      _range = _label?.AfterTypeReplacement() ?? _marker.Range;
+      _position = _range.IsValid && _range.Length > 0 ? PsiHelpers.GetLineColumn(new DocumentOffset(_document, _range.StartOffset)) : null;
       _text = text;
    }
 

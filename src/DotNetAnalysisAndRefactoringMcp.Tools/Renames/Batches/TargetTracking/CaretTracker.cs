@@ -36,7 +36,7 @@ sealed class CaretTracker : SiteTracker
       if(item["filePath"]?.ToString() is not {} path || PsiHelpers.GetSourceFile(solution, path) is not {} source) return null;
       var (offset, error) = DocumentPositions.OffsetOf(source.Document, item.Value<int>("line"), item.Value<int>("column"));
       return error == null && PsiHelpers.NodeAt(source, offset) is {} node
-                ? new CaretTracker(new RenameSite(source, node.GetDocumentRange()), element.GetElementType(), item)
+                ? new CaretTracker(new RenameSite(source, node.GetDocumentRange(), element is INamedTupleComponent), element.GetElementType(), item)
                 : null;
    }
 

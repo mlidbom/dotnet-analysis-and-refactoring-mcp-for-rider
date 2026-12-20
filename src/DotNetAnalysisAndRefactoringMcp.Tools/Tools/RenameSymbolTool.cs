@@ -214,9 +214,12 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          renamedTheCode = transaction.Run(workflow.RenameTheCode);
          transaction.Run(tupleElements.TakeOutTheNamesCSharpDidntGive);
          var conflicts = workflow.ReadTheConflicts();
-         outcome = new RenameOutcome(request, conflicts, transaction.ChangedFiles, tupleElements, SolutionRoot.Of(_solution));
+         var changedFiles = transaction.ChangedFiles;
+         outcome = new RenameOutcome(request, conflicts, changedFiles, tupleElements, SolutionRoot.Of(_solution));
          if(outcome.IsRefused)
             return outcome.Refused();
+         if(!request.IsADryRun && changedFiles.Count == 0)
+            return $"Didn't rename {request}. Rider's rename changed no source file. Try the declaration or the expression that supplies the value.";
          if(!request.IsADryRun && transaction.Run(() => conflicts.Hidden.CorrectCasts(transaction)) is {} unsafeCast)
             return $"Didn't rename {request}. {unsafeCast} The rename was rolled back.";
          if(!request.IsADryRun) targets?.RememberPositionsBeforeCommit();
