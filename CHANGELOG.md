@@ -85,6 +85,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` drops inferred tuple labels that the target tuple type would ignore, including
+  inconsistent labels in an implicitly typed array. This avoids compiler warning CS8123.
+
 - A `rename_symbol` batch keeps later targets in a file when ReSharper commits many edits as a single
   replacement. Renaming a widely used field could previously leave every later item in that file unavailable.
 

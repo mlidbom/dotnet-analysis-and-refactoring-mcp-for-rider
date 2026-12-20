@@ -712,6 +712,14 @@ part of the rename. `Renames.QueryRangeVariableUsages` reads the references unde
 copies the new identifier and checks that every use resolves back to the declaration inside the transaction.
 `Refactoring.When_renaming_a_query_range_variable` exercises `from`, `let`, `join`, `join … into` and a continuation.
 
+### Inferred tuple labels
+
+Before a rename, `ImplicitlyNamedTupleElement.KeepsInferredName` checks for duplicate labels and
+asks `CSharpExpressionUtil.GetTargetType` which labels survive conversion. ReSharper writes a label
+even where the tuples in `new[]` disagree and the common type drops it. Keeping that label causes
+CS8123, an ignored tuple label. `Refactoring.When_renaming_a_field_that_names_tuple_elements` checks
+this alongside a generic call where the old label is needed.
+
 ### Unresolved usages after a rename
 
 `UsagesLeftBehind` checks the old sname in the committed code after the rename, or the original code for a

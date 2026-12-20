@@ -3,14 +3,17 @@ using System.Linq;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.CSharp.Tree;
+using JetBrains.ReSharper.Psi.CSharp.Util;
 using JetBrains.ReSharper.Psi.Tree;
+using JetBrains.ReSharper.Psi.Util;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
 /// <summary>
 ///   An element of a tuple in code with no name written for it, whose value is a reference, such as the first of
 ///   <c>(Freezing, Boiling)</c>: C# names it after the reference, <c>Freezing</c>, unless another element of the tuple
-///   has that name too. Found before a rename that renames the reference, to see what the rename made of its name.
+///   has that sname too. A conversion can also drop it, as when the tuples of an implicitly typed
+///   array disagree. Check before renaming, while the original inferred type is still available.
 /// </summary>
 sealed class ImplicitlyNamedTupleElement
 {
@@ -38,12 +41,11 @@ sealed class ImplicitlyNamedTupleElement
    && TupleComponentNavigator.GetByValue(reference) is { NameIdentifier: null } element
    && element.GetInferredName() == name
    && TupleExpressionNavigator.GetByComponent(element) is {} tuple
-         ? new ImplicitlyNamedTupleElement(element, file, name, IsTheOnlyOneNamed(name, element, tuple))
+         ? new ImplicitlyNamedTupleElement(element, file, name, KeepsInferredName(name, element, tuple))
          : null;
 
    /// <summary>
-   ///   Whether C# names the element by its implicit name: no other element of its tuple has that name, written or
-   ///   implicit. C# names none of the elements of a name several have.
+   ///   Whether the inferred sname survives both duplicate labels and conversion to the target tuple type.
    /// </summary>
    public bool CSharpNamesIt { get; }
 
@@ -68,6 +70,11 @@ sealed class ImplicitlyNamedTupleElement
       return $"{root.Relative(_file.GetLocation().FullPath)}:{line}: {PsiHelpers.LineText(range.Document, line).Trim()}";
    }
 
-   static bool IsTheOnlyOneNamed(string name, ITupleComponent element, ITupleExpression tuple) =>
-      !tuple.Components.Any(it => it != element && (it.NameIdentifier?.Name ?? it.GetInferredName()) == name);
+   static bool KeepsInferredName(string name, ITupleComponent element, ITupleExpression tuple)
+   {
+      if(tuple.Components.Any(it => it != element && (it.NameIdentifier?.Name ?? it.GetInferredName()) == name)) return false;
+      var target = tuple.GetTargetType();
+      if(target.AsTupleType() is not {} converted) return !(target is IDeclaredType type && type.GetTypeElement().IsValueTuple());
+      return converted.GetComponents().ElementAtOrDefault(tuple.Components.IndexOf(element)).ExplicitName == name;
+   }
 }

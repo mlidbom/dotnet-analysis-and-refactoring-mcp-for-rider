@@ -38,6 +38,14 @@ public class When_renaming_a_field_that_names_tuple_elements(TheSandboxWithTheFi
 
    [XF] public void the_preview_lists_that_element_too() => _the.Preview.Must().Contain(TheElementCSharpNamesByIt);
 
+   [XF] public void an_array_element_takes_its_labels_from_the_array_type() => _the.Source.Must().Contain("[] { (Frost, Boiling) }");
+   [XF] public void a_collection_element_takes_its_labels_from_the_collection_type() => _the.Source.Must().Contain("Collection() => [(Frost, Boiling)]");
+   [XF] public void a_typed_declaration_needs_no_label() => _the.Source.Must().Contain("Range = (Frost, Boiling)");
+   [XF] public void an_argument_takes_its_labels_from_the_parameter() => _the.Source.Must().Contain("Difference((Frost, Boiling))");
+   [XF] public void a_return_takes_its_labels_from_the_return_type() => _the.Source.Must().Contain("Limits() => (Frost, Boiling)");
+   [XF] public void an_inferred_array_type_drops_inconsistent_labels() => _the.Source.Must().Contain("new[] { (Frost, Boiling), (Boiling, Frost) }");
+   [XF] public void a_conditional_drops_inconsistent_labels() => _the.Source.Must().Contain("cold ? (Frost, 1) : (Boiling, 2)");
+
    sealed record Observed(string Preview, string Rename, string Source);
 
    static Observed Observe(TheSandboxWithTheFixtureSolution sandbox)

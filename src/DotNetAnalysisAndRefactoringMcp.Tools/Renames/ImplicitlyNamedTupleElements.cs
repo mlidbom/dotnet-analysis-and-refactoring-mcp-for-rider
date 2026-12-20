@@ -93,6 +93,7 @@ sealed class ImplicitlyNamedTupleElements
       var document = sourceFile.Document;
       List<int> places = [.. PlacesThatCanEndATupleElement(document.GetText(), oldName)];
       if(places.Count == 0 || PsiHelpers.GetPsiFile(sourceFile) is not ICSharpFile psiFile) yield break;
+      using var context = CompilationContexts.For(sourceFile);
       foreach(var place in places)
          if(psiFile.FindTokenAt(psiFile.Translate(new DocumentOffset(document, place))) is {} token
          && ImplicitlyNamedTupleElement.NamedBy(token, sourceFile, oldName) is {} element)
