@@ -100,6 +100,19 @@ the server keeps no state per client, its one `Mcp-Session-Id` is the process's,
 earlier call set is one an agent misreads once that call is compacted away. A project's defaults could come later from
 a header in its `.mcp.json`, which Claude Code sends with every request, if the arguments are found to be repeated.
 
+## Next: build the plugin before taking the sandbox turn
+
+On 2026-12-20 the first run of the specifications in a new worktree spent 218 s building the plugin, most of it
+Gradle hashing files for the frontend jar, while it held the sandbox turn that every other checkout waits for
+(topic [Royder's first sandbox build took over three minutes](cloyt:topic?id=26879eb14b0e43bbb3726f68067f7f8a)).
+Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the turn and then calls
+`PluginBuild.FromTheWorkingTree`, and so do the development tools' `sandbox install`, `sandbox start` and
+`everyday deploy` (`Program.Main`'s commands, `SandboxStartCommand`). The build reads only the checkout, so:
+
+1. Build first, then take the turn. That alone ends the wait for others.
+2. Then, if a cold frontend jar still costs minutes, time `PluginBuild.BuildTheFrontendJar` on its own. Reuse a jar
+   built from the same inputs, such as the Rider version, `plugin.xml` and the change notes, across worktrees.
+
 ## Known bugs
 
 - **`get_diagnostics` reports `private protected` members used from a friend assembly as inaccessible** (2026-12-18,
