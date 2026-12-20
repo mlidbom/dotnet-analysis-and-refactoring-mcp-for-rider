@@ -85,6 +85,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- `rename_symbol` refuses to hide an inherited protected member unless `applyDespiteConflicts` is set.
+  When applied, it replaces illegal casts of `this` with `base` and checks the binding. An unsafe
+  change of receiver or virtual dispatch rolls back the rename.
+
 - `rename_symbol` drops inferred tuple labels that the target tuple type would ignore, including
   inconsistent labels in an implicitly typed array. This avoids compiler warning CS8123.
 

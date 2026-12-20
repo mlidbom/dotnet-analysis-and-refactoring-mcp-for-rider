@@ -712,6 +712,18 @@ part of the rename. `Renames.QueryRangeVariableUsages` reads the references unde
 copies the new identifier and checks that every use resolves back to the declaration inside the transaction.
 `Refactoring.When_renaming_a_query_range_variable` exercises `from`, `let`, `join`, `join … into` and a continuation.
 
+### Hiding an inherited protected member
+
+Rider's `NewTypeMemberConflictSearcher` gives the dialog a warning. In the sandbox its text
+even had the declarations backwards, saying `Instrument.Measure` would hide `MeasuringStick.Measure`.
+`CSharpReferenceBindingUtil.SafeQualifierCast` uses `base` for the immediate parent and can
+cast `this` to a more distant ancestor. That cast fails CS1540, illegal protected access.
+`Renames.HiddenProtectedMembers` checks the declarations in the hierarchy conflict against
+`ITypeMember.GetHiddenMembers` and makes hiding a protected member an error. When explicitly
+applied, it follows the transaction's rollback changes to identify new casts. It replaces casts
+of `this` with `base` only if dispatch and the resolved member are preserved. Otherwise the rename
+rolls back. See `Refactoring.When_a_rename_hides_a_protected_member`.
+
 ### Inferred tuple labels
 
 Before a rename, `ImplicitlyNamedTupleElement.KeepsInferredName` checks for duplicate labels and

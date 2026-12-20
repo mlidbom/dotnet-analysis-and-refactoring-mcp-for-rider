@@ -102,7 +102,9 @@ sealed class RenameOutcome
 
    /// <summary>The answer for a rename that <see cref="IsRefused"/>: rolled back, or refused before it ran.</summary>
    public string Refused() =>
-      Text($"Didn't rename {_request}: ReSharper reports an error conflict, such as a usage it can't update correctly, which the rename "
+      Text(_conflicts.Hidden.Any
+              ? $"Didn't rename {_request}: hiding a protected member is an error conflict. Pass applyDespiteConflicts: true to apply the rename anyway."
+              : $"Didn't rename {_request}: ReSharper reports an error conflict, such as a usage it can't update correctly, which the rename "
          + "would leave broken. Fix what the conflicts name first, or pass applyDespiteConflicts: true and fix them by hand after.",
            "Would change",
            []);
