@@ -230,6 +230,13 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
     that is of, but for one in the JSON form, which programs such as the symbol linker read (`LateEditOutcomes`):
     Rider's answer, or that the primary ended the private Rider, with the files in the worktree written since the edit
     was sent, by `git ls-files --modified --others` and their write times.
+    A late rename batch over 1,500 characters gets a file of its own in `late-renames` beside `settings.json`.
+    The next text answer gives the absolute path. Read it for every success, refusal, retry and the timing.
+    If writing fails the whole answer goes inline. A single edit can list hundreds of files, so only its
+    first 1,500 characters go inline. Cutting a batch there used to lose the retries at the end.
+    On 2026-12-20 one rename froze the frontend for 16 seconds and saving took 13 seconds. The usage
+    search cannot predict either delay. Deferring a large rename on that basis could keep it from ever
+    running, so the batch still decides when to stop between edits.
   - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
     and every close goes through it.
 - The private Rider's own frontend plugin, `RemoteCloseWorktree`, logs the title and read-only message of a modal

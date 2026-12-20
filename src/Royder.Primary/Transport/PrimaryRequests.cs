@@ -27,9 +27,6 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
    /// <summary>How long ending the private Rider takes at most, with finding the files an edit may have written.</summary>
    static readonly TimeSpan HowLongEndingThePrivateRiderTakes = TimeSpan.FromSeconds(20);
 
-   /// <summary>The most of a late outcome's answer that is told: an edit's answer can list hundreds of files.</summary>
-   const int LateOutcomeLength = 1500;
-
    public async Task<JObject?> Answer(JObject request, CancellationToken cancel)
    {
       var id = request["id"];
@@ -309,7 +306,7 @@ sealed class PrimaryRequests(PrimarySettings settings, OrdinaryRiders ordinary, 
          if(ended.Status != TaskStatus.RanToCompletion)
             return $"{what}: Rider didn't answer it ({ended.Exception?.GetBaseException().Message ?? "cancelled"}), and its edit may still land, {where}.";
          var text = (string?)ended.Result.SelectToken("result.content[0].text") ?? (string?)ended.Result.SelectToken("error.message") ?? ended.Result.ToString();
-         return $"{what}: {(text.Length > LateOutcomeLength ? text[..LateOutcomeLength] + " …" : text)}";
+         return $"{what}: {outcomes.ForNextAnswer(call, text)}";
       }
    }
 

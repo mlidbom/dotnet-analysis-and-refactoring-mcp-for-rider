@@ -30,6 +30,8 @@ sealed class PrimarySettings
    public int AnswerWithinSeconds { get; init; } = 55;
    /// <summary>The repositories it may open, read from the settings file at each use: see <see cref="TrustedRepositories"/>.</summary>
    public TrustedRepositories Trusted { get; private set; } = null!;
+   /// <summary>Where the primary keeps complete late answers to rename batches, beside its settings.</summary>
+   [JsonIgnore] public string LateRenamesFolder { get; private set; } = null!;
 
    public static PrimarySettings Read(string path)
    {
@@ -54,6 +56,7 @@ sealed class PrimarySettings
       foreach(var folder in settings.RepositoryFolders)
          if(!Path.IsPathFullyQualified(folder) || !Directory.Exists(folder)) throw new InvalidDataException($"Expected an absolute folder of repositories: {folder}");
       settings.Trusted = new TrustedRepositories(Path.GetFullPath(path));
+      settings.LateRenamesFolder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "late-renames");
       return settings;
    }
 }
