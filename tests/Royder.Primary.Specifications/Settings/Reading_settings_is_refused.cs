@@ -76,4 +76,20 @@ public class Reading_settings_is_refused : ASettingsFile
       [XF] public void saying_the_idle_time_must_be_positive() =>
          Invoking(Reading).Must().Throw<InvalidDataException>().Which.Message.Must().Contain("The idle time and the time to answer within must be positive");
    }
+
+   public class when_the_private_Rider_can_open_no_worktrees : Reading_settings_is_refused
+   {
+      public when_the_private_Rider_can_open_no_worktrees() => Settings["maxPrivateWorktrees"] = 0;
+
+      [XF] public void reporting_the_allowed_range() =>
+         Invoking(Reading).Must().Throw<InvalidDataException>().Which.Message.Must().Contain("maxPrivateWorktrees must be between 1 and 9");
+   }
+
+   public class when_the_worktree_limit_counts_the_primary_s_port : Reading_settings_is_refused
+   {
+      public when_the_worktree_limit_counts_the_primary_s_port() => Settings["maxPrivateWorktrees"] = 10;
+
+      [XF] public void reporting_the_allowed_range() =>
+         Invoking(Reading).Must().Throw<InvalidDataException>().Which.Message.Must().Contain("maxPrivateWorktrees must be between 1 and 9");
+   }
 }

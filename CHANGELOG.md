@@ -97,6 +97,11 @@ plugin is a fork of.
 - `rename_symbol` preserves the receiver, type spellings and spacing in crefs to C# 14
   extension methods. Renaming overloads together used to drop one signature and expand another.
 
+- When the private Rider is full, the standalone primary closes the least recently used idle worktree
+  before opening another. Set `maxPrivateWorktrees` to 1 through 9 (default 9). If every worktree is in
+  use or another program has taken the remaining backend ports, the primary rejects the open immediately
+  and explains how to retry. Previously a tenth worktree could block other opens and closes for four minutes.
+
 - Renaming a C# 14 extension method parameter now updates named arguments in both
   extension calls and direct static calls, including calls from other sprojs.
 

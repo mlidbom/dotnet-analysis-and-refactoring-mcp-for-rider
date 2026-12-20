@@ -30,6 +30,7 @@ static class PrepareCatalog
       try
       {
          await basePort.Held(TellWhatItWaitsFor, cancel).caf();
+         if(basePort.GetBackendPortError() is { } error) throw new InvalidOperationException(error);
          journal.Opening(tree, solution);
          await ToolCatalog.Capture(await host.OpenAsync(tree, solution, TellWhatItWaitsFor, cancel).caf(), settings.Rider.ToolsBuild, settings.CatalogFile, cancel).caf();
       }

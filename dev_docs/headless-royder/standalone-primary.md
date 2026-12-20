@@ -35,6 +35,7 @@ ports.
 {
   "port": 24930,
   "desktopPort": 23751,
+  "maxPrivateWorktrees": 9,
   "repositories": ["C:/Users/magnu/.claude"],
   "repositoryFolders": ["C:/Dev"],
   "catalogFile": "C:/Royder/state/catalog.json",
@@ -87,6 +88,11 @@ file (`RoyderFolder.InstalledPrimarysSettings`), and a host from before 2026-12-
 `%LOCALAPPDATA%/DotNetAnalysisAndRefactoringMcp/primary/settings.json`, which the junction there leads to.
 An explicit `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT` still takes precedence for isolated Riders. Each backend
 cluster reserves ten consecutive MCP ports. Omit `desktopPort` on an installation with no ordinary Rider.
+
+The primary holds `rider.backendMcpPort` and each private backend needs one of the next nine ports. Set
+`maxPrivateWorktrees` at the top level to limit how many worktrees the private Rider can serve at once.
+It accepts 1 through 9 and defaults to 9. A lower value reduces the number of backends that can use memory.
+Worktrees open in desktop Rider use a separate cluster.
 
 To run the primary at Windows sign-in, register the task under the current user's account. The command leaves
 the task ready. For a cutover on 23751, start the task after the old ordinary Rider releases that port.
@@ -268,6 +274,18 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
 - `list_solutions` lists solutions open at the time of the call. Its `hint` explains how to open another trusted
   checkout, including when the list is empty. The primary checks the local TCP listener table before contacting
   ordinary Rider, so a closed desktop endpoint adds no connection-refusal wait.
+- **At the private Rider's worktree limit**, the primary closes the least recently used idle worktree before
+  opening another, even before `idleSeconds` elapses. It logs which solution closed and why. A worktree
+  counts from the start of its open until its close succeeds. Opening, indexing, a call still taking its
+  lease and a call that may still be running all protect a worktree from this close. When all are in use,
+  the primary rejects the request and lists the solution paths. Retry in a minute or use `close_worktree`
+  on one you own. A request for an already open worktree needs no extra capacity.
+- Before asking Rider to open a solution, the primary checks whether it can register a backend's HTTP
+  prefix on any of the nine ports. If another program has taken the remaining ports, the request fails
+  immediately with the port range. The check releases the prefix, so another process can still take it
+  before Rider does. For a failed bind, look in the run's `log/idea.log` for `Failed to bind any port`.
+  Rider's Projected Logger recorded the last attempt there on 2026-12-20 and suppressed a repeat.
+  The backend log showed only the earlier attempts.
 - A newly opened solution must report finished indexing and source generator synchronization or confirmed
   non-applicability. The primary checks that the staged tools are serving. Rider gets 4 minutes to open a solution,
   counted once no other worktree's open or close is in the way, and then 15 minutes to load, index and generate it;
@@ -376,8 +394,9 @@ Run `--check-dialog` separately to show a modal prompt like "Cannot Save Files" 
 message in `idea.log`, verify Cancel and open and close worktrees in that same JVM. It then withholds all rescan
 answers for a rename and checks that the primary ends the JVM, leaves the file alone and reopens the worktree.
 
-Run `--check-failed-open` separately to keep one solution serving while a second reopens with no MCP port
-available. Once the JVM has opened it, `close_worktree` cancels the wait for its backend just as the four-minute
+Run `--check-failed-open` separately to keep one solution serving while a second tries to reopen with no MCP port
+available. It first checks the immediate rejection. Then it takes the last free port between the primary's
+check and the JVM opening the solution. Once the JVM has opened it, `close_worktree` cancels the wait for its backend just as the four-minute
 deadline does. The check verifies the close receipt, the backend's exit, the sibling answering from the same
 process and a successful reopen in the same JVM.
 

@@ -224,12 +224,30 @@ def verify(args):
         siblings = backend_pids()
         assert len(siblings) == 1, siblings
         key = hashlib.sha256(str(solution).upper().encode()).hexdigest().upper()
+        def reserve(port):
+            reserved = ports.enter_context(socket.socket())
+            reserved.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            reserved.bind(("127.0.0.1", port))
+            return reserved
+
+        warm = dict(name="warm_worktree", arguments=dict(solutionPath=str(solution)))
         with ExitStack() as ports, concurrent.futures.ThreadPoolExecutor(1) as pool:
-            for port in range(args.backend_port + 2, args.backend_port + 10):
-                reserved = ports.enter_context(socket.socket())
-                reserved.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-                reserved.bind(("127.0.0.1", port))
-            opening = pool.submit(request, "tools/call", dict(name="warm_worktree", arguments=dict(solutionPath=str(solution))))
+            for port in range(args.backend_port + 2, args.backend_port + 9):
+                reserve(port)
+            last = reserve(args.backend_port + 9)
+            rejected = request("tools/call", warm)
+            assert rejected.get("isError") and "backend ports" in rejected["content"][0]["text"], rejected
+            assert backend_pids() == siblings
+            last.close()
+
+            # Take the last port after the primary checks it. SharedRiderHost.Acquire waits for exclusive
+            # access to this file after WorktreeJournal.Opening, before the JVM sees the open request.
+            journal = profile / "worktrees.json"
+            previous_size = journal.stat().st_size
+            with (profile / "manager-operation.lock").open("rb"):
+                opening = pool.submit(request, "tools/call", warm)
+                wait_until(lambda: journal.stat().st_size > previous_size, 30, "the second open to enter the journal")
+                reserve(args.backend_port + 9)
             wait_until(lambda: (run / f"project-{key}.etag").exists(), 90, "the JVM to open the second solution")
             failed, = wait_until(lambda: backend_pids() - siblings, 60, "the second backend to start")
             assert not (run / f"opened-{key}.json").exists()
