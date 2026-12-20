@@ -662,6 +662,27 @@ Never show the notice from a tool (it is a modal `MessageBox`).
 - `psiFile.Descendants().OfType<T>()` returns a struct enumerator, not `IEnumerable<T>`: `foreach` it, no LINQ.
 
 ### Daemon API
+`get_diagnostics`, `inspect_code` and `get_file_errors` explain an access failure when Rider sees no
+`InternalsVisibleTo` from the declaring module to the caller. `MissingFriendGrant.For` checks the resolved
+member's access rights and Rider's view of the grant. The note identifies the reference and asks for a build
+check before acting on the errors, which can include unresolved calls further down the same expression.
+The errors stay in the counts because the grant may really be missing.
+
+On 2026-12-20 both the sandbox and standalone ReSharper accepted `internal` and `private protected` calls
+from a derived type in a friend assembly. Hiding the grant from the design-time build reproduced both
+access failures and the follow-on error while the C# build stayed clean. The sandbox gave the same errors
+with a design-time DLL lacking the grant. Reloading only the caller kept them. The original Cloyt checkout
+was gone, so which reference Rider saw there is unknown. See
+`Inspections.When_a_derived_type_calls_private_protected_methods_in_a_friend_assembly`.
+
+`get_diagnostics` and `inspect_code` share `InspectionIssue.At`. Before counting a CS8714 nullability warning on an
+extension call, `CompiledExtensionConstraints.OnlyTheStaticMethodRequiresNotNull` compares the reported type
+parameter on the generated static method and on the C# 14 extension declaration. ReSharper 2026.3 checks the
+former. The compiler checks the latter, which can accept a nullable type argument. Keep the warning for direct
+static calls or when the difference cannot be established. The specification
+`Inspections.When_a_compiled_extension_accepts_a_nullable_type_argument` uses `Glazes.dll`, built with the
+specifications and referenced as a DLL in `Shapes.Web.csproj`.
+
 `IDaemon` has no public "get current highlightings" API. For file errors, walk the PSI tree:
 - `IErrorElement` nodes for syntax errors
 - `reference.Resolve().ResolveErrorType` for unresolved references

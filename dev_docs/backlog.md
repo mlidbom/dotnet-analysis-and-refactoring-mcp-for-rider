@@ -134,29 +134,6 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
   answered the same error. Only ending the whole private Rider frees it, and every other worktree's backend with it.
   To do: identify the backend of a failed open another way and close it, for example as the one live backend no
   registered solution has, or by asking the JVM's plugin, and back off the maintenance's retries.
-
-- **`get_diagnostics` reports `private protected` members used from a friend assembly as inaccessible** (2026-12-18,
-  from create-pow-gets-better UI). `Cloyt.InstallationsOnTheDoubles.Testing`'s `TypermediaApiSpecification` declares
-  `TheFprojOf` and `Post<TAnswer>` `private protected`, and grants `InternalsVisibleTo` to `Cloyt.Specifications` in its
-  csproj, as the generated `AssemblyInfo.cs` shows. The compiler accepts their calls from the specifications deriving
-  from it, but Rider's analysis reports each as `AccessRightsError: Cannot access private protected method`, with
-  unresolved `RequireAccepted` and invalid casts after them: 43 errors in `When_creating_a_worktree_for_an_existing_pow.cs`,
-  44 in `When_an_aigent_is_managed_through_the_typermedia_api.cs`, in the private Rider, also after `reload_projects`.
-  On 2026-12-20 the same file in `rename-ui-shell` was clean, with the same declarations and grant, so it may be the
-  state of that one solution rather than ReSharper's rule (that worktree is gone).
-  Not shown: whether a desktop Rider reports the same, which would make it ReSharper's own, nor whether plain `internal`
-  members across the same grant resolve. To do: reproduce it in the fixture (a `private protected` member, a friend
-  sproj, a derived type there); if it is ReSharper's, have `get_diagnostics` and `get_file_errors` say which errors
-  the compiler doesn't give, or leave them out, rather than answer what the build contradicts.
-- **`get_diagnostics` reports CS8714 on a call to a compiled C# 14 extension member** (2026-12-19, from
-  unit-of-work-refuses-an-existing-transaction, Compze). In `Compze.UnitOfWork`'s `IScopeFactoryUnitOfWorkRunner.cs:50`,
-  the call of `IScopeFactoryCE.ExecuteInIsolatedScopeAsync<TResult>` gets "CS8714: Nullability of type argument
-  'TResult' must match 'notnull' constraint", also after `reload_projects`, and the build gives no warning. The method
-  comes from the package `Compze.DependencyInjection` 0.69.2-alpha, the version the sproj references. It is declared in
-  an `extension(IScopeFactory @this)` block, and its source in `Compze.DependencyInjection` constrains `TResult` not
-  at all. So ReSharper reads a `notnull` constraint that isn't there, likely from how C# 14 compiles an extension
-  block's type parameters to metadata. This is the second error the compiler doesn't give, after the `private
-  protected` one above: the same fix answers both.
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
@@ -519,13 +496,6 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
   such finding: ReSharper counts the `cref`. Suspects: a stale model of the new `SqliteWriteGate.cs` when the file was
   analysed, or the private Rider evaluating Compze's conditional `GenerateDocumentationFile` differently. If it
   recurs: `get_diagnostics` again after `reload_projects`, in place.
-- **ReSharper's own: a false CS8714 on a C# 14 extension block's member from a package** (tessaging-and-taggregates,
-  2026-11-24). `ForTuery((SessionOf it, SessionRecords records) => ...)`, with `TResult` = `Session?`, from
-  Compze.Tessaging 0.10.0-alpha: `get_diagnostics` and `inspect_code` report CS8714, "must match 'notnull' constraint",
-  and the compiler, with warnings as errors, reports nothing. The block's declaration (`ITueryHandlerRegistrarCE+<G>$…`)
-  has no `notnull` on `TResult`; the static method the compiler emits for it has. The compiler binds through the
-  declaration, ReSharper through the emitted method. Royder passes ReSharper's analysis on and can't fix it; JetBrains
-  can. Where Royder and the build disagree on such a call, the build is right.
 - **An edit dispatched late in the primary's deadline answers no one** (usage-tracking, 2026-11-26 16:50). A
   `rename_symbol` on a checkout the private Rider had closed: opening it took about 44 of the call's 55 seconds, the
   primary dispatched the rename with about 11 left, and answered at the deadline that Rider had not answered. Rider's

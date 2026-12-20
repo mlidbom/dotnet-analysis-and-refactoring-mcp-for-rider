@@ -88,6 +88,13 @@ plugin is a fork of.
   Rider temporarily reloads an older copy of the last file saved. Each position is checked against the
   file on disk after the preceding renames.
 
+- When Rider cannot see a friend assembly grant for an `internal` or `private protected` member,
+  `get_diagnostics`, `inspect_code` and `get_file_errors` identify the reference to check against the build.
+  The access errors and any subsequent errors remain visible.
+
+- `get_diagnostics` and `inspect_code` leave out a spurious CS8714 nullability warning on compiled C# 14 extension
+  calls when only the generated static method requires `notnull`. Calling that method directly can still warn.
+
 - `rename_symbol` now warns about unresolved usages of the old name in code, both in previews and after a
   rename. Check the listed files and lines to see which usages belong to the renamed symbol. The warning
   lists up to ten lines and says if the search ran out of time.

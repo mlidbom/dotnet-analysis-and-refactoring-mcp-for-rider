@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Shapes.Web" />
     <Compile Include="..\Shared\StencilPattern.cs" Link="StencilPattern.cs" />
     <Compile Include="..\Shared\Library\BrushPattern.cs" Link="BrushPattern.cs" />
   </ItemGroup>
