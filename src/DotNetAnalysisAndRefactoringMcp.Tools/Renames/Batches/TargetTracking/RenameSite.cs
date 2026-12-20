@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using JetBrains.DocumentModel;
 using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
@@ -19,7 +20,16 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
    IDocument _document = original.Document;
    string _text = original.Document.GetText();
    TextRange _range = original.TextRange;
+   (int Line, int Column)? _position = PsiHelpers.GetLineColumn(original.StartOffset);
    IRangeMarker? _marker;
+
+   /// <summary>
+   ///   Where the last rename left the site, captured before Rider could reload an older copy during the save.
+   ///   A retry can use it once <see cref="Matches"/> confirms the whole text on disk.
+   /// </summary>
+   public (int Line, int Column)? Position => _range.IsValid && _range.Length > 0 ? _position : null;
+
+   public bool Matches(DiskText file) => file.Holds(_text);
 
    /// <summary>The site of <paramref name="declaration"/>'s name; null when it has no valid name range or no source file.</summary>
    public static RenameSite? AtTheNameOf(IDeclaration declaration)
@@ -56,7 +66,9 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
    {
       if(_marker == null) return;
       var text = _document.GetText();
-      if(text != _text) _range = _marker.Range;
+      if(text == _text) return;
+      _range = _marker.Range;
+      _position = Current is {} range ? PsiHelpers.GetLineColumn(range.StartOffset) : null;
       _text = text;
    }
 

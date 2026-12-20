@@ -80,6 +80,10 @@ plugin is a fork of.
 
 ### Fixed
 
+- When a `rename_symbol` batch stops to answer in time, it keeps the remaining retry positions even if
+  Rider temporarily reloads an older copy of the last file saved. Each position is checked against the
+  file on disk after the preceding renames.
+
 - `rename_symbol` now warns about unresolved usages of the old name in code, both in previews and after a
   rename. Check the listed files and lines to see which usages belong to the renamed symbol. The warning
   lists up to ten lines and says if the search ran out of time.

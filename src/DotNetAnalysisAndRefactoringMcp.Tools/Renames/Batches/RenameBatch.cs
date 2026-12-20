@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.ProjectModel;
 using Newtonsoft.Json;
@@ -64,7 +65,9 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
 
       if(outOfTime.Count > 0)
       {
-         var again = await execution.OnMainThread(_tool.Name, () => WithTheSitesTracked(() => outOfTime.Select(it => it.Item.Isolated(() => NotAttemptedInTime(it.Target))).ToList()))
+         var files = outOfTime.Select(it => it.Target.Site?.File).Where(it => it != null).Distinct(StringComparer.OrdinalIgnoreCase)
+                              .ToDictionary(it => it, DiskText.Now, StringComparer.OrdinalIgnoreCase);
+         var again = await execution.OnMainThread(_tool.Name, () => outOfTime.Select(it => it.Item.Isolated(() => NotAttemptedInTime(it.Target, files))).ToList())
                                     .ConfigureAwait(false);
          for(var index = 0; index < outOfTime.Count; index++)
             answers[outOfTime[index].Index] = again[index];
@@ -75,10 +78,10 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
    }
 
    /// <summary>The answer of a rename the <see cref="BatchTimeBudget"/> didn't allow, with the item to send it again as.</summary>
-   static string NotAttemptedInTime(BatchRenameTarget target) =>
-      target.AsSentAgain() is {} item
+   static string NotAttemptedInTime(BatchRenameTarget target, Dictionary<string, DiskText> files) =>
+      (target.Site is not {} site || site.Matches(files[site.File])) && target.AsSentAgain() is {} item
          ? $"Not attempted: the batch stopped to answer in time. Send it again as {item.ToString(Formatting.None)}"
-         : $"Not attempted: the batch stopped to answer in time, and Rider no longer finds {target.OriginalName} where it was: look it up before sending it again.";
+         : $"Not attempted: the batch stopped to answer in time. Royder could not verify the position of {target.OriginalName}. Look it up before sending it again.";
 
    object Resolve(JObject item)
    {

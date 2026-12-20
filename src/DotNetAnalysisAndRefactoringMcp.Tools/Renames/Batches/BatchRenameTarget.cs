@@ -26,6 +26,7 @@ sealed class BatchRenameTarget
 
    public string OriginalName { get; }
    public JObject Arguments { get; }
+   public RenameSite? Site => _tracker.Site;
 
    public void BeforeEdit(ISolution solution) => _tracker.BeforeEdit(solution);
    public void AfterEdit() => _tracker.AfterEdit();

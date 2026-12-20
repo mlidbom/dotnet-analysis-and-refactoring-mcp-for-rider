@@ -401,7 +401,12 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   15 seconds (`CallersDeadline`), so that the answer arrives before the standalone primary's deadline, after which MCP
   clients give up: 40 seconds for the usual 55, less when the primary's warm-up took some of it. Each rename it didn't
   start says so in its place, with the item to send it again as: at the position its declaration's name or caret has
-  after the earlier renames, in the file it is in now. The answer's last line says how long the batch ran, and what
+  after the earlier renames, in the file it is in now. `RenameSite.RememberEditedRange` captures the line and
+  column on the main thread along with the text. `RenameBatch.NotAttemptedInTime` checks the whole text on
+  disk before giving that position. On 2026-12-20 after rename 35 in the sandbox the disk held all 2,430
+  characters and Rider had reloaded the previous 2,412. Its copy caught up 106 ms after a probe for the
+  next position failed. A target with no source site still uses ReSharper's pointer.
+  The answer's last line says how long the batch ran, and what
   its budget was. A batch that comes with 15 seconds or less of its deadline left, as after a warm-up of the solution
   that took most of the primary's 55, is cancelled at once, before its disk sync: nothing attempted, how much was left,
   and to send it again as it was (`BatchTimeBudget.AllowsNoEdit`).
