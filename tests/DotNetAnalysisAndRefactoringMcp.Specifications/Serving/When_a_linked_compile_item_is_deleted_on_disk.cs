@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using Compze.SystemCE;
 using Compze.Must;
 using Compze.xUnitBDD;
@@ -25,12 +26,18 @@ public class When_a_linked_compile_item_is_deleted_on_disk(TheSandboxWithTheFixt
          first.Must().Contain("still in Rider's project model");
       });
 
-   [XF] public void only_the_first_edit_is_refused_while_the_deleted_file_remains_in_the_project_model() =>
+   [XF] public void every_edit_is_refused_while_the_deleted_file_remains_in_the_project_model() =>
       WhileTheLinkedFileIsDeleted(() =>
       {
          var first = EditOtherFile();
+         var stalled = _server.CallWithMeta("fix_usings", new { filePath = _otherFile }, new JsonObject
+         {
+            ["dev.magnus.royder/holdReloadSeconds"] = 20,
+            ["dev.magnus.royder/answerWithinSeconds"] = 8
+         });
          var later = EditOtherFile();
-         later.Must().Contain("no unresolved type references found");
+         stalled.Text.Must().Contain("Refused:").Contain("StencilPattern.cs").Contain("reload_projects").Contain("Shapes.csproj");
+         later.Must().Contain("Refused:").Contain("StencilPattern.cs").Contain("reload_projects").Contain("Shapes.csproj");
          File.Exists(_linked).Must().BeFalse();
          first.Must().Contain("Refused:");
          first.Must().Contain("StencilPattern.cs");

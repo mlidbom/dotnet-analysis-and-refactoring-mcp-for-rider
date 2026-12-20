@@ -29,8 +29,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///     for current document text, for a new file the call names or a project should include, and for a deleted file
 ///     to leave the project model. ReSharper's caches of a changed file that the project model hasn't registered yet
 ///     are rebuilt from its document (<see cref="CacheRepairs"/>). Rider keeps some explicitly included files as
-///     missing project items. A call that waited for such a deletion reports it. Later calls can edit other files while
-///     the item remains missing. After a restore, the call waits for Rider to clear <see cref="IProjectFile.IsMissing"/>.
+///     missing items. Only the first read reports them. Every edit checks them again, even after a tools swap.
+///     After a restore, the call waits for Rider to clear <see cref="IProjectFile.IsMissing"/>.
 ///     The document can already match disk while the file's syntax tree is still empty.
 ///   </para>
 ///   <para>
@@ -66,7 +66,7 @@ public sealed class DiskSync
    /// </summary>
    static readonly TimeSpan WatcherLatency = TimeSpan.FromMilliseconds(100);
 
-   // Files compared with disk per call; past it (a branch switch), the rest are only rescanned.
+   // Bound document comparisons after a branch switch. Check membership for every watcher event.
    const int MaxChecked = 500;
 
    readonly IThreadShared<DiskSyncState> _settled;
@@ -106,9 +106,8 @@ public sealed class DiskSync
       if(beforeAnEdit)
          await Task.Delay(WatcherLatency, lifetime).ConfigureAwait(false);
 
-      var (changes, suspects) = TakeSuspects(named);
-      var unverified = changes.Files.Where(x => !suspects.Contains(x)).ToList();
-      var before = await execution.Read(() => Check(suspects)).ConfigureAwait(false);
+      var (changes, suspects, watched, membershipOnly) = TakeSuspects(named, beforeAnEdit);
+      var before = await execution.Read(() => Check(suspects, membershipOnly)).ConfigureAwait(false);
 
       var stale = before.Stale.Where(x => IsUnsettled(it => it.Stale, x)).ToList();
       if(stale.Count > 0)
@@ -124,7 +123,7 @@ public sealed class DiskSync
                   .Concat(absent)
                   .Concat(absent.Select(Path.GetDirectoryName))
                   .Concat(changes.Directories)
-                  .Concat(unverified.Select(PathToRescan))
+                  .Concat(membershipOnly.Select(PathToRescan))
                   .Concat(beforeAnEdit ? suspects.Where(File.Exists) : [])
                   .Distinct()
                   .ToList();
@@ -132,21 +131,26 @@ public sealed class DiskSync
       if(rescan.Count > 0)
          await Rescan(execution, rescan).ConfigureAwait(false);
 
-      IReadOnlyList<string> projectFolders = absent.Count == 0 ? [] : await execution.Read(ProjectFolders).ConfigureAwait(false);
+      IReadOnlyList<string> projectFolders = before.Absent.Count == 0 ? [] : await execution.Read(ProjectFolders).ConfigureAwait(false);
       var waited = stale.Concat(deleted).Concat(absent.Where(WillJoinAProject)).ToList();
       var after = waited.Count > 0 ? await WaitForReload(lifetime, execution, waited, rescan).ConfigureAwait(false) : DiskState.Clean;
       var state = before.Without(waited).With(after);
-      Remember(suspects, state);
+      var pending = state.Absent.Where(it => watched.Contains(it) && InAProjectFolder(it)).ToList();
+      Remember(suspects, state, pending);
 
-      return new DiskReport(state.Stale, state.Absent.Where(named.Contains).ToList(), after.Deleted, _unansweredRescan);
+      return new DiskReport(state.Stale, state.Absent.Where(named.Contains).ToList(), beforeAnEdit ? state.Deleted : after.Deleted, _unansweredRescan)
+             {
+                PendingAdditions = pending
+             };
 
       // A new file worth a wait: one the call names, or one in a project's folder, which an SDK-style project takes
       // in. A call that reaches its types by name, such as a search, finds them only once Rider has it. Not every new
       // file the work tree watch sees: one in no project's folder would cost each call after it the whole wait.
-      bool WillJoinAProject(string file) =>
-         named.Contains(file)
-      || projectFolders.Any(folder => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+      bool WillJoinAProject(string file) => named.Contains(file) || InAProjectFolder(file);
+      bool InAProjectFolder(string file) => projectFolders.Any(folder => Under(file, folder));
    }
+
+   static bool Under(string file, string folder) => file.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
    /// <summary>Asks the frontend to rescan <paramref name="paths"/>, and remembers whether it left them unanswered.</summary>
    async Task Rescan(McpToolExecution execution, IReadOnlyCollection<string> paths) =>
@@ -158,26 +162,28 @@ public sealed class DiskSync
    /// <summary>The folders of the solution's project files.</summary>
    IReadOnlyList<string> ProjectFolders() =>
       _solution.GetAllProjects()
-               .Where(it => !it.ProjectFileLocation.IsEmpty && it.GetProjectMark() != null)
+               .Where(it => !it.ProjectFileLocation.IsEmpty && it.GetProjectMark() is { IsSolutionFolder: false })
                .Select(it => it.ProjectFileLocation.Directory.FullPath)
                .Distinct()
                .ToList();
 
    /// <summary>
    ///   Taking a watcher event consumes it. Share the paths to check in the same lock so that a concurrent edit
-   ///   also checks a deletion while the call that took the event waits for Rider.
+   ///   also checks a move while the call that took the event waits for Rider. Keep a watched addition
+   ///   pending until Rider has the file or an evaluation of its sproj has excluded it.
    /// </summary>
-   (DiskChangeSet Changes, HashSet<string> Suspects) TakeSuspects(IReadOnlyCollection<string> named) =>
+   (DiskChangeSet Changes, HashSet<string> Suspects, HashSet<string> Watched, HashSet<string> MembershipOnly)
+      TakeSuspects(IReadOnlyCollection<string> named, bool beforeAnEdit) =>
       _settled.Locked(state =>
       {
          var changes = _changes.Take();
-         foreach(var file in named.Concat(changes.Files.Take(MaxChecked)))
-            if(!state.Stale.ContainsKey(file))
-               state.AwaitingFirstCheck.Add(file);
-
+         state.AwaitingFirstCheck.UnionWith(changes.Files);
          var suspects = new HashSet<string>(state.Stale.Keys, StringComparer.Ordinal);
+         suspects.UnionWith(named);
+         if(beforeAnEdit) suspects.UnionWith(state.Deleted.Keys);
+         var membershipOnly = new HashSet<string>(changes.Files.Skip(MaxChecked).Where(it => !suspects.Contains(it)), StringComparer.Ordinal);
          suspects.UnionWith(state.AwaitingFirstCheck);
-         return (changes, suspects);
+         return (changes, suspects, new HashSet<string>(state.AwaitingFirstCheck, StringComparer.Ordinal), membershipOnly);
       });
 
    async Task WatchProjects(McpToolExecution execution)
@@ -226,7 +232,7 @@ public sealed class DiskSync
       }
    }
 
-   DiskState Check(IEnumerable<string> files)
+   DiskState Check(IEnumerable<string> files, HashSet<string>? membershipOnly = null)
    {
       var stale = new List<string>();
       var absent = new List<string>();
@@ -242,6 +248,8 @@ public sealed class DiskSync
          }
          else if(projectFiles.Any(it => it.IsMissing))
             stale.Add(file);
+         else if(membershipOnly?.Contains(file) == true && projectFiles.Count > 0)
+            continue;
          else if(PresentDocument(projectFiles) is not {} document)
             absent.Add(file);
          else if(!DiskText.Holds(file, document.GetText()))
@@ -268,6 +276,27 @@ public sealed class DiskSync
 
    IEnumerable<IProjectFile> ProjectFilesAt(string file) => _solution.FindProjectItemsByLocation(Parse(file)).OfType<IProjectFile>();
 
+   /// <summary>For deletions use actual membership, including links. For additions use the containing sprojs.</summary>
+   internal Dictionary<IProjectMark, string> AffectedProjects(DiskReport disk)
+   {
+      var projects = new Dictionary<IProjectMark, string>();
+      foreach(var item in disk.Deleted.SelectMany(ProjectFilesAt))
+         if(item.GetProject() is {} project) Add(project);
+      if(disk.PendingAdditions.Count > 0)
+         foreach(var project in _solution.GetAllProjects())
+            if(!project.ProjectFileLocation.IsEmpty && disk.PendingAdditions.Any(it => Under(it, project.ProjectFileLocation.Directory.FullPath)))
+               Add(project);
+      return projects;
+
+      void Add(IProject project)
+      {
+         if(project.GetProjectMark() is { IsSolutionFolder: false } mark) projects[mark] = project.ProjectFileLocation.FullPath;
+      }
+   }
+
+   internal void Evaluated(IReadOnlyList<string> additions) =>
+      _settled.Locked(it => it.AwaitingFirstCheck.ExceptWith(additions));
+
    static IDocument? PresentDocument(IEnumerable<IProjectFile> projectFiles) =>
       projectFiles.Where(it => !it.IsMissing)
                   .Select(it => it.ToSourceFiles().FirstOrDefault())
@@ -281,7 +310,7 @@ public sealed class DiskSync
    bool IsUnsettled(Func<DiskSyncState, Dictionary<string, DateTime>> settled, string file) =>
       _settled.Locked(it => !settled(it).TryGetValue(file, out var time) || time != DiskTime(file));
 
-   void Remember(IEnumerable<string> checkedFiles, DiskState state)
+   void Remember(IEnumerable<string> checkedFiles, DiskState state, IReadOnlyList<string> pending)
    {
       _settled.Locked(it =>
       {
@@ -301,6 +330,8 @@ public sealed class DiskSync
 
          foreach(var file in state.Deleted)
             it.Deleted[file] = DateTime.MinValue;
+
+         it.AwaitingFirstCheck.UnionWith(pending);
       });
    }
 
@@ -312,9 +343,8 @@ public sealed class DiskSync
 }
 
 /// <summary>
-///   The differences a tool call reports after disk sync: stale documents, named files missing from the project,
-///   and files this call waited for Rider to remove from the project after deletion; and the paths of a rescan Rider's
-///   frontend didn't answer in time.
+///   Differences after disk sync, including files an edit needs Rider to load or stop listing, and
+///   the paths of any rescan Rider's frontend didn't answer in time.
 /// </summary>
 public sealed class DiskReport
 {
@@ -326,6 +356,10 @@ public sealed class DiskReport
    public IReadOnlyList<string> Absent { get; }
 
    public IReadOnlyList<string> Deleted { get; }
+
+   internal IReadOnlyList<string> PendingAdditions { get; set; } = [];
+   internal IReadOnlyList<string> AffectedProjects { get; set; } = [];
+   internal bool NeedsReload => Deleted.Count > 0 || PendingAdditions.Count > 0;
 
    /// <summary>
    ///   The paths of the disk sync's last request to Rider's frontend to rescan them, if the frontend didn't answer it in

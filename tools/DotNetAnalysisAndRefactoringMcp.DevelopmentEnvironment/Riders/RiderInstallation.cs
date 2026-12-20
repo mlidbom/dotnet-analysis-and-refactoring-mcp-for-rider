@@ -22,6 +22,11 @@ public sealed class RiderInstallation
    /// <summary>The Java runtime Rider ships with, which runs the Gradle build of the plugin's frontend jar.</summary>
    public string BundledJavaRuntime => Path.Combine(_installationFolder, "jbr");
 
+   /// <summary>The Rider distribution the frontend compiles against.</summary>
+   internal string Home => _installationFolder;
+
+   internal string Build => File.ReadAllText(Path.Combine(Home, "build.txt")).Trim();
+
    /// <summary>
    ///   The name of this version's settings folder, such as <c>Rider2026.3</c>, under which the
    ///   <see cref="EverydayRider"/> keeps its plugins.

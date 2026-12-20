@@ -41,7 +41,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///     said to git mv it.
 ///   </para>
 /// </remarks>
-public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMovingTool
+public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMovingTool, IFileDestinations
 {
    const string ActionId = "DotNetAnalysisAndRefactoringMcp.MoveToNamespace";
 
@@ -79,6 +79,18 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
                                    required = new[] { "newNamespace" }
                                 };
 
+   IReadOnlyCollection<string> IFileDestinations.DestinationFolders(JObject arguments)
+   {
+      var ns = arguments["newNamespace"]?.ToString().Trim();
+      if(string.IsNullOrEmpty(ns) || Resolve(arguments).Element is not ITypeElement type) return [];
+      return [.. FilesWrittenByHandOf(type).Select(it => it.ToProjectFile()?.GetProject()).OfType<IProject>().Distinct()
+                                          .Select(it => new NamespaceFolders(it).DirectoryFor(ns!)?.FullPath).OfType<string>()];
+   }
+
+   (IDeclaredElement Element, object Error) Resolve(JObject arguments) =>
+      PsiHelpers.ResolveFromArgs(_solution, arguments["symbolName"]?.ToString(), "type", arguments["filePath"]?.ToString(),
+                                 arguments["line"]?.Value<int>() ?? 0, arguments["column"]?.Value<int>() ?? 0);
+
    public object Execute(JObject arguments)
    {
       var newNamespace = arguments["newNamespace"]?.ToString().Trim();
@@ -86,12 +98,7 @@ public sealed class MoveTypeToNamespaceTool : IMcpMainThreadTool, IMcpFileMoving
          return new { error = "'newNamespace' is required." };
       var dryRun = arguments["dryRun"]?.Value<bool>() ?? false;
 
-      var (element, error) = PsiHelpers.ResolveFromArgs(_solution,
-                                                        arguments["symbolName"]?.ToString(),
-                                                        "type",
-                                                        arguments["filePath"]?.ToString(),
-                                                        arguments["line"]?.Value<int>() ?? 0,
-                                                        arguments["column"]?.Value<int>() ?? 0);
+      var (element, error) = Resolve(arguments);
       if(error != null) return error;
       if(element is not ITypeElement type)
          return new { error = $"'{element.ShortName}' is a {element.GetElementType().PresentableName}, not a type." };

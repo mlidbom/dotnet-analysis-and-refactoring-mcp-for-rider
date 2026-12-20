@@ -118,13 +118,22 @@ sealed class HeadlessRenameWorkflow : RenameWorkflow, IHeadlessRename
          PostExecute(progress);
          return new([.. files.Select(it => it.File)], []);
       }
-      catch(ProjectModelEditorException)
+      catch(ProjectModelEditorException refused)
       {
+         List<RenamedFile> renamed = [];
          List<FileNotRenamed> notRenamed = [];
-         foreach(var file in files.Where(it => it.File.StillHasItsOldName))
-            if(RefusalOfRenaming(file.Rename, file.NewName) is {} refusal)
-               notRenamed.Add(new FileNotRenamed(file.File, refusal));
-         return new([.. files.Where(it => !it.File.StillHasItsOldName).Select(it => it.File)], notRenamed);
+         foreach(var (rename, newName, file) in files)
+         {
+            if(!file.StillHasItsOldName)
+               renamed.Add(file);
+            else if(file.DestinationExists)
+               notRenamed.Add(new FileNotRenamed(file, refused.Message));
+            else if(RefusalOfRenaming(rename, newName) is {} refusal)
+               notRenamed.Add(new FileNotRenamed(file, refusal));
+            else
+               renamed.Add(file);
+         }
+         return new(renamed, notRenamed);
       }
    }
 

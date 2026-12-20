@@ -7,6 +7,7 @@
 #:include ../tools/DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment/Riders/SandboxTurnWait.cs
 
 using System.Diagnostics;
+using System.Globalization;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 using Microsoft.Extensions.Time.Testing;
 
@@ -19,7 +20,7 @@ if(args is ["keep"])
 if(args is ["wait", var waiter, var record])
 {
    using var held = SandboxTurn.Take("sandbox turn check, waiter " + waiter);
-   File.AppendAllLines(record, [waiter]);
+   await File.AppendAllLinesAsync(record, [waiter]).ConfigureAwait(false);
    return;
 }
 
@@ -34,12 +35,12 @@ try
    var messages = new Dictionary<Process, Task<string>>();
    foreach(var number in Enumerable.Range(1, 6))
    {
-      var process = Start("wait", number.ToString(), admissions);
+      var process = Start("wait", number.ToString(CultureInfo.InvariantCulture), admissions);
       waiters.Add(process);
       // The first wait message means this process already has its place. Only then start the next.
-      var waiting = await process.StandardError.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30));
+      var waiting = await process.StandardError.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)).ConfigureAwait(false);
       messages[process] = process.StandardError.ReadToEndAsync();
-      if(waiting?.StartsWith("Waiting for the sandbox turn at position ") != true)
+      if(waiting?.StartsWith("Waiting for the sandbox turn at position ", StringComparison.Ordinal) != true)
          throw new InvalidOperationException($"Waiter {number} did not join the queue: {waiting}");
    }
 
@@ -50,15 +51,15 @@ try
    foreach(var killed in new[] { waiters[0], waiters[3] })
    {
       killed.Kill();
-      await killed.WaitForExitAsync();
+      await killed.WaitForExitAsync().ConfigureAwait(false);
    }
 
    keep.StandardInput.Close();
-   await Task.WhenAll(children.Select(it => it.WaitForExitAsync()));
+   await Task.WhenAll(children.Select(it => it.WaitForExitAsync())).ConfigureAwait(false);
    foreach(var survivor in waiters.Except([waiters[0], waiters[3]]))
-      if(survivor.ExitCode != 0) throw new InvalidOperationException(await messages[survivor]);
+      if(survivor.ExitCode != 0) throw new InvalidOperationException(await messages[survivor].ConfigureAwait(false));
 
-   var actual = File.ReadAllLines(admissions);
+   var actual = await File.ReadAllLinesAsync(admissions).ConfigureAwait(false);
    if(!actual.SequenceEqual(["2", "3", "5", "6"]))
       throw new InvalidOperationException($"Expected 2, 3, 5, 6; acquired in order: {string.Join(", ", actual)}.");
    Console.WriteLine("PASS: six processes queued. Killed waiters 1 and 4. After the keeper exited, 2, 3, 5, 6 took the turn in order.");
@@ -68,7 +69,7 @@ finally
    foreach(var child in children)
    {
       if(!child.HasExited) child.Kill();
-      child.WaitForExit();
+      await child.WaitForExitAsync().ConfigureAwait(false);
       child.Dispose();
    }
    File.Delete(admissions);

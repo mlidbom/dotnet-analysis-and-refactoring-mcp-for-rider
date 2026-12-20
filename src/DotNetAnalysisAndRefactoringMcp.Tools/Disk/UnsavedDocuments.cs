@@ -104,7 +104,7 @@ sealed class UnsavedDocuments
 
       var saved = edited.Where(it => unsaved.All(notSaved => notSaved.Document != it.Key)).Select(it => it.Value).ToList();
       var (notWritten, notTheEditsResult) = await FilesStillMissingTheEdit(saved, saving, lifetime).ConfigureAwait(false);
-      if(unsaved.Count == 0 && notWritten.Count == 0) return new SavedEdit([], notTheEditsResult);
+      if(unsaved.Count == 0 && notWritten.Count == 0) return new SavedEdit(saved, [], notTheEditsResult);
 
       var pending = unsaved.Select(it => edited[it.Document]).Concat(notWritten).ToList();
       return await RecoverWrites(pending, edited.Values, editsTexts, notTheEditsResult, lifetime).ConfigureAwait(false);
@@ -120,7 +120,7 @@ sealed class UnsavedDocuments
    ///   the frontend stopped trying. Reconcile only the copies that still hold our own unsaved edit
    ///   or have no unsaved changes at all.
    /// </summary>
-   async Task<SavedEdit> RecoverWrites(List<FileSave> pending, IEnumerable<FileSave> edited,
+   async Task<SavedEdit> RecoverWrites(List<FileSave> pending, IReadOnlyCollection<FileSave> edited,
                                        Dictionary<IDocument, DocumentEdit> changes, List<FileNotTheEditsResult> different, Lifetime lifetime)
    {
       var reasons = new Dictionary<FileSave, string>();
@@ -145,7 +145,7 @@ sealed class UnsavedDocuments
             failed.Add(new DocumentNotSaved(save.File, reason ?? difference));
          }
       }
-      return failed.Count == 0 ? new SavedEdit([], different) : new SavedEdit(failed, different, FailureAfterTheEdit.WritingFailed(failed, written));
+      return new SavedEdit(edited, failed, different, failed.Count == 0 ? null : FailureAfterTheEdit.WritingFailed(failed, written));
    }
 
    /// <summary>

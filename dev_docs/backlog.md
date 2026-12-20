@@ -100,56 +100,7 @@ the server keeps no state per client, its one `Mcp-Session-Id` is the process's,
 earlier call set is one an agent misreads once that call is compacted away. A project's defaults could come later from
 a header in its `.mcp.json`, which Claude Code sends with every request, if the arguments are found to be repeated.
 
-## Next: build the plugin before taking the sandbox turn
-
-On 2026-12-20 the first run of the specifications in a new worktree spent 218 s building the plugin, most of it
-Gradle hashing files for the frontend jar, while it held the sandbox turn that every other checkout waits for
-(topic [Royder's first sandbox build took over three minutes](cloyt:topic?id=26879eb14b0e43bbb3726f68067f7f8a)).
-Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the turn and then calls
-`PluginBuild.FromTheWorkingTree`, and so do the development tools' `sandbox install`, `sandbox start` and
-`everyday deploy` (`Program.Main`'s commands, `SandboxStartCommand`). The build reads only the checkout, so:
-
-1. Build first, then take the turn. That alone ends the wait for others.
-2. Then, if a cold frontend jar still costs minutes, time `PluginBuild.BuildTheFrontendJar` on its own. Reuse a jar
-   built from the same inputs, such as the Rider version, `plugin.xml` and the change notes, across worktrees.
-
 ## Known bugs
-
-- **Files deleted on disk that Rider's project model keeps fail the next edit's refactoring** (2026-12-20, from
-  rename-hosting, Cloyt). After a tool moved 94 files, the first `rename_symbol` batch spent 10 s in its disk sync and
-  was refused: "15 files … were deleted on disk, still in Rider's project model. Retry the edit." The retry, 37 s
-  later, went ahead: the disk sync had settled those files after its wait and didn't wait on them again. Three
-  batches' items then failed in ReSharper and were rolled back, 33 of them: "Cannot initialize buffer for closed
-  chameleon" in `FinderSearchDomainVisitor`, after "Document [… StandInSpecification.cs] does not exist on disk", and
-  an `ArgumentOutOfRangeException`. The backend log names about 20 such files, such as
-  `StartOfTheAssemblyOfSpecifications.cs`, 61 times. The caller's `reload_projects` on four of their files cleared it,
-  and the next batch of 41 passed. **Worse, some items that answered success had missed references** (the reporter,
-  by a Roslyn comparison): `IClaudeCodeHProcessTestDouble.GoesOnTo` → `AdvanceTo` reported 4 files, and
-  `ScenarioClaudeCodeHProcessTestDouble.GoesOnTo` stayed. Five more interface members missed implementations, and
-  `TypermediaApiSpecification.Ask` and four more missed uses in `When_waiting_to_reload_an_aigent.cs` and its partial.
-  Those files were presumably among the moved ones that Rider's model didn't yet hold at their new paths, and
-  `UsagesLeftBehind` searches only what Rider holds. To do: a deletion that Rider's project model keeps after the
-  disk sync's wait, or a new file in a project's folder that it doesn't yet hold, isn't settled for an edit. Reload the sprojs that list it, as `ProjectModelSync.Reload` does, and go on once
-  they're loaded. If that fails, refuse and name the files and `reload_projects`.
-
-- **A rename's file rename refused by a file Rider remembers from an earlier checkout** (2026-12-20, from
-  rename-cfprojs-rest, Cloyt). After a branch change and a cold reopen of the worktree, a batch renamed
-  `WindowsFacilities.LongPaths.FolderOfThisProgram` to `ProgramDirectory`. Rider then refused to rename its file: "Can't
-  move file or folder: Destination file …/LongPaths/ProgramDirectory.cs already exists". The file wasn't on disk, and git
-  tracked only the source. The checkout at that path before the branch change, closed in Royder about 55 minutes
-  earlier, had `ProgramDirectory.cs`. So the private Rider's persistent file system cache still listed it: IntelliJ
-  checks the destination in its cache, not on disk. The answer's warning was accurate, and the caller finished with
-  `git mv`. To do: before an edit that renames or moves files, ask the frontend to rescan each destination's folder
-  (`Disk/Rescans.cs`) and wait for the answer. Where Rider still refuses a destination that disk doesn't have, move
-  the file as `FileMoves` does and wait for the project model to take it in.
-
-- **The private Rider's plugin uses one internal API, so `Build.ps1 -Verify` fails** (2026-12-20, from
-  royder-late-answers-and-failed-opens). `experiments/RemoteCloseWorktree`'s `ModalDialogs` implements
-  `AppLifecycleListener.appStarted`, which IntelliJ marks internal. The Plugin Verifier answers "Compatible. 1 usage
-  of internal API", and `Build.ps1 -Verify` demands exactly "Compatible". Packaging doesn't run `-Verify`, so nothing
-  is blocked, but a Rider update may change or remove the method unannounced. To do: add the AWT listener from a
-  public hook instead, such as a `ProjectActivity` that installs it once, on the first project the private Rider
-  opens, and keep `-Verify` strict.
 
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
@@ -558,8 +509,8 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
   then waits for the item to disappear. The sandbox specifications check the first `search_symbol`, `find_usages`
   and `get_file_errors` independently, including an unresolved reference in another project.
   [Deletion specifications](../tests/DotNetAnalysisAndRefactoringMcp.Specifications/Serving/When_a_file_declaring_a_type_is_deleted_on_disk.cs)
-  Rider keeps a deleted linked `Compile` item in its project. Calls that wait for its removal report the deletion
-  and refuse edits if the wait expires. Later calls can edit other files without a warning about the missing item.
+  Rider can keep a deleted linked `Compile` item. The first read warns. Since 2026-12-20 edits reload
+  the owning sprojs and refuse while Rider still lists the deletion, even on a retry.
   [Linked file specifications](../tests/DotNetAnalysisAndRefactoringMcp.Specifications/Serving/When_a_linked_compile_item_is_deleted_on_disk.cs)
   The headless host has no frontend to service that rescan. In the spike a tracker commit removed the symbol and
   reloading the owning project removed the remaining empty project item.

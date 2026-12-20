@@ -151,7 +151,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    {
       var record = batch.OfItsNextEdit();
       return record.Records(() => RunInSyncWithDisk(edit.Arguments, execution, record, readiness, savesTheEdit: true,
-                                                    work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit.AfterSave));
+                                                    work: _ => execution.OnMainThread(_tool.Name, edit.Apply), edit));
    }
 
    /// <summary>
@@ -162,7 +162,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    ///   step.
    /// </summary>
    async Task<object> RunInSyncWithDisk(JObject given, McpToolExecution execution, ToolCallRecord record, ReadinessForAnEdit readiness, bool savesTheEdit,
-                                        Func<JObject, Task<object>> work, Action<SavedEdit> afterSave = null)
+                                        Func<JObject, Task<object>> work, IBatchedEdit batchItem = null)
    {
       var lifetime = execution.Lifetime;
       // Files the caller named, not the ones an expansion added: only those deserve a note of their own.
@@ -173,9 +173,8 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       var edits = EditsFiles(arguments);
       var modelBehind = _tool is not ReloadProjectsTool
                      && !await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.ProjectModelCaughtUp(edits)).ConfigureAwait(false);
-      var disk = await record.TimedAsync(ToolCallStep.DiskSync,
-                                         () => new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState)
-                                                  .Run(lifetime, execution, FileArguments.Absolute(arguments, _solution.Root), edits))
+      var sync = new DiskSync(_solution.Solution, _locks, _solution.Changes, _solution.DiskSyncState);
+      var disk = await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.CheckFiles(sync, FileArguments.Absolute(arguments, _solution.Root), edits))
                              .ConfigureAwait(false);
 
       var refusal = Refusal(disk, arguments);
@@ -198,12 +197,16 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          await record.TimedAsync(ToolCallStep.ModuleReferences, () => readiness.UntilTheModuleReferencesAreComputed(arguments, edits)).ConfigureAwait(false);
 
       var saves = savesTheEdit && edits;
+      if(saves && (batchItem ?? _tool as IFileDestinations) is {} destinations)
+         await record.TimedAsync(ToolCallStep.DiskSync, () => readiness.RescanDestinations(destinations, arguments)).ConfigureAwait(false);
+
       var edit = saves ? await record.TimedAsync(ToolCallStep.Save, () => _unsaved.Now(lifetime)).ConfigureAwait(false) : null;
       var result = record.Answered(await record.TimedAsync(ToolCallStep.Work, () => work(arguments)).ConfigureAwait(false));
-      var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record).ConfigureAwait(false);
-      afterSave?.Invoke(saved);
+      var pending = result as EditWithFileMoves;
+      var (saved, moved) = edit == null ? (SavedEdit.Nothing, []) : await SavedAndMoved(edit, execution, record, pending).ConfigureAwait(false);
+      batchItem?.AfterSave(saved);
 
-      return WithNotes(result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved)], JsonFormat.IsAskedFor(arguments));
+      return WithNotes(pending?.Answer() ?? result, [.. moved, .. Notes(disk, requested, indexingAsTheWorkBegan, sourceGeneratorsBehind, modelBehind, saved)], JsonFormat.IsAskedFor(arguments));
    }
 
    /// <summary>
@@ -212,20 +215,20 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    ///   <see cref="SavedEdit.Failure"/>, which the answer warns of, with the edit's result: as the tool's error, it would
    ///   tell the agent that the edit failed.
    /// </summary>
-   async Task<(SavedEdit Saved, List<string> Moved)> SavedAndMoved(DocumentsOfAnEdit edit, McpToolExecution execution, ToolCallRecord record)
+   async Task<(SavedEdit Saved, List<string> Moved)> SavedAndMoved(DocumentsOfAnEdit edit, McpToolExecution execution, ToolCallRecord record, EditWithFileMoves pending)
    {
       var lifetime = execution.Lifetime;
-      var mover = _tool as IMcpFileMovingTool;
+      var moves = pending?.Moves ?? (_tool as IMcpFileMovingTool)?.FileMoves;
       SavedEdit saved = null;
       try
       {
          if(_faults.FailTheSave)
             throw new InvalidOperationException("the save failed as it began, as the specification's call asked");
          saved = await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);
-         var moved = mover == null || saved.Failure != null
+         var moved = moves == null || saved.Failure != null
                         ? []
                         : await record.TimedAsync(ToolCallStep.FileMoves,
-                                                  () => new FileMoves(_solution.Solution).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
+                                                  () => new FileMoves(_solution.Solution).Make(moves, saved, execution, _solution.Root, reportedByEdit: pending != null))
                                       .ConfigureAwait(false);
          return (saved, moved);
       }
@@ -233,7 +236,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       catch(Exception exception) when(lifetime.IsAlive)
       {
          var failure = ToolFailure.Logged(exception, saved == null ? "saving this edit's files" : "moving this edit's files");
-         var files = edit.ChangedFiles.Concat(mover?.FileMoves.Select(it => it.To) ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+         var files = edit.ChangedFiles.Concat(moves?.Select(it => it.To) ?? []).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
          return ((saved ?? SavedEdit.Nothing).With(new FailureAfterTheEdit(failure, files)), []);
       }
    }
@@ -275,7 +278,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
    /// <summary>Why an edit tool may not run: an edit applied to Rider's old copy of a file would be saved over the newer text on disk.</summary>
    string Refusal(DiskReport disk, JObject arguments)
    {
-      if(!EditsFiles(arguments) || (disk.Stale.Count == 0 && disk.Deleted.Count == 0))
+      if(!EditsFiles(arguments) || (disk.Stale.Count == 0 && !disk.NeedsReload))
          return null;
 
       var reasons = new List<string>();
@@ -286,8 +289,15 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
                    + "which no desktop Rider has open, nobody can save them: if it persists, close_worktree and warm_worktree, "
                    + "and Rider reads every file from disk again. reload_projects doesn't.");
       if(disk.Deleted.Count > 0)
-         reasons.Add(Deletion(disk.Deleted) + ". Retry the edit.");
+         reasons.Add($"{Paths(disk.Deleted)} {(disk.Deleted.Count == 1 ? "was" : "were")} deleted on disk, still in Rider's project model. "
+                   + "Restore missing files or remove any explicit includes.");
+      if(disk.PendingAdditions.Count > 0)
+         reasons.Add($"Rider hasn't finished checking whether these files belong to the solution: {Paths(disk.PendingAdditions)}.");
+      if(disk.NeedsReload)
+         reasons.Add($"Run reload_projects on {(disk.AffectedProjects.Count > 0 ? Paths(disk.AffectedProjects) : "the affected projects")} before retrying.");
       return $"Refused: {_tool.Name} edits Rider's copy of files and saves it.\n" + string.Join("\n", reasons);
+
+      string Paths(IReadOnlyList<string> files) => string.Join(", ", files.Select(_solution.Root.Relative));
    }
 
    List<string> Notes(DiskReport disk, IReadOnlyList<string> requested, bool indexingAsTheWorkBegan, bool sourceGeneratorsBehind, bool modelBehind, SavedEdit saved)

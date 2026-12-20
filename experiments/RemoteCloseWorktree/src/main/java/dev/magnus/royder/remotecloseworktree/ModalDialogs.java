@@ -1,6 +1,7 @@
 package dev.magnus.royder.remotecloseworktree;
 
-import com.intellij.ide.AppLifecycleListener;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.components.Service;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.ui.DialogWrapperDialog;
 
@@ -13,16 +14,16 @@ import java.awt.event.WindowEvent;
 import java.util.StringJoiner;
 
 /** Nobody sees the private Rider's prompts. Cancel keeps unsaved edits when "Cannot Save Files" offers to revert them. */
-public final class ModalDialogs implements AppLifecycleListener, AWTEventListener {
+@Service(Service.Level.APP)
+public final class ModalDialogs implements Disposable, AWTEventListener {
    private static final Logger LOG = Logger.getInstance(ModalDialogs.class);
 
-   @Override public void appStarted() {
-      if (PrivateProjectStore.configured() == null) return;
+   public ModalDialogs() {
       Toolkit.getDefaultToolkit().addAWTEventListener(this, AWTEvent.COMPONENT_EVENT_MASK);
       DialogForSpecifications.showIfRequested();
    }
 
-   @Override public void appWillBeClosed(boolean restart) {
+   @Override public void dispose() {
       Toolkit.getDefaultToolkit().removeAWTEventListener(this);
    }
 

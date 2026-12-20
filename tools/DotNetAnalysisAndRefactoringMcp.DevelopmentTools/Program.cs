@@ -92,18 +92,19 @@ static class Program
             SandboxTurnKeeper.Keep(until);
             break;
          case ["sandbox", "run", "--without-caches", var solution, var program, .. var commandArguments]:
-            RunInTheSandbox(sandbox, rider, solution, program, commandArguments, withoutCaches: true);
+            RunInTheSandbox(sandbox, PluginBuild.FromTheWorkingTree(rider), solution, program, commandArguments, withoutCaches: true);
             break;
          case ["sandbox", "run", var solution, var program, .. var commandArguments]:
-            RunInTheSandbox(sandbox, rider, solution, program, commandArguments, withoutCaches: false);
+            RunInTheSandbox(sandbox, PluginBuild.FromTheWorkingTree(rider), solution, program, commandArguments, withoutCaches: false);
             break;
          case ["sandbox", "status"]:
             foreach(var line in sandbox.Status()) Console.WriteLine(line);
             Console.WriteLine(SandboxTurn.WhoHoldsIt() is {} holder ? $"The sandbox turn is held by {holder}." : "Nobody holds the sandbox turn.");
             break;
          case ["sandbox", "install"]:
+            var build = PluginBuild.FromTheWorkingTree(rider);
             InTheSandboxTurn("sandbox install",
-                             () => Console.WriteLine(sandbox.Install(PluginBuild.FromTheWorkingTree(rider))
+                             () => Console.WriteLine(sandbox.Install(build)
                                                         ? "Installed the plugin in the sandbox: its host or its frontend jar changed."
                                                         : "Deployed the tools to the sandbox: it serves them from its next call."));
             break;
@@ -188,13 +189,13 @@ static class Program
    ///   <paramref name="program"/> and stops the sandbox, holding the sandbox turn throughout. With
    ///   <paramref name="withoutCaches"/>, ReSharper's caches are deleted before the start, as a new profile has none.
    /// </summary>
-   static void RunInTheSandbox(SandboxRider sandbox, RiderInstallation rider, string solution, string program, string[] commandArguments, bool withoutCaches) =>
+   static void RunInTheSandbox(SandboxRider sandbox, PluginBuild build, string solution, string program, string[] commandArguments, bool withoutCaches) =>
       InTheSandboxTurn("sandbox run", () =>
       {
          try
          {
             sandbox.Stop();
-            sandbox.Install(PluginBuild.FromTheWorkingTree(rider));
+            sandbox.Install(build);
             if(withoutCaches) sandbox.DeleteReSharpersCaches();
             sandbox.Start(Path.GetFullPath(solution));
             ExternalCommand.Run(program, commandArguments, Environment.CurrentDirectory);

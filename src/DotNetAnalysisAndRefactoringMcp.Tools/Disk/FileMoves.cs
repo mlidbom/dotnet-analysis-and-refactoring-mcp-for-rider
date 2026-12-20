@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
+using JetBrains.ReSharper.Psi;
 using JetBrains.Util;
 
 namespace DotNetAnalysisAndRefactoringMcp.Disk;
@@ -22,8 +22,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 ///     globbing takes the file in where it is.
 ///   </para>
 ///   <para>
-///     After the save: a file moved with an edit Rider hasn't written would leave the edit behind, so such a file isn't
-///     moved.
+///     A file moved before Rider has written the edit would leave the edit behind.
+///     <see cref="Renames.FilesNamedAfterTheRenamedTypes"/> reports its own moves in the list of changed files.
 ///   </para>
 /// </remarks>
 sealed class FileMoves(ISolution solution)
@@ -34,36 +34,23 @@ sealed class FileMoves(ISolution solution)
    readonly ISolution _solution = solution;
 
    /// <summary>
-   ///   Makes <paramref name="moves"/>, except those of files in <paramref name="notSaved"/>, and waits until Rider's
+   ///   Makes <paramref name="moves"/> for verified files of <paramref name="saved"/> and waits until Rider's
    ///   project model has each file where it went. What became of each, for the answer.
    /// </summary>
-   public async Task<List<string>> Make(IReadOnlyList<FileMove> moves, IReadOnlyList<DocumentNotSaved> notSaved, Lifetime lifetime, McpToolExecution execution, SolutionRoot root)
+   public async Task<List<string>> Make(IReadOnlyList<FileMove> moves, SavedEdit saved, McpToolExecution execution, SolutionRoot root, bool reportedByEdit)
    {
+      foreach(var move in moves) move.Make(saved);
+      var made = moves.Where(it => it.Made).ToList();
+      var unseen = await WhatRiderDoesntSeeYet(made, execution).ConfigureAwait(false);
       var outcomes = new List<string>();
-      var made = new List<FileMove>();
       foreach(var move in moves)
       {
-         if(notSaved.Any(it => string.Equals(it.File, move.From, StringComparison.OrdinalIgnoreCase)))
-            outcomes.Add($"The file wasn't moved to {root.Relative(move.To)}: Rider hadn't saved it.");
-         else if(File.Exists(move.To))
-            outcomes.Add($"The file wasn't moved: {root.Relative(move.To)} is there already.");
-         else
-         {
-            Directory.CreateDirectory(Path.GetDirectoryName(move.To)!);
-            File.Move(move.From, move.To);
-            made.Add(move);
-         }
+         var destination = root.Relative(move.To);
+         if(unseen.Contains(move))
+            outcomes.Add($"Moved the file to {destination}, which Rider's project model hadn't taken in within {HowLongRiderMayTakeToSeeIt.TotalSeconds:0} s.");
+         else if(!reportedByEdit)
+            outcomes.Add(move.Made ? $"Moved the file to {destination}." : $"The file wasn't moved to {destination}: {move.Refusal}.");
       }
-
-      if(made.Count == 0)
-         return outcomes;
-
-      await execution.Rescans.Request([.. made.SelectMany(it => new[] { it.From, it.To, Path.GetDirectoryName(it.From)!, Path.GetDirectoryName(it.To)! }).Distinct()])
-                     .ConfigureAwait(false);
-      var unseen = await WhatRiderDoesntSeeYet(made, lifetime, execution).ConfigureAwait(false);
-      outcomes.AddRange(made.Select(it => unseen.Contains(it)
-                                             ? $"Moved the file to {root.Relative(it.To)}, which Rider's project model hadn't taken in within {HowLongRiderMayTakeToSeeIt.TotalSeconds:0} s."
-                                             : $"Moved the file to {root.Relative(it.To)}."));
       return outcomes;
    }
 
@@ -73,18 +60,24 @@ sealed class FileMoves(ISolution solution)
    ///   at its old one 10 s later, though it had let it go when asked a minute after (2026-11-15). The next call needs the
    ///   new path.
    /// </remarks>
-   async Task<List<FileMove>> WhatRiderDoesntSeeYet(List<FileMove> made, Lifetime lifetime, McpToolExecution execution)
+   async Task<List<FileMove>> WhatRiderDoesntSeeYet(List<FileMove> made, McpToolExecution execution)
    {
+      if(made.Count == 0) return [];
+      await execution.Rescans.Request([.. made.SelectMany(it => new[] { it.From, it.To, Path.GetDirectoryName(it.From)!, Path.GetDirectoryName(it.To)! }).Distinct()])
+                     .ConfigureAwait(false);
       var deadline = DateTime.UtcNow + HowLongRiderMayTakeToSeeIt;
       while(true)
       {
-         var unseen = await execution.Read(() => made.Where(it => !IsInTheProjectModel(it.To)).ToList()).ConfigureAwait(false);
+         var unseen = await execution.Read(() => made.Where(it => !IsInTheProjectModel(it)).ToList()).ConfigureAwait(false);
          if(unseen.Count == 0 || DateTime.UtcNow >= deadline)
             return unseen;
-         await Task.Delay(BetweenChecks, lifetime).ConfigureAwait(false);
+         await Task.Delay(BetweenChecks, execution.Lifetime).ConfigureAwait(false);
       }
    }
 
-   bool IsInTheProjectModel(string file) =>
-      _solution.FindProjectItemsByLocation(VirtualFileSystemPath.Parse(file, InteractionContext.SolutionContext)).OfType<IProjectFile>().Any();
+   /// <summary>A previous checkout's file can still be registered at the destination with different text.</summary>
+   bool IsInTheProjectModel(FileMove move) =>
+      _solution.FindProjectItemsByLocation(VirtualFileSystemPath.Parse(move.To, InteractionContext.SolutionContext))
+               .OfType<IProjectFile>().Where(it => !it.IsMissing)
+               .Any(it => it.ToSourceFiles().FirstOrDefault()?.Document.GetText() == move.MovedText);
 }

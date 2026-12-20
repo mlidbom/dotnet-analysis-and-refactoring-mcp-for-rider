@@ -80,6 +80,15 @@ plugin is a fork of.
 
 ### Fixed
 
+- After files move on disk, an edit reloads affected projects if Rider still lists deleted files or hasn't
+  picked up new source files. A rename could otherwise report success while missing implementations and callers.
+  If a deletion persists or the reload cannot finish, the refusal lists the files and projects for `reload_projects`.
+  Files excluded by the project still stay out.
+
+- `rename_symbol` now renames a type's file even when Rider remembers a destination from a previous checkout.
+  If a file really exists there and you apply the rename despite conflicts, the answer warns that the file
+  kept its old path. Both files stay in place.
+
 - The standalone primary can close a worktree whose backend never answered during opening, leaving other
   worktrees running. Automatic retries of a failed close wait progressively longer and log the same failure once.
 

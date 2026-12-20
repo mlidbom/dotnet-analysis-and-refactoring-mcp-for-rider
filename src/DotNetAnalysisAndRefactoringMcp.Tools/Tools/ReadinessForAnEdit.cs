@@ -1,11 +1,15 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Disk.Restores;
 using DotNetAnalysisAndRefactoringMcp.ToolCallRecords;
+using JetBrains.Lifetimes;
+using JetBrains.ProjectModel.ProjectsHost;
 using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Tools;
@@ -59,6 +63,44 @@ sealed class ReadinessForAnEdit
    }
 
    /// <summary>
+   ///   A read can wait for a move without seeing either end of it. Before editing, reload the affected
+   ///   sprojs once and check again, including changes made while Rider was loading. Only a completed
+   ///   evaluation distinguishes an excluded source file from one Rider has yet to notice.
+   /// </summary>
+   public async Task<DiskReport> CheckFiles(DiskSync sync, IReadOnlyCollection<string> named, bool edit)
+   {
+      var disk = await sync.Run(_execution.Lifetime, _execution, named, edit).ConfigureAwait(false);
+      if(!edit || !disk.NeedsReload) return disk;
+
+      var projects = await _execution.Read(() => sync.AffectedProjects(disk)).ConfigureAwait(false);
+      disk.AffectedProjects = projects.Values.ToList();
+      if(!await Reload(projects.Keys).ConfigureAwait(false)) return disk;
+      sync.Evaluated(disk.PendingAdditions);
+      var after = await sync.Run(_execution.Lifetime, _execution, named, beforeAnEdit: true).ConfigureAwait(false);
+      if(after.NeedsReload)
+         after.AffectedProjects = await _execution.Read(() => sync.AffectedProjects(after).Values.ToList()).ConfigureAwait(false);
+      return after;
+   }
+
+   async Task<bool> Reload(IReadOnlyCollection<IProjectMark> projects)
+   {
+      var remaining = _waitsUntil - _call.SinceItBegan;
+      if(remaining <= TimeSpan.Zero) return false;
+      using var reload = Lifetime.Define(_execution.Lifetime, "DotNetAnalysisAndRefactoringMcp.ProjectMembership");
+      using var deadline = new CancellationTokenSource(remaining);
+      using var stop = deadline.Token.Register(reload.Terminate);
+      try
+      {
+         var model = new ProjectModelSync(_solution.Solution, reload.Lifetime, _execution.Rescans, _faults);
+         return await model.Reload(projects).ConfigureAwait(false);
+      }
+      catch(OperationCanceledException) when(deadline.IsCancellationRequested)
+      {
+         return false;
+      }
+   }
+
+   /// <summary>
    ///   Before an edit, waits until Rider's frontend has answered a request to rescan what the <paramref name="disk"/>
    ///   sync's last request asked for, if it didn't answer that one in time.
    /// </summary>
@@ -69,6 +111,17 @@ sealed class ReadinessForAnEdit
                  edit: true,
                  $"taking in {disk.UnansweredRescan.Count} files changed on disk: it hadn't answered a request to rescan them in time",
                  waitingForRescan: true);
+
+   /// <summary>
+   ///   A cold open can remember a destination from an earlier checkout, with no change for the file watcher.
+   ///   Ask the frontend before entering the main thread, where waiting for its answer would block delivery.
+   /// </summary>
+   public Task RescanDestinations(IFileDestinations destinations, JObject arguments) =>
+      Until(async () =>
+            {
+               var folders = await _execution.Read(() => destinations.DestinationFolders(arguments)).ConfigureAwait(false);
+               if(folders.Count > 0) await _execution.Rescans.UntilAnswered(folders, _execution.Lifetime).ConfigureAwait(false);
+            }, edit: true, "rescanning destination folders before moving files", waitingForRescan: true);
 
    /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
    public async Task<bool> ProjectModelCaughtUp(bool edit)

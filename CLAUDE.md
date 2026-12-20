@@ -161,7 +161,8 @@ measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
 
 1. Suspects = files the call names (`FileArguments`) + files `DiskChanges` (a `FileSystemWatcher` over the
    work tree and project directories) saw change + files found stale earlier.
-2. Under a read lock, compare each suspect's document text with disk (line endings and BOM normalized).
+2. Under a read lock, check membership for all reported source paths. Compare document text with disk for the
+   first 500 watcher paths plus requested and stale files. Normalize line endings and the byte order mark.
 3. Stale documents without unsaved edits: `DocumentOperationsImpl.SynchronizeDocumentContentsWithStorage` on the
    main thread under the write lock (Rider's own reconcile: an external change, file marked reconciled).
 4. Files the watcher saw change whose change the project model hasn't registered, as it still has their old last
@@ -179,6 +180,19 @@ measured). Before every call `McpServerComponent` runs `DiskSync.Run`:
    a rescan and then didn't pass a deletion on within the 10 s (`tests/live_deletion_under_load.py`). Closed files
    match at once after step 3; a tab open in an editor matches whenever the frontend reloads it. A file still stale
    after that wait is "settled": it is not waited on again until its disk time changes.
+7. Before editing, `ReadinessForAnEdit.CheckFiles` checks both ends of a move, even when a read already waited.
+   `DiskSyncState.AwaitingFirstCheck` retains watched additions missing under a sproj folder until Rider takes
+   them in or the sproj evaluates them. `DiskSyncState.Deleted` remembers deleted files Rider still lists.
+   `ProjectModelSync.Reload` requests the sprojs that contain the additions and those still listing the deletions,
+   including linked files. After loading and indexing, check again. Trust the evaluation for excluded additions.
+   If a deletion is still listed or the reload couldn't finish in time, refuse the edit and list the files
+   and sprojs for `reload_projects`. The search for unresolved usages can only see files Rider has.
+
+On 2026-12-20 the sandbox moved an implementation and a caller into a folder where MSBuild includes them at
+the next evaluation. After a read, a batch reported success changing only the interface. With the reload it
+changed all three. See `Serving.When_a_rename_follows_files_moved_on_disk`,
+`Serving.When_a_changed_source_file_is_excluded_by_its_project`, `Serving.When_Rider_keeps_a_file_moved_out_of_a_project`
+and `Serving.When_a_linked_compile_item_is_deleted_on_disk`.
 
 A linked `Compile` item can stay in its project after deletion. When its file is back on disk,
 `DiskSync` waits until Rider clears `IProjectFile.IsMissing` as well as checking the document's text.
@@ -244,6 +258,18 @@ even on failure, leaving any unsaved text other than the recorded edit alone.
 A tool that moves files (`IMcpFileMovingTool`, such as `move_type_to_namespace`) moves them on disk after that save
 (`Disk/FileMoves.cs`), as `git mv` would, and waits until Rider's project model has them where they went. Not through
 the project model: a file it moved into a folder new to an SDK-style project became a `<Link>` in the project file.
+
+Before a type rename or a move to another namespace, `ReadinessForAnEdit.RescanDestinations` waits for the frontend to
+answer a rescan of the destination folders. The answer only acknowledges the request. Rider may still refuse a file
+rename because a previous checkout had a file there. On 2026-12-20 the sandbox reproduced the refusal by deleting
+the destination after disk sync while the backend's main thread was held.
+
+When Rider's retries fail and the path is free, `Renames.FilesNamedAfterTheRenamedTypes` leaves the move to
+`Disk.FileMoves` after the save. `SavedEdit.VerifiedTextOf` checks the source still holds the saved edit.
+The move never overwrites a file. The wait checks the text at the destination in Rider, since the model can
+already contain a file at that path. The answer and later batch items follow each successful move. An occupied
+destination still earns a warning if the caller applied the rename despite conflicts.
+See `Refactoring.When_a_type_rename_targets_a_file_Rider_has_seen`.
 
 **Never change a document's text from the backend** (`DocumentBindingUtil.SyncDocumentsWithFiles`, `ChangeDocument`):
 it is an in-memory edit, the document counts as unsaved, and Rider's autosave later writes it over disk. Observed:
@@ -351,7 +377,7 @@ before any of the following changes, so it can add a specification first (2026-1
   `solutions[].tools.build` and `.host`, by which it waits until its sandbox serves the newest build. Since 2026-12-08
   the builds are in `%LOCALAPPDATA%\Royder\tools`, and the old folder is a junction to `%LOCALAPPDATA%\Royder`, which
   stays until the linker reads the new path (see "Royder's folders");
-- the sandbox turn (`SandboxTurn`), which both suites take for their whole run, so that one runs sandbox Riders at a
+- the sandbox turn (`Riders.SandboxTurn`), which Royder takes after building the plugin, so that one suite runs sandbox Riders at a
   time: `%LOCALAPPDATA%\SandboxRiders\turn.lock`, which stays there until the linker's port of the queue, held open
   for reading and writing and shared only for reading, with
   a line saying who holds it, `{what for}, process {id}, since {time}`. Since 2026-12-03 our `sandbox start` passes
@@ -536,8 +562,9 @@ requests. Cancellation itself completes the pending tasks. The sandbox specifica
 reply, and no reply while waiting for a file to join a sproj.
 
 On 2026-12-17 "Cannot Save Files" blocked the private Rider's frontend for six minutes after a rename of 823 files.
-Its own plugin (`experiments/RemoteCloseWorktree`, `ModalDialogs`) now logs modal prompts in `idea.log` and cancels
-them. Cancel keeps unsaved edits for a later save. OK would revert them. Modal progress continues normally.
+Before opening a solution, `PrivateProjectStore.open` requests the application service `remotecloseworktree.ModalDialogs`.
+The first request installs the private Rider's one listener. It logs modal prompts in `idea.log` and cancels them.
+Cancel keeps unsaved edits for a later save. OK would revert them. Modal progress continues normally.
 `tests/headless/verify_on_demand.py --check-dialog` checks a real prompt and recovery from unanswered rescans.
 
 ### Getting PSI files
@@ -845,6 +872,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IMcpWriteTool.cs                   # Marker interface for write tools (write lock + PsiTransaction)
     IMcpMainThreadTool.cs              # Marker: main thread, read lock, as Rider runs a refactoring
     IMcpEditTool.cs                    # Markers: edits source files (stale guard); a batch of edits; expands arguments
+    EditWithFileMoves.cs               # An edit whose answer depends on the files moved after the save
     IMcpAsyncTool.cs                   # Read phase, then mutation phase, no lock held in between
     IMcpAlwaysLoadedTool.cs            # Marker: Claude Code loads the tool at a session's start (_meta anthropic/alwaysLoad)
     EditTransaction.cs                 # An edit tool's PSI transaction: committed, or rolled back and its files parsed anew
@@ -898,6 +926,13 @@ tests/DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer/  # its Shapes.Drawing pro
 ```
 
 ## Building & Installing
+
+The sandbox specifications, `sandbox install`, `sandbox run` and a first `sandbox start` build before taking the turn.
+Installation, opening the solution and the run itself stay inside it. `everyday deploy` needs no sandbox turn.
+The development tools share Gradle's frontend jar across checkouts under `Royder/frontend` in the aigents' shared
+temporary folder (`CLOYT_AIGENTS_TEMP`, otherwise the process's temporary folder). `Plugin.FrontendBuild` checks the
+Rider build, Gradle inputs, Kotlin sources, resources and `CHANGELOG.md` before reuse. A cold `composedJar` alone
+took 156.8 s on 2026-12-20. A second checkout with the same inputs reused the jar in under 2 ms.
 
 `cd rider-plugin && ./gradlew buildPlugin` builds the plugin zip, .NET part included. On Magnus's machine, use the
 development tools to install and deploy (see `.claude/rules/02-universal-local/developing-the-plugin.md`): they test

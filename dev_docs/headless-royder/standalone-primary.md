@@ -239,7 +239,8 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
     running, so the batch still decides when to stop between edits.
   - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
     and every close goes through it.
-- The private Rider's own frontend plugin, `RemoteCloseWorktree`, logs the title and read-only message of a modal
+- On the first private open, `PrivateProjectStore.open` starts the application service `remotecloseworktree.ModalDialogs`.
+  Its listener stays until application disposal. It logs the title and read-only message of a modal
   prompt to the run's `log/idea.log` and gives it Cancel. On 2026-12-17 the "Cannot Save Files" prompt blocked
   every worktree in that Rider. Cancel lets Rider save the unsaved edits later. The other choice reverts them.
   Progress windows are left to finish. The desktop plugin has no such listener.

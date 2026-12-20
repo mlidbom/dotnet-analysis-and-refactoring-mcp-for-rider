@@ -18,7 +18,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 ///   Set up once for the whole run: it builds the plugin, puts it in the sandbox, and restarts the sandbox, which takes
 ///   a minute or two. The sandbox is stopped after the run, and after a setup that failed: a sandbox left running holds
 ///   gigabytes of Magnus's memory (2026-11-17). <c>sandbox start</c> opens the copy again, to look at its state.<br/>
-///   The run holds the <see cref="SandboxTurn"/> throughout, so it waits for any other run of sandbox Riders on the
+///   After building, the run takes the <see cref="SandboxTurn"/> and waits for any other run of sandbox Riders on the
 ///   machine, this repository's or the symbol linker's, and for another checkout's <see cref="SandboxExperiment"/>, to
 ///   end first. This checkout's experiment it ends: it would otherwise wait for its own checkout's experiment for up to
 ///   an hour, and stop its sandbox anyway.
@@ -59,14 +59,14 @@ public sealed class TheSandboxWithTheFixtureSolution : IDisposable
          experiment.End();
       }
 
+      var rider = RiderInstallation.OfThisUser();
+      _build = PluginBuild.FromTheWorkingTree(rider);
+      _times.Took("building the plugin");
+      var sandbox = _sandbox = new SandboxRider(rider);
       _turn = SandboxTurn.Take($"the specifications in {RepositoryRoot.Folder}");
       _times.Took("waiting for the sandbox turn");
-      var rider = RiderInstallation.OfThisUser();
-      var sandbox = _sandbox = new SandboxRider(rider);
       try
       {
-         _build = PluginBuild.FromTheWorkingTree(rider);
-         _times.Took("building the plugin");
          sandbox.Stop();
          sandbox.Install(_build);
          _times.Took("installing it");
