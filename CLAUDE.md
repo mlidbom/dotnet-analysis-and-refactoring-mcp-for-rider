@@ -712,6 +712,15 @@ part of the rename. `Renames.QueryRangeVariableUsages` reads the references unde
 copies the new identifier and checks that every use resolves back to the declaration inside the transaction.
 `Refactoring.When_renaming_a_query_range_variable` exercises `from`, `let`, `join`, `join … into` and a continuation.
 
+### Anonymous type properties
+
+`Psi.IAnonymousTypeProperty` has no source file. `RenameSymbolTool.Rename` uses the caller's
+file for the compilation context and lets ReSharper's `Rename.CSharpAnonymousTypePropertyRenamesFactory`
+rename declarations and reads of the same anonymous type. At the final identifier in
+`new { file.Name }`, `RenameRequest.TargetAt` selects the projected property for both single
+renames and batch items. The rename writes an explicit sname and keeps the expression.
+Navigation still follows the expression. See `Refactoring.When_renaming_an_anonymous_type_property`.
+
 ### Hiding an inherited protected member
 
 Rider's `NewTypeMemberConflictSearcher` gives the dialog a warning. In the sandbox its text

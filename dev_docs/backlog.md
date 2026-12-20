@@ -102,14 +102,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
-- **`rename_symbol` refuses an anonymous type's member** (2026-12-20, from rename-cfprojs-rest-pass-2, Cloyt). By
-  position at `When_a_process_is_started_on_the_record.cs` line 62, the member `StandInsStartedByTheStarter` of a
-  `new { … }` answered "Symbol 'StandInsStartedByTheStarter' has no source file; only source-defined symbols can be
-  renamed." ReSharper's anonymous type property is a declared element with no source file of its own. Rider renames it
-  from its declaration in the creation expression together with its uses. The caller renamed its three mentions by
-  hand. To do: rename an anonymous type's member as Rider does, from its declarator, and specify it with a projection
-  in a LINQ query too.
-
 - **`inspect_code` can return stale solution-wide results after a reload** (2026-12-20). In two full sandbox
   runs, `Inspections.When_a_derived_type_calls_private_protected_methods_in_a_friend_assembly` hid the
   friend grant from Rider's design-time build. `reload_projects` confirmed loading and indexing first
