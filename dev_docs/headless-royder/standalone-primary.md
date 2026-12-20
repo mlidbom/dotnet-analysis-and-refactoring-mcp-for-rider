@@ -230,6 +230,13 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
     that is of, but for one in the JSON form, which programs such as the symbol linker read (`LateEditOutcomes`):
     Rider's answer, or that the primary ended the private Rider, with the files in the worktree written since the edit
     was sent, by `git ls-files --modified --others` and their write times.
+    A late rename batch over 1,500 characters gets a file of its own in `late-renames` beside `settings.json`.
+    The next text answer gives the absolute path. Read it for every success, refusal, retry and the timing.
+    If writing fails the whole answer goes inline. A single edit can list hundreds of files, so only its
+    first 1,500 characters go inline. Cutting a batch there used to lose the retries at the end.
+    On 2026-12-20 one rename froze the frontend for 16 seconds and saving took 13 seconds. The usage
+    search cannot predict either delay. Deferring a large rename on that basis could keep it from ever
+    running, so the batch still decides when to stop between edits.
   - **A narrower end, of the one stuck backend,** was not found: in the incident the frontend itself didn't answer,
     and every close goes through it.
 - The private Rider's own frontend plugin, `RemoteCloseWorktree`, logs the title and read-only message of a modal
@@ -267,6 +274,13 @@ Build a package on the new Rider, verify it with `tests/headless/verify_on_deman
   build in a Compze worktree, which made Rider reload all 117 of its projects mid-warm-up, had it fail twice and
   start over cold each time. Its health response also lists the
   worktrees currently opening.
+- If the private Rider opened a solution but its backend never answered, the primary asks the JVM for
+  the backend PID of the original open instance. It checks the PID and start time against the live
+  processes in that JVM's Windows job and refuses a process serving another solution. Only the original
+  ETag can close the instance. Guessing from idle ports could mistake a busy sibling for the failed open.
+  A close that cannot be confirmed stays pending. Maintenance retries after 15 seconds, doubling the
+  interval up to five minutes, and logs a repeated failure once. An explicit `close_worktree` retries
+  immediately. On 2026-12-20 one failed open kept a 1.8 GB backend running and logged 141 retries.
 - **The private Rider restores no NuGet packages** (since 2026-12-08): its profile's own `NuGet.Config`, in the
   `APPDATA` it runs with, turns `packageRestore`'s `automatic` off, which Rider asks both as it opens a solution
   (`RiderNuGetStartupRestore`) and when a project's restore inputs change (`NuGetListener.RunRestore`). Its restores
@@ -324,8 +338,9 @@ which `New-RoyderPrimaryPackage.ps1` runs first, and which runs alone too. Until
   rows, how `tools/list` merges the Riders' tools and the pinned catalog's, what a call is told while the private Rider
   warms up its worktree, which checkouts it opens and which it refuses, the worktrees' lifecycle (opening once,
   `warm_worktree`, `close_worktree`, yielding to a desktop Rider, closing when idle, reopening a worktree Git replaced),
-  and the settings and pinned catalogs the primary refuses. The assembly creates the Git repositories once. A
-  specification that changes them sets `ChangesTheRepositories` to take a private copy. Git's
+  late rename batches, failed cleanup and retries, and the settings and pinned catalogs the primary refuses.
+  The assembly creates the Git repositories once. A specification that changes them sets
+  `ChangesTheRepositories` to take a private copy. Git's
   `worktree add --relative-paths` keeps the linked worktree registered with the main checkout in that copy.
 - `tests/headless/verify_cold_discovery.py`: with no Rider, discovery is answered at once, a desktop Rider's port
   opening and closing is noticed at the next request, a call is sent again while that port changes hands, and a stop
@@ -359,6 +374,11 @@ main thread while `close_worktree` closes the worktree opened first, whose backe
 Run `--check-dialog` separately to show a modal prompt like "Cannot Save Files" in the private Rider, check its
 message in `idea.log`, verify Cancel and open and close worktrees in that same JVM. It then withholds all rescan
 answers for a rename and checks that the primary ends the JVM, leaves the file alone and reopens the worktree.
+
+Run `--check-failed-open` separately to keep one solution serving while a second reopens with no MCP port
+available. Once the JVM has opened it, `close_worktree` cancels the wait for its backend just as the four-minute
+deadline does. The check verifies the close receipt, the backend's exit, the sibling answering from the same
+process and a successful reopen in the same JVM.
 
 ~~~powershell
 python -B tests/headless/verify_on_demand.py --primary C:/Royder/packages/current-build/Royder.Primary.dll --assets C:/Royder/packages/current-build/RiderHost --check-replacement --check-idle

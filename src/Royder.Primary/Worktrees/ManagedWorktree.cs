@@ -130,8 +130,25 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
       if(why != null) throw new InvalidOperationException($"'{SolutionPath}' {why}.");
    }
 
-   /// <summary>A partially closed project remains unavailable until a later cleanup confirms closure.</summary>
-   public void RetryCloseLater() => _activity.Locked(it => it.Closing = false);
+   /// <summary>When maintenance should try again. An explicit close can always retry immediately.</summary>
+   public CloseFailure? LastCloseFailure => _activity.Locked(it => it.LastCloseFailure);
+
+   /// <summary>A partially closed project stays out of use until a later cleanup confirms closure.</summary>
+   public void RetryCloseLater(string reason) => _activity.Locked(it =>
+   {
+      it.Closing = false;
+      it.LastCloseFailure = CloseFailure.After(it.LastCloseFailure, reason, clock.GetUtcNow());
+   });
+
+   /// <summary>A failed close delays the next automatic attempt, doubling the wait up to five minutes.</summary>
+   public sealed record CloseFailure(string Reason, DateTimeOffset RetryAt, TimeSpan Delay)
+   {
+      public static CloseFailure After(CloseFailure? previous, string reason, DateTimeOffset now)
+      {
+         var delay = TimeSpan.FromSeconds(previous == null ? 15 : Math.Min(previous.Delay.TotalSeconds * 2, 300));
+         return new CloseFailure(reason, now + delay, delay);
+      }
+   }
 
    /// <summary>
    ///   Takes it out of use for good, as the private Rider it was open in has been ended: the maintenance closes it once no
@@ -155,6 +172,7 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
       public int Calls;
       public bool Ready;
       public bool Closing;
+      public CloseFailure? LastCloseFailure;
       public bool CachesCorrupted;
       public DateTime? SolutionFileWrittenWhenReady;
       public RiderEndpoint? Backend;

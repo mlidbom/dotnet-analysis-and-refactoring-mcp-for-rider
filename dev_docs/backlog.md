@@ -123,25 +123,6 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
   public hook instead, such as a `ProjectActivity` that installs it once, on the first project the private Rider
   opens, and keep `-Verify` strict.
 
-- **A batch's late answer loses the items it didn't attempt** (2026-12-20, from rename-ui-shell, Cloyt). A `renames`
-  batch of 65 began item 34 at 23 s, within its budget. That one rename took 44 s of work under load, the frontend's UI
-  thread frozen 16 s taking in its document changes, and 13 s to save. The primary answered at its 55 s that Rider
-  was still applying it, as designed. The batch ended at 57 s with 34 done and 31 not attempted. But the primary
-  passes on a late outcome cut at `PrimaryRequests.LateOutcomeLength`, 1,500 characters. A batch's answer lists every
-  item, and the items not attempted, with the arguments to send them again as, come last, so they are cut off. To do: a
-  late outcome keeps what the caller needs to go on, the items not attempted with their arguments and the batch's
-  last line. The tools could give that in `_meta`, or the primary could keep the whole text in a file under Royder's
-  folder and name it. Also worth weighing: whether a rename can tell, after finding its usages and before changing
-  anything, that it won't finish within the batch's budget, and leave itself for the next call.
-- **A failed open leaves the private Rider a project that nothing can close** (2026-12-20). Opening
-  `C:\Dev\Cloyt\Cloyt.slnx` in the private Rider, for `get_diagnostics`, ran past its 4 minutes at 01:58:57: "The
-  project failed to open and cleanup also failed … The private JVM still has a project at … with no confirmed
-  backend identity". Its backend, process 14460 at 1.8 GB, went on running. `SharedRiderHost.CloseAsync` refuses to
-  close a project whose backend it can't identify: `RiderBackendCluster.BackendOf` never answered, so no
-  `OpenIdentity` was written. The worktree's maintenance retried every 4 s, 141 times by 02:09, and `close_worktree`
-  answered the same error. Only ending the whole private Rider frees it, and every other worktree's backend with it.
-  To do: identify the backend of a failed open another way and close it, for example as the one live backend no
-  registered solution has, or by asking the JVM's plugin, and back off the maintenance's retries.
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder

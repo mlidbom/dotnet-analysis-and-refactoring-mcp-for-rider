@@ -310,7 +310,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
          _open.TryRemove(worktree.Registration.Root, out _);
          log.LogInformation("Closed {Solution} in {Seconds:0.0} seconds.", worktree.SolutionPath, clock.GetElapsedTime(started).TotalSeconds);
       }
-      catch { worktree.RetryCloseLater(); throw; }
+      catch(Exception error) { worktree.RetryCloseLater(error.Message); throw; }
    }
 
    /// <summary>How often the maintenance asks the private Rider whether its caches of an open worktree's solution are corrupted.</summary>
@@ -338,6 +338,8 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             // Each worktree on its own: until 2026-11-25 one whose close kept failing ended the pass before the others.
             foreach(var item in _open.Values)
             {
+               var previous = item.LastCloseFailure;
+               if(clock.GetUtcNow() < previous?.RetryAt) continue;
                try
                {
                   var discard = Registration(item.Registration.Root) != item.Registration;
@@ -346,7 +348,11 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
                                    (!item.Ready || item.NeedsReopening || item.IdleFor >= TimeSpan.FromSeconds(settings.IdleSeconds))))
                      await Close(item, discard, stoppingToken).caf();
                }
-               catch(Exception ex) when(!stoppingToken.IsCancellationRequested) { log.LogWarning("Worktree maintenance of {Solution}: {Reason}", item.SolutionPath, ex.Message); }
+               catch(Exception ex) when(!stoppingToken.IsCancellationRequested)
+               {
+                  if(previous?.Reason != ex.Message)
+                     log.LogWarning("Worktree maintenance of {Solution}: {Reason}", item.SolutionPath, ex.Message);
+               }
             }
          }
          finally { _changes.Release(); }

@@ -52,6 +52,9 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    /// <summary>Why it fails to open a solution, when a specification has it fail.</summary>
    public string? FailsToOpenBecause { get; set; }
 
+   /// <summary>Why a close is refused, while a specification keeps it from succeeding.</summary>
+   public string? FailsToCloseBecause { get; set; }
+
    /// <summary>What the private Rider is still doing for an open, including finishing a cancelled open command.</summary>
    public Func<CancellationToken, Task> WhileOpening { private get; set; } = _ => Task.CompletedTask;
 
@@ -89,6 +92,7 @@ sealed class StandInPrivateRider(string toolsBuild, string stagedHost) : AStandI
    public async Task CloseAsync(string solutionPath, bool discard, CancellationToken cancellation)
    {
       _closed.Enqueue(new Closing(solutionPath, discard));
+      if(FailsToCloseBecause != null) throw new InvalidOperationException(FailsToCloseBecause);
       if(!discard && !File.Exists(solutionPath))
          throw new InvalidOperationException("Private Rider close failed: Private Rider close returned HTTP 409: Solution disappeared; discard the original open instance");
       _open.TryRemove(solutionPath, out _);

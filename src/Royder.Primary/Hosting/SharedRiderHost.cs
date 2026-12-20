@@ -1,6 +1,5 @@
 using System;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -50,13 +49,13 @@ internal sealed class SharedRiderHost : IPrivateRider
       var receipt = generation.Receipt(solution);
       if(File.Exists(receipt))
       {
-         var prior = RiderSupervisor.Read<RiderGeneration.Backend>(receipt);
-         if(!prior.Process.IsAlive())
-         {
-            await generation.WaitForWorkers(prior,cancellation).caf();
-            File.Delete(generation.Tag(solution));
-            File.Delete(generation.OpenIntent(solution));
-         }
+         var prior = RiderSupervisor.Read<RiderGeneration.BackendProcess>(receipt);
+         await generation.WaitForWorkers(prior,cancellation).caf();
+         File.Delete(generation.Tag(solution));
+         File.Delete(generation.OpenIntent(solution));
+         // A failed reopen must never pick up the previous backend's identity.
+         File.Delete(generation.OpenIdentity(solution));
+         File.Delete(receipt);
       }
       // The first solution also needs the JVM's disk identity and ETag for a later discard after Git removes it.
       try
@@ -74,7 +73,6 @@ internal sealed class SharedRiderHost : IPrivateRider
       }
       var backend = await new RiderBackendCluster(http,generation).BackendOf(solution,cancellation).caf();
       RiderSupervisor.Write(generation.OpenIdentity(solution),backend);
-      File.Delete(receipt);
       return new RiderEndpoint(http,backend.Port);
    }
 
@@ -97,31 +95,8 @@ internal sealed class SharedRiderHost : IPrivateRider
       // Only backend solution filenames (or an explicit filename in discovery) identify a cluster registration.
       var siblings = before.Select(it => it.Solution).Concat((generation.Projects() ?? []).Where(IsSolutionFilename).Select(Path.GetFullPath))
          .Where(it => it.Length != 0 && !RiderGeneration.Same(it,solution)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-      var existing = before.SingleOrDefault(it => RiderGeneration.Same(it.Solution,solution));
-      // An open can succeed and lose its reply. Ask for the JVM's receipt for the persisted open ID.
-      if(!File.Exists(generation.Tag(solution)) && File.Exists(generation.OpenIntent(solution)))
-         await Post("status",solution,generation,cancellation).caf();
-      var identity = File.Exists(receipt) ? receipt : generation.OpenIdentity(solution);
-      var target = existing ?? (File.Exists(identity) ? RiderSupervisor.Read<RiderGeneration.Backend>(identity) : null);
-      if(target == null)
-      {
-         if(await Post("status",solution,generation,cancellation).caf() == 404)
-         {
-            File.Delete(generation.OpenIntent(solution));
-            return;
-         }
-         throw new InvalidOperationException($"The private JVM still has a project at '{solution}' with no confirmed backend identity.");
-      }
-      if(!RiderGeneration.Same(target.Solution,solution))
-         throw new InvalidOperationException($"Cannot confirm a safe close of '{solution}': the backend recorded for it served '{target.Solution}'.");
-      if(existing == null)
-      {
-         var unassigned = generation.LiveBackendProcesses()
-            .Where(it => !it.SameProcess(target.Process) && !before.Any(backend => backend.Process.SameProcess(it))).ToArray();
-         if(unassigned.Length != 0 || before.Any(backend => backend.Process.SameProcess(target.Process)))
-            throw new InvalidOperationException($"Cannot identify the current backend for '{solution}' from its saved PID {target.Process.Pid}. " +
-               $"Unassigned backend PIDs: {string.Join(", ",unassigned.Select(it => it.Pid))}. No close was dispatched.");
-      }
+      var target = await BackendToClose(solution,generation,before,cancellation).caf();
+      if(target == null) return;
       if(File.Exists(generation.Tag(solution)))
       {
          RiderSupervisor.Write(receipt,target); // Recovery must remember the incarnation even if the manager dies inside the POST.
@@ -155,7 +130,57 @@ internal sealed class SharedRiderHost : IPrivateRider
       if(generation.State.Phase != "Running" && siblings.Length != 0) throw new InvalidOperationException("The private Rider JVM stopped while closing a project with open siblings.");
       File.Delete(generation.Tag(solution));
       File.Delete(generation.OpenIntent(solution));
-      // Leave the receipt for retries after the manager returns. A successful reopen removes it.
+      // Leave the receipt for retries until the next open verifies that the old workers exited.
+   }
+
+   /// <summary>
+   ///   The backend whose workers must exit before releasing the worktree. Only an open that left
+   ///   neither a backend record nor an open IntelliJ project needs no further cleanup.
+   /// </summary>
+   async Task<RiderGeneration.BackendProcess?> BackendToClose(string solution, RiderGeneration generation,
+      IReadOnlyList<RiderGeneration.Backend> serving, CancellationToken cancellation)
+   {
+      var current = serving.SingleOrDefault(it => RiderGeneration.Same(it.Solution,solution));
+      var receipt = generation.Receipt(solution);
+      var identity = File.Exists(receipt) ? receipt : generation.OpenIdentity(solution);
+      if(current == null && !File.Exists(identity))
+         return await BackendOfFailedOpen(solution,generation,serving,cancellation).caf();
+
+      // Recover the original tag if the open succeeded but its reply was lost.
+      if(!File.Exists(generation.Tag(solution)) && File.Exists(generation.OpenIntent(solution)))
+         await Post("status",solution,generation,cancellation).caf();
+      if(current != null) return current;
+
+      var saved = RiderSupervisor.Read<RiderGeneration.BackendProcess>(identity);
+      if(!RiderGeneration.Same(saved.Solution,solution))
+         throw new InvalidOperationException($"Cannot confirm a safe close of '{solution}': the backend recorded for it served '{saved.Solution}'.");
+      var unassigned = generation.LiveBackendProcesses()
+         .Where(it => !it.SameProcess(saved.Process) && !serving.Any(backend => backend.Process.SameProcess(it))).ToArray();
+      if(unassigned.Length != 0 || serving.Any(backend => backend.Process.SameProcess(saved.Process)))
+         throw new InvalidOperationException($"Cannot identify the current backend for '{solution}' from its saved PID {saved.Process.Pid}. " +
+            $"Unassigned backend PIDs: {string.Join(", ",unassigned.Select(it => it.Pid))}. No close was dispatched.");
+      return saved;
+   }
+
+   /// <summary>
+   ///   When <see cref="RiderBackendCluster.BackendOf"/> never answered, ask the JVM for the live process of
+   ///   the exact instance it opened. Its PID must belong to the same job member before and after the request
+   ///   and no backend serving another solution may have it.
+   /// </summary>
+   async Task<RiderGeneration.BackendProcess?> BackendOfFailedOpen(string solution, RiderGeneration generation,
+      IReadOnlyList<RiderGeneration.Backend> serving, CancellationToken cancellation)
+   {
+      var live = generation.LiveBackendProcesses();
+      var reply = await supervisor.Command("status",solution,generation.Launch.Run,cancellation).caf();
+      if(reply.Status == 404)
+      {
+         File.Delete(generation.OpenIntent(solution));
+         return null;
+      }
+      var process = live.SingleOrDefault(it => it.Pid == reply.BackendPid);
+      if(reply.Status != 200 || process == null || !process.IsAlive() || serving.Any(it => it.Process.SameProcess(process)))
+         throw new InvalidOperationException($"The private JVM still has a project at '{solution}' with no confirmed backend identity.");
+      return new RiderGeneration.BackendProcess(solution, process);
    }
 
    public async Task StopAsync(CancellationToken cancellation)
@@ -196,8 +221,7 @@ internal sealed class SharedRiderHost : IPrivateRider
    async Task<int> Post(string verb,string solution,RiderGeneration generation,CancellationToken cancellation)
    {
       var result = await supervisor.Command(verb,solution,generation.Launch.Run,cancellation).caf();
-      if(int.TryParse(result,NumberStyles.None,CultureInfo.InvariantCulture,out var status)) return status;
-      throw new InvalidDataException($"Private Rider {verb} did not return an HTTP status.");
+      return result.Status ?? throw new InvalidDataException($"Private Rider {verb} did not return an HTTP status.");
    }
 
    static Exception Rejected(string action,string solution,int status) =>

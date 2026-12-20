@@ -53,7 +53,10 @@ try {
    if ($reply.Status -ne 200 -and !($reply.Status -eq 204 -and $Operation -eq 'projects') -and !($reply.Status -eq 404 -and $Operation -ne 'open')) {
       throw "Private Rider $Operation returned HTTP $($reply.Status): $($reply.Message)"
    }
-   $reply.Status
+   $backendPid = if ($Operation -eq 'status' -and $openId -and $reply.Status -eq 200 -and $reply.ETag -and $reply.Message) {
+      [int]$reply.Message
+   }
+   @{ status=$reply.Status; backendPid=$backendPid }
 } finally { $client.Dispose() }
 }
 
@@ -65,7 +68,7 @@ try {
    $commandLease = [IO.File]::Open((Join-Path $Profile 'managed-command.lock'), 'OpenOrCreate','ReadWrite','None')
    if (!(Get-LiveIdentity $owner)) { throw 'The requesting primary ended before its Rider command could be dispatched.' }
    $answer = Invoke-ManagedOperation
-   Write-HostJson $ResultFile @{ ok=$true; status=$answer }
+   Write-HostJson $ResultFile (@{ ok=$true } + ($answer ?? @{}))
 } catch {
    Write-HostJson $ResultFile @{ ok=$false; error=$_.Exception.Message }
    exit 1

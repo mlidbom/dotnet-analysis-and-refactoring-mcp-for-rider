@@ -62,6 +62,11 @@ desktop cluster uses port 23761 on this machine. The plugin alone uses its defau
   no call in flight. The launcher starts the private Rider only while its owning primary holds the base port. Until
   2026-12-07 a backend held it and relayed every call: closing its worktree cut the calls it relayed, an edit that
   landed among them.
+- If an open fails before the backend ever answers, `SharedRiderHost.BackendOfFailedOpen` asks the private
+  Rider's JVM for the process of that exact open instance. A PID confirmed against the supervisor's live
+  job members lets the primary wait for its workers after the usual close with the original ETag.
+  `verify_on_demand.py --check-failed-open` exercises this with every remaining MCP port occupied.
+  `ManagedWorktree.CloseFailure` delays automatic retries of failed closes, up to five minutes.
 
 Component breakdown:
 
@@ -266,7 +271,7 @@ in the development tools), and what it builds again when it is gone goes in the 
 writes it, under `Royder`, so that cleaning that out is safe. Never a temporary path typed into code or settings.
 
 - **`%LOCALAPPDATA%\Royder`:** `tools` (the everyday Riders' tools builds), `calls`, `primary` (the installed standalone
-  primary: `settings.json`, `Run-RoyderPrimary.ps1`, `logs`, the current package and the previous one, for a rollback),
+  primary, including `settings.json`, `Run-RoyderPrimary.ps1`, `logs`, `late-renames` and the last two packages),
   `everyday-rider\replaced-builds` (the plugin builds an install replaced), and `sandbox` (the sandbox's history: its
   `calls`, `specification-runs.log`, and the tools builds it serves, beside which the tools keep the records).
 - **The temporary folder's `Royder`:** the private Rider's profiles, `private-rider\<package>`, in the primary's own
@@ -430,6 +435,9 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   its budget was. A batch that comes with 15 seconds or less of its deadline left, as after a warm-up of the solution
   that took most of the primary's 55, is cancelled at once, before its disk sync: nothing attempted, how much was left,
   and to send it again as it was (`BatchTimeBudget.AllowsNoEdit`).
+  If a rename runs past the primary's deadline, look in the next text answer for that worktree.
+  For a batch answer over 1,500 characters, it gives the path of a file holding the complete answer,
+  including every retry and the timing. See `LateEditOutcomes.ForNextAnswer`.
   `DOTNET_ANALYSIS_AND_REFACTORING_MCP_BATCH_SECONDS` in Rider's environment sets another budget: the
   specifications' sandbox Rider has 10 seconds.
 

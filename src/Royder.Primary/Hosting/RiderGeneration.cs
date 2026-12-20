@@ -23,8 +23,10 @@ internal sealed class RiderGeneration
    internal sealed record JobState(string Phase, RiderProcessIdentity Supervisor, RiderProcessIdentity? HostProcess,
                                    RiderProcessIdentity[] Members, RiderProcessIdentity[]? Observed, string? ObservationRequest,
                                    string? Error);
-   /// <summary>A backend of the private Rider, the solution it serves and the port its MCP server answers on.</summary>
-   internal sealed record Backend(string Solution, int Port, RiderProcessIdentity Process);
+   /// <summary>The process whose workers must exit before its solution's worktree can be removed.</summary>
+   internal record BackendProcess(string Solution, RiderProcessIdentity Process);
+   /// <summary>A backend that also answers at its own MCP port.</summary>
+   internal sealed record Backend(string Solution, int Port, RiderProcessIdentity Process) : BackendProcess(Solution, Process);
 
    internal readonly Plan Launch;
    internal JobState State => RiderSupervisor.Read<JobState>(Path.Combine(Launch.Run, "state.json"));
@@ -155,7 +157,7 @@ internal sealed class RiderGeneration
       catch(JsonException) { return null; } // Status renewal is atomic except on filesystems without atomic moves.
    }
 
-   public async Task WaitForWorkers(Backend target, CancellationToken cancellation)
+   public async Task WaitForWorkers(BackendProcess target, CancellationToken cancellation)
    {
       var timer = Stopwatch.StartNew();
       string evidence = $"backend {target.Process.Pid} is still alive";
