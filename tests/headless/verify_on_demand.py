@@ -440,6 +440,7 @@ def verify(args):
             assert closed(second / SOLUTION).startswith("Closed")
             generated(first)
             assert generation() == (run, pid)
+            assert log.read_text(encoding="utf-8", errors="replace").count(message) == 1, log
             print("PASS: the private Rider logged the modal prompt, returned Cancel and continued serving both worktrees", flush=True)
 
             source = first / SOURCE

@@ -536,8 +536,9 @@ requests. Cancellation itself completes the pending tasks. The sandbox specifica
 reply, and no reply while waiting for a file to join a sproj.
 
 On 2026-12-17 "Cannot Save Files" blocked the private Rider's frontend for six minutes after a rename of 823 files.
-Its own plugin (`experiments/RemoteCloseWorktree`, `ModalDialogs`) now logs modal prompts in `idea.log` and cancels
-them. Cancel keeps unsaved edits for a later save. OK would revert them. Modal progress continues normally.
+Before opening a solution, `PrivateProjectStore.open` requests the application service `remotecloseworktree.ModalDialogs`.
+The first request installs the private Rider's one listener. It logs modal prompts in `idea.log` and cancels them.
+Cancel keeps unsaved edits for a later save. OK would revert them. Modal progress continues normally.
 `tests/headless/verify_on_demand.py --check-dialog` checks a real prompt and recovery from unanswered rescans.
 
 ### Getting PSI files

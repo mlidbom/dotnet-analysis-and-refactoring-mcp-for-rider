@@ -126,14 +126,6 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
   (`Disk/Rescans.cs`) and wait for the answer. Where Rider still refuses a destination that disk doesn't have, move
   the file as `FileMoves` does and wait for the project model to take it in.
 
-- **The private Rider's plugin uses one internal API, so `Build.ps1 -Verify` fails** (2026-12-20, from
-  royder-late-answers-and-failed-opens). `experiments/RemoteCloseWorktree`'s `ModalDialogs` implements
-  `AppLifecycleListener.appStarted`, which IntelliJ marks internal. The Plugin Verifier answers "Compatible. 1 usage
-  of internal API", and `Build.ps1 -Verify` demands exactly "Compatible". Packaging doesn't run `-Verify`, so nothing
-  is blocked, but a Rider update may change or remove the method unannounced. To do: add the AWT listener from a
-  public hook instead, such as a `ProjectActivity` that installs it once, on the first project the private Rider
-  opens, and keep `-Verify` strict.
-
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder

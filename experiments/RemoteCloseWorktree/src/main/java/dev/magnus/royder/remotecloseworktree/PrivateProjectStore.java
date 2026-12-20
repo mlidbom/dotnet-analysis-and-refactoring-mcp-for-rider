@@ -44,6 +44,8 @@ final class PrivateProjectStore {
 
       var description = SolutionDescriptionFactory.INSTANCE.existing(file.getPath(), displayName);
       var trusted = ManagedWorktreeService.onDispatchThread(() -> {
+         // One listener for the application, installed before even the first private open can prompt.
+         ApplicationManager.getApplication().getService(ModalDialogs.class);
          var manager = TrustedSolutionManager.INSTANCE;
          var additional = manager.findUntrustedAncestorConfigFiles(solution.getParent());
          return additional.isEmpty() && manager.isTrusted(List.of(trustedIdeaDirectory), solution.getParent(), description, additional);
