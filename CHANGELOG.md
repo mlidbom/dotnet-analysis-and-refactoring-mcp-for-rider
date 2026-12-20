@@ -92,13 +92,16 @@ plugin is a fork of.
 - `rename_symbol` follows tuple labels through LINQ projections, keeps `var` in inferred lists
   and tracks sibling tuple elements in a batch when Rider replaces the return type. A rename
   that changes no source file no longer reports success.
+- A batch reports which earlier item already renamed a tuple label, including when a field's
+  rename reached the return type of the method that supplied it.
 
 - `rename_symbol` refuses to hide an inherited protected member unless `applyDespiteConflicts` is set.
   When applied, it replaces illegal casts of `this` with `base` and checks the binding. An unsafe
   change of receiver or virtual dispatch rolls back the rename.
 
-- `rename_symbol` drops inferred tuple labels that the target tuple type would ignore, including
-  inconsistent labels in an implicitly typed array. This avoids compiler warning CS8123.
+- `rename_symbol` keeps an inferred tuple label only when code reads the element by that label.
+  Comparisons and positional reads need no label. Dropping inconsistent labels in an implicitly
+  typed array also avoids compiler warning CS8123.
 
 - A `rename_symbol` batch keeps later targets in a file when ReSharper commits many edits as a single
   replacement. Renaming a widely used field could previously leave every later item in that file unavailable.

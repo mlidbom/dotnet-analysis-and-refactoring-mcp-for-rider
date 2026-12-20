@@ -25,6 +25,9 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original, bool tupl
    IRangeMarker? _marker;
    TupleLabelSite? _label;
 
+   /// <summary>The batch item that changed this tuple label, including a change propagated from another declaration.</summary>
+   public (int Item, string Label)? LastRename { get; private set; }
+
    /// <summary>
    ///   Where the last rename left the site, captured before Rider could reload an older copy during the save.
    ///   A retry can use it once <see cref="Matches"/> confirms the whole text on disk.
@@ -65,12 +68,14 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original, bool tupl
    ///   Captures the range inside the edit's transaction, before commit can invalidate the marker.
    ///   The next edit recreates it only if the whole document still matches.
    /// </summary>
-   public void RememberEditedRange()
+   public void RememberEditedRange(int itemNumber, RenameRequest request)
    {
       if(_marker == null) return;
       var text = _document.GetText();
       if(text == _text) return;
-      _range = _label?.AfterTypeReplacement() ?? _marker.Range;
+      var label = _label?.AfterTypeReplacement(request);
+      if(label is { Renamed: true }) LastRename = (itemNumber, request.NewName);
+      _range = label?.Range ?? _marker.Range;
       _position = _range.IsValid && _range.Length > 0 ? PsiHelpers.GetLineColumn(new DocumentOffset(_document, _range.StartOffset)) : null;
       _text = text;
    }

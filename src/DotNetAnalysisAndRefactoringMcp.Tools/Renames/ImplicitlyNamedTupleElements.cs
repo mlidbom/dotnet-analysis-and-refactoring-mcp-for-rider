@@ -21,7 +21,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 ///     the same name written, which doesn't compile (CS8127), or a name they didn't have. On 2026-12-11 a batch of
 ///     renames in MachineStalls wrote <c>(ToolingsTestCopies: AgentSession.CloytsTestCopies, ToolingsTestCopies:
 ///     AgentSession.CloytsTestCopies)</c> in three places, which its build found and Royder didn't. So those names are
-///     taken out again, inside the rename's transaction, and those C# did name the element by are lines of the answer.
+///     taken out again inside the rename's transaction, as are labels no reader depends on.
+///     The answer lists the labels still needed by readers.
 ///   </para>
 ///   <para>
 ///     Found in the files with the old name in them, as ReSharper's word index finds them, which its search for usages
@@ -57,15 +58,13 @@ sealed class ImplicitlyNamedTupleElements
    }
 
    /// <summary>
-   ///   After the rename, in its transaction: takes out the names it wrote out for elements C# named by none, and keeps
-   ///   the places of those it wrote out for elements C# did name by it, for <see cref="Lines"/>.
+   ///   Remove newly written labels that no reader needs. Collect locations only after all edits on the line.
    /// </summary>
-   public void TakeOutTheNamesCSharpDidntGive()
+   public void KeepOnlyLabelsReadByCode()
    {
       var writtenOut = _elements.Where(it => it.HasItsOldNameWrittenOut).ToList();
-      foreach(var element in writtenOut.Where(it => !it.CSharpNamesIt))
-         element.TakeOutItsWrittenName();
-      _keptPlaces.AddRange(writtenOut.Where(it => it.CSharpNamesIt).Select(it => it.Place(_root)).Distinct());
+      var kept = writtenOut.Where(it => it.KeepOnlyIfRead()).ToList();
+      _keptPlaces.AddRange(kept.Select(it => it.Place(_root)).Distinct());
    }
 
    /// <summary>
@@ -77,8 +76,7 @@ sealed class ImplicitlyNamedTupleElements
       if(_keptPlaces.Count > 0)
       {
          yield return $"Rider's Rename writes the old name out for {_keptPlaces.Count} tuple {(_keptPlaces.Count == 1 ? "element" : "elements")} "
-                    + "that C# names by it, where the tuple's type is inferred, as a generic method's type argument is, so that "
-                    + "code that reads the element by that name still compiles. Take the old name out where none does:";
+                    + "read by that label:";
          foreach(var place in _keptPlaces) yield return "  " + place;
       }
       if(_skipped.Line is {} skippedLine) yield return "Checking the tuple elements named by the old name, " + skippedLine;

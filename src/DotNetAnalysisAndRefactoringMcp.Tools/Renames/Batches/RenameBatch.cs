@@ -53,11 +53,14 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
          if(target is not BatchRenameTarget resolved) continue;
          if(saveUnverified)
             answers[index] = "Not attempted: check the files reported by the earlier rename before continuing.";
+         else if(resolved.AlreadyRenamed() is {} previous)
+            answers[index] = previous;
          else if(!time.AllowsAnotherEdit)
             outOfTime.Add((index, item, resolved));
          else
          {
-            var rename = new PreparedRename(resolved, () => item.Isolated(() => Apply(resolved)));
+            var itemNumber = index + 1;
+            var rename = new PreparedRename(resolved, () => item.Isolated(() => Apply(resolved, itemNumber)));
             answers[index] = await time.Timed(() => rename.Run(runItem, execution.Lifetime)).ConfigureAwait(false);
             saveUnverified = rename.SaveUnverified;
          }
@@ -95,9 +98,9 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
       return target;
    }
 
-   object Apply(BatchRenameTarget target)
+   object Apply(BatchRenameTarget target, int itemNumber)
    {
-      _targets.TrackInCurrentDocuments(_solution);
+      _targets.TrackInCurrentDocuments(_solution, itemNumber);
       return target.ForRename() is {} element
                 ? _tool.Rename(element, target.Arguments, _targets)
                 : new { error = $"The previously resolved symbol '{target.OriginalName}' is no longer available to rename." };
