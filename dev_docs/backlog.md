@@ -102,6 +102,10 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A null `line` or `column` crashes instead of saying so.** On 2026-12-20 a `rename_symbol` call with `filePath`
+  and null `line` and `column` answered "ReSharper failed on rename_symbol: InvalidCastException: Null object cannot be
+  converted to a value type." It should say which argument is missing, as a missing `filePath` does. Check the other
+  position-taking tools too.
 - **File-based programs are out of reach.** On 2026-12-20 renaming-drive-scripts asked to rename a type in a
   `dotnet run --file` program, Compze's `DevScripts/Functions/Internals/TestAssembliesThatPassed.cs`, which its
   sprojs hold as a `None` item. No sproj compiles it, so Rider gives it a tree but no symbols:
