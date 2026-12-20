@@ -102,6 +102,13 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **File-based programs are out of reach.** On 2026-12-20 renaming-drive-scripts asked to rename a type in a
+  `dotnet run --file` program, Compze's `DevScripts/Functions/Internals/TestAssembliesThatPassed.cs`, which its
+  sprojs hold as a `None` item. No sproj compiles it, so Rider gives it a tree but no symbols:
+  `rename_symbol` answered "Cannot resolve symbol", and `list_symbols_in_file` listed none of its classes. A
+  temporary solution that compiles it can't go under the temporary folder, since only trusted checkouts open on
+  demand. Rider 2026.3 may open such a program as a project of its own; Royder could open it so, or compile it
+  in a virtual sproj with the packages its `#:package` lines name.
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
