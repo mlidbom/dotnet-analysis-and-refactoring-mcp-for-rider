@@ -703,12 +703,28 @@ For lambda parameters, `Renames.SiblingLambdaParameters` checks the declaration 
 conflict points to. ReSharper reports a conflict between sibling lambdas in a chain or in a single call.
 Ignore it only for two disjoint C# lambdas. A duplicate in the same parameter list remains an error.
 
+### C# 14 extension methods
+
+ReSharper resolves a cref such as `PrintExtensions.Mount(Print)` to the generated static method.
+`DocCommentBlock.BindReferenceTo` omits the signature if the new sname alone resolves, otherwise
+`DocCommentBlock.GetSignatureText` uses long type spellings. Renaming the next overload in a batch
+can make the first cref ambiguous. `Renames.ExtensionMethodCrefs` captures the resolved references
+under `ICSharpExtensionMemberWithSecondaryMember.SecondaryMember` before the rename. It restores
+each original comment token with only those identifiers changed inside the PSI transaction.
+
+Named arguments in extension and static calls both resolve to the generated method's parameter.
+`ExtensionMethodArguments.Include` finds it by shared declaration, searches its references with
+`ReferenceSearch.Find` and adds the named arguments to the source parameter's rename.
+ReSharper checks each binding against the source parameter and reports a conflict.
+`ExtensionMethodArguments.BindsToRenamedParameter` discounts that conflict only at the exact
+argument that resolves back to the same declaration through the same generated method.
+See `Refactoring.When_renaming_extension_members`.
+
 ### C# range variables in queries
 
 Rider uses an inline rename. Its search and the headless workflow's search both found all six uses of a
 `let` variable in the sandbox. The headless workflow stored them under the generated anonymous type property,
-leaving none under the range variable. Royder's `DotNetAnalysisAndRefactoringMcp.ReferenceSearch` isn't
-part of the rename. `Renames.QueryRangeVariableUsages` reads the references under
+leaving none under the range variable. `Renames.QueryRangeVariableUsages` reads the references under
 `IQueryRangeVariable.RelatedDeclaredElements` before the declaration changes, preserves projected snames,
 copies the new identifier and checks that every use resolves back to the declaration inside the transaction.
 `Refactoring.When_renaming_a_query_range_variable` exercises `from`, `let`, `join`, `join … into` and a continuation.
@@ -772,12 +788,18 @@ a reader loses its binding. Existing explicit labels stay. See
 resolve and access errors, a protected call through a cast of `this` among them. It cannot
 replace a build. Warnings such as ignored tuple labels are outside its scope.
 
+ReSharper reports a cref with no signature that matches several overloads as an unresolved
+doc reference with several candidates. `FileReport.ErrorsAndCrefWarnings` includes ambiguous
+and unresolved C# crefs in the edit comparison. A whole comment token may change, so
+`DiagnosticEntry.ComparisonKey` compares the individual cref. These remain warnings in
+`get_file_errors` and stay out of its errors-only check of changed files.
+
 `FileErrors.ErrorsOfEdit` listens for the first physical tree or document change on Rider's
 main thread. A Roslyn fix can edit the document directly. Commit the documents before reading
 the resulting trees, or the check still sees the old code. Follow each error's offset through
 document changes. Where Rider replaces the range itself, compare by message and node text,
 counting repeats separately. Identical errors inside a replacement can cancel out. Report up to ten
-new errors by file, line and column. The one-second budget counts the checks before and after
+new errors or cref warnings by file, line and column. The one-second budget counts the checks before and after
 the edit together, checked between files and tree nodes. Each batch item has its own check.
 An interrupted check warns that results may be missing. Object answers keep warnings in
 `notes`. See `Refactoring.When_an_edit_introduces_errors` and
@@ -945,6 +967,8 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     IHeadlessRename.cs                 # One of Rider's renames with no dialog, in rename_symbol's steps: find, rename, conflicts, files
     HeadlessRenameWorkflow.cs          # ReSharper's RenameWorkflow set up as its dialog would: renames, code, conflicts, files
     ParameterHierarchy.cs              # The parameter at one position across members and the compiled members that keep it
+    ExtensionMethodArguments.cs        # Named arguments bound to the generated method's parameter
+    ExtensionMethodCrefs.cs            # Original comment tokens and the resolved method identifiers to rename
     SiblingLambdaParameters.cs         # Duplicate parameter conflicts between lambdas with disjoint scopes
     QueryRangeVariableUsages.cs        # Usages that resolve to generated query parameters and anonymous type properties
     HeadlessNamespaceRename.cs         # Rider's Rename Namespace with no dialog: declarations, nested namespaces, usings; never rolled back
