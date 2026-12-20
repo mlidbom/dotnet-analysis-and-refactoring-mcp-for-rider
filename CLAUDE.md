@@ -219,6 +219,23 @@ suspect, not only those the backend had stale. After the save, a file that has h
 Rider's copy for half a second gets a WARNING in the answer (`Disk/FileNotTheEditsResult.cs`). `tests/live_edit_after_disk_change.py` reproduces
 it in the sandbox.
 
+On Windows a mapping can keep the frontend from opening the file for writing. On 2026-12-20 this left
+an override renamed and its base unchanged. The sandbox reproduced it with a real mapping. Rider's
+frontend removed the document from its unsaved set when it queued the write. The backend still saw it
+as unsaved and sent another save request after the mapping was released. Nothing was written.
+The failed safe write left its copy beside the original.
+
+After the save wait, `FailedWrite.Complete` tries to finish such a write on disk. `Disk.DocumentEdit` holds
+the text before the first transaction change and after the last. Recovery checks the original text and
+the encoding, stages the result under the temporary folder's `Royder`, then verifies the original bytes
+again before `File.Replace`. This needs the same volume. A link, a different file or an unrecognised
+backup stops recovery. It removes only a matching backup absent before the edit. The original is never
+truncated. This changes no document in memory. `Reconciliation.Reconcile` then takes in what's on disk,
+even on failure, leaving any unsaved text other than the recorded edit alone.
+`FailuresAfterAnEdit.When_a_renames_file_is_mapped` checks the BOM, line endings and Rider's copy.
+`FailuresAfterAnEdit.When_a_renames_file_stays_locked` checks a failed replacement and a real retry.
+`FailuresAfterAnEdit.When_another_writer_changes_the_file_after_riders_write_fails` checks a concurrent edit.
+
 A tool that moves files (`IMcpFileMovingTool`, such as `move_type_to_namespace`) moves them on disk after that save
 (`Disk/FileMoves.cs`), as `git mv` would, and waits until Rider's project model has them where they went. Not through
 the project model: a file it moved into a folder new to an SDK-style project became a `<Link>` in the project file.
@@ -394,7 +411,10 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   column shifts and file renames. Top-level `dryRun` previews each item against the original code and
   `applyDespiteConflicts` applies to every item. Results follow input order. An error conflict refuses its own item.
   Each actual rename has its own disk sync, main-thread turn and save. If the save reports a problem, later edits
-  are listed as unattempted. The 100 is for the answer's size (`RenameBatch.MaximumSize`): 100 parameter renames
+  are listed as unattempted. If a write fails, the warning lists the files that hold the edit and those that
+  don't. The item to retry uses the position just before that rename, after earlier successful renames.
+  Check whether the declaration is still there with its old spelling before retrying.
+  The 100 is for the answer's size (`RenameBatch.MaximumSize`): 100 parameter renames
   answer about 30,000 characters.
 - **A batch of edits has a time budget** (`Tools/BatchTimeBudget.cs`): an edit starts only while the
   time since the tools took up the call, plus the slowest edit of the batch so far, is under the caller's deadline less
@@ -771,7 +791,9 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
     FilesOfAFix.cs                     # Both records over a quick-fix: the files it changed, added and removed, as apply_quick_fix answers and apply_suggestions counts them
     FileSave.cs                        # Rider's save of an edit's text to a file, looked at on disk (FileSaveState): done, writing, not begun, another text
     SafeWrite.cs                       # IntelliJ's safe write, by which the frontend saves a file: name~ beside it, the file empty until written
-    DocumentNotSaved.cs                # One that Rider hadn't saved in time, and how its file differed, for the note
+    DocumentEdit.cs                    # The text before the first change and after the last, for a failed write
+    FailedWrite.cs                     # Recovery by replacement on disk when the original text still matches
+    DocumentNotSaved.cs                # A file still missing the edit after recovery, and why
     FileNotTheEditsResult.cs           # One that, saved, doesn't hold the edit's result: the edit landed at old offsets
     SavedEdit.cs                       # What became of an edit's files once saved: the two above, or the failure below
     FailureAfterTheEdit.cs             # A failure in saving or moving an edit's files, after Rider applied it: a WARNING with its result

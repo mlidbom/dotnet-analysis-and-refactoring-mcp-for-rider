@@ -38,6 +38,6 @@ sealed class DocumentsOfAnEdit
    /// <summary>The files of the documents the edit has changed, by their paths, without ending the record.</summary>
    public IReadOnlyList<string> ChangedFiles => _changed.Files;
 
-   /// <summary>Ends the record, and returns the documents the edit changed, each with the text it gave it.</summary>
-   public Dictionary<IDocument, string> ChangedByIt() => _changed.End();
+   /// <summary>Ends the record and returns the changes the edit made to each document.</summary>
+   public Dictionary<IDocument, DocumentEdit> ChangedByIt() => _changed.End();
 }

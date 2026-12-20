@@ -38,8 +38,15 @@ sealed class BatchRenameTarget
          Arguments["filePath"] = file.To;
    }
 
-   /// <inheritdoc cref="ITargetTracker.Current"/>
-   public IDeclaredElement? Current() => _tracker.Current();
+   /// <summary>The item at the position just before its own rename, after all earlier renames.</summary>
+   public JObject? BeforeRename { get; private set; }
+
+   public IDeclaredElement? ForRename()
+   {
+      var current = _tracker.Current();
+      if(current != null) BeforeRename = AsSentAgain();
+      return current;
+   }
 
    /// <summary>
    ///   This rename as a batch item of the code as it is now, for a caller to send again: at the position its declaration's

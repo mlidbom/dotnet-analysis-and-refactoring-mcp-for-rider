@@ -96,7 +96,7 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
    }
 
    object Apply(BatchRenameTarget target) =>
-      WithTheSitesTracked(() => target.Current() is {} element
+      WithTheSitesTracked(() => target.ForRename() is {} element
                                    ? _tool.Rename(element, target.Arguments, Follow)
                                    : new { error = $"The previously resolved symbol '{target.OriginalName}' is no longer available to rename." });
 

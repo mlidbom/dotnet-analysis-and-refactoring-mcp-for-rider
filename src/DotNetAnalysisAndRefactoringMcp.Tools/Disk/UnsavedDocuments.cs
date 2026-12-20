@@ -80,8 +80,8 @@ sealed class UnsavedDocuments
 
    /// <summary>
    ///   Saves the documents the edit changed since <paramref name="edit"/>, and those unsaved now that weren't then,
-   ///   and returns once Rider's frontend has saved them, or once <see cref="HowLongSavingMayTake"/> passes with none of
-   ///   them saved, with those it hadn't, and how their files differed. What Rider saves by itself, until
+   ///   and returns once Rider's frontend has saved them or Royder has tried to complete failed writes
+   ///   after <see cref="HowLongSavingMayTake"/>. What Rider saves by itself, until
    ///   <see cref="HowLongRidersOwnSaveMayTake"/> passes with none of them saved, isn't saved again. A saved file that
    ///   doesn't hold the text the edit gave Rider's copy is returned too: see <see cref="FileNotTheEditsResult"/>.
    /// </summary>
@@ -96,19 +96,56 @@ sealed class UnsavedDocuments
       var unsavedNow = await UnsavedOf(() => _operations.GetUnsavedDocuments(), lifetime).ConfigureAwait(false);
       var edited = editsTexts.Keys.Union(unsavedNow.Select(it => it.Document))
                              .Where(it => !edit.UnsavedAsItBegan.Contains(it) && HasItsFile(it))
-                             .ToDictionary(it => it, it => new FileSave(it.Moniker, EditsText(it)));
+                             .ToDictionary(it => it, it => new FileSave(it, EditsText(it)));
       var leftByRider = await UnsavedAfter(edited, [.. edited.Keys], HowLongRidersOwnSaveMayTake, saving, lifetime).ConfigureAwait(false);
-      var unsaved = leftByRider.Count == 0 ? [] : await SavedByTheFrontend(edited, leftByRider, saving, lifetime).ConfigureAwait(false);
+      var unsaved = leftByRider.Count == 0 || saving.Elapsed >= HowLongSavingMayTake
+                       ? leftByRider
+                       : await SavedByTheFrontend(edited, leftByRider, saving, lifetime).ConfigureAwait(false);
 
       var saved = edited.Where(it => unsaved.All(notSaved => notSaved.Document != it.Key)).Select(it => it.Value).ToList();
       var (notWritten, notTheEditsResult) = await FilesStillMissingTheEdit(saved, saving, lifetime).ConfigureAwait(false);
-      return new SavedEdit([.. unsaved.Select(it => new DocumentNotSaved(it.Document.Moniker, DiskText.DifferenceOf(it.Document.Moniker, it.Text))), .. notWritten],
-                           notTheEditsResult);
+      if(unsaved.Count == 0 && notWritten.Count == 0) return new SavedEdit([], notTheEditsResult);
+
+      var pending = unsaved.Select(it => edited[it.Document]).Concat(notWritten).ToList();
+      return await RecoverWrites(pending, edited.Values, editsTexts, notTheEditsResult, lifetime).ConfigureAwait(false);
 
       // The text the edit gave the document as it made it, or else the document's text now: one unsaved that ReSharper
       // reported no change to.
       string EditsText(IDocument document) =>
-         editsTexts.TryGetValue(document, out var text) ? text : unsavedNow.First(it => it.Document == document).Text;
+         editsTexts.TryGetValue(document, out var change) ? change.After : unsavedNow.First(it => it.Document == document).Text;
+   }
+
+   /// <summary>
+   ///   A document can look saved while its file still lacks the edit, or stay marked unsaved after
+   ///   the frontend stopped trying. Reconcile only the copies that still hold our own unsaved edit
+   ///   or have no unsaved changes at all.
+   /// </summary>
+   async Task<SavedEdit> RecoverWrites(List<FileSave> pending, IEnumerable<FileSave> edited,
+                                       Dictionary<IDocument, DocumentEdit> changes, List<FileNotTheEditsResult> different, Lifetime lifetime)
+   {
+      var reasons = new Dictionary<FileSave, string>();
+      foreach(var save in pending)
+      {
+         lifetime.ThrowIfNotAlive();
+         if(DiskText.Holds(save.File, save.EditsText)) continue;
+         reasons[save] = changes.TryGetValue(save.Document, out var change)
+                            ? FailedWrite.Complete(save.File, change)
+                            : "no original text was recorded";
+      }
+
+      await _reconciliation.Reconcile(lifetime, () => pending.Select(it => it.Document), changes).ConfigureAwait(false);
+      var failed = new List<DocumentNotSaved>();
+      var written = new List<string>();
+      foreach(var save in edited)
+      {
+         if(save.HowTheFileDiffers is not {} difference) written.Add(save.File);
+         else if(different.All(it => it.File != save.File))
+         {
+            reasons.TryGetValue(save, out var reason);
+            failed.Add(new DocumentNotSaved(save.File, reason ?? difference));
+         }
+      }
+      return failed.Count == 0 ? new SavedEdit([], different) : new SavedEdit(failed, different, FailureAfterTheEdit.WritingFailed(failed, written));
    }
 
    /// <summary>
@@ -133,16 +170,16 @@ sealed class UnsavedDocuments
    /// <param name="saved">The saves of the files Rider saved, as far as their documents tell.</param>
    /// <param name="saving">How long the call has been saving the edit.</param>
    /// <param name="lifetime">The tool call waiting for the save.</param>
-   static async Task<(List<DocumentNotSaved> NotWritten, List<FileNotTheEditsResult> NotTheEditsResult)> FilesStillMissingTheEdit(List<FileSave> saved, Stopwatch saving, Lifetime lifetime)
+   static async Task<(List<FileSave> NotWritten, List<FileNotTheEditsResult> NotTheEditsResult)> FilesStillMissingTheEdit(List<FileSave> saved, Stopwatch saving, Lifetime lifetime)
    {
       while(true)
       {
          var unfinished = saved.Select(it => (Save: it, State: it.Look())).Where(it => it.State != FileSaveState.Done).ToList();
          if(unfinished.All(HeldAnotherTextLongEnough) || saving.Elapsed >= HowLongSavingMayTake)
          {
-            var different = unfinished.Select(it => (it.Save.File, it.State, Difference: it.Save.HowTheFileDiffers)).Where(it => it.Difference != null).ToList();
-            return ([.. different.Where(it => it.State != FileSaveState.AnotherText).Select(it => new DocumentNotSaved(it.File, it.Difference))],
-                    [.. different.Where(it => it.State == FileSaveState.AnotherText).Select(it => new FileNotTheEditsResult(it.File, it.Difference))]);
+            var different = unfinished.Select(it => (it.Save, it.State, Difference: it.Save.HowTheFileDiffers)).Where(it => it.Difference != null).ToList();
+            return ([.. different.Where(it => it.State != FileSaveState.AnotherText).Select(it => it.Save)],
+                    [.. different.Where(it => it.State == FileSaveState.AnotherText).Select(it => new FileNotTheEditsResult(it.Save.File, it.Difference))]);
          }
 
          saved = [.. unfinished.Select(it => it.Save)];

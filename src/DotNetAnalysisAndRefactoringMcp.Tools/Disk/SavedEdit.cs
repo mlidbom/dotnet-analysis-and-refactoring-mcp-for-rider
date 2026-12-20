@@ -14,7 +14,7 @@ sealed class SavedEdit(List<DocumentNotSaved> notSaved, List<FileNotTheEditsResu
    public List<DocumentNotSaved> NotSaved { get; } = notSaved;
    public List<FileNotTheEditsResult> NotTheEditsResult { get; } = notTheEditsResult;
 
-   /// <summary>The failure that kept the call from saving or moving the edit's files: then nothing tells whether the files on disk hold the edit.</summary>
+   /// <summary>The failure that kept the call from saving or moving the edit's files.</summary>
    public FailureAfterTheEdit? Failure { get; } = failure;
 
    /// <summary>Whether the files on disk are known to hold the edit: none unsaved, none holding another text, and no failure.</summary>

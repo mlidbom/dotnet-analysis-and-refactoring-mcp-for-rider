@@ -13,8 +13,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications.FailuresAfterAnEdit;
 ///   though it had landed.
 /// </summary>
 /// <remarks>
-///   The failing save is a fault a specification's call can ask for (<c>FaultsForSpecifications</c>): no Rider's log has
-///   shown a save failing, and no way to make one fail is known. Rider saves the rename by itself all the same.
+///   The failing save is a fault a specification's call can ask for (<c>Tools.FaultsForSpecifications</c>).
+///   Rider saves the rename by itself all the same.
 /// </remarks>
 public class When_saving_the_files_of_a_rename_fails(TheSandboxWithTheFixtureSolution sandbox)
 {
