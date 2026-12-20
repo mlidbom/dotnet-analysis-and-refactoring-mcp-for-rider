@@ -28,7 +28,7 @@ sealed class RenameRequest
       if(token.GetContainingNode<IAnonymousMemberDeclaration>() is { IsProjectionInitializer: true } projection
       && projection.GetNameTextRange().Contains(token.GetTreeStartOffset()))
          return projection.ReferenceToProperty.Resolve().DeclaredElement;
-      return PsiHelpers.GetDeclaredElement(token);
+      return ExtensionMethodArguments.SourceParameterOrSelf(PsiHelpers.GetDeclaredElement(token));
    }
 
    /// <summary>A rename of <paramref name="named"/>, the symbol as the call names it, to <paramref name="newName"/>.</summary>

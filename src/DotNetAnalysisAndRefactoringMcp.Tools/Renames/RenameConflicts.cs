@@ -32,6 +32,7 @@ sealed class RenameConflicts
       foreach(var conflict in driver.Conflicts.Where(it => it != null))
       {
          if(SiblingLambdaParameters.CanShareTheName(renamed, conflict)) continue;
+         if(ExtensionMethodArguments.BindsToRenamedParameter(renamed, conflict)) continue;
          var isValid = _unreadable.Read(() => "whether a conflict is valid", () => (bool?)conflict.IsValid);
          if(isValid != false && Hidden.ConflictIn(conflict) is {} hiding)
          {

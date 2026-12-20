@@ -11,7 +11,8 @@ plugin is a fork of.
 
 ### Added
 
-- Edits warn about new syntax, resolve and access errors that Rider finds in the changed files.
+- Edits warn about new syntax, resolve and access errors and new unresolved or ambiguous
+  C# crefs that Rider finds in the changed files.
   The check lists up to ten locations, warns when it runs out of time, and runs for each
   rename in a batch. JSON answers include the warnings in `notes`.
 
@@ -88,6 +89,12 @@ plugin is a fork of.
   and that `get_diagnostics`, or `inspect_code` with `changedSince`, reports those. It called itself a compile check.
 
 ### Fixed
+
+- `rename_symbol` preserves the receiver, type spellings and spacing in crefs to C# 14
+  extension methods. Renaming overloads together used to drop one signature and expand another.
+
+- Renaming a C# 14 extension method parameter now updates named arguments in both
+  extension calls and direct static calls, including calls from other sprojs.
 
 - `inspect_code` checks for fresh results after a reload, including changes to access rights
   in an unchanged caller. It falls back to local inspections when solution-wide analysis

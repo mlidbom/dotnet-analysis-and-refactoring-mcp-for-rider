@@ -107,7 +107,8 @@ static class SourceErrors
          var name = reference.GetName();
          if(IsInADocComment(node))
          {
-            report.AddUnresolvedInADocComment(reference, name);
+            var ambiguous = reference is IDocCRefElement { LPar: null } && resolution.Result.Candidates.Count > 1;
+            report.AddUnresolvedInADocComment(reference, name, ambiguous);
             continue;
          }
 
