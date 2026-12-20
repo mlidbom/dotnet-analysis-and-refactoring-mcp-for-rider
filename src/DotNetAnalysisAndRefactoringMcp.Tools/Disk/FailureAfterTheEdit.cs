@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 
 namespace DotNetAnalysisAndRefactoringMcp.Disk;
@@ -20,4 +21,10 @@ sealed class FailureAfterTheEdit(string line, IReadOnlyList<string> files)
 
    /// <summary>The files to check on disk: those the edit changed, and where it moves files, the places it moves them to.</summary>
    public IReadOnlyList<string> Files { get; } = files;
+
+   /// <summary>Files verified on disk after a failed write, or null if verification itself failed.</summary>
+   public IReadOnlyList<string>? Written { get; private init; }
+
+   public static FailureAfterTheEdit WritingFailed(List<DocumentNotSaved> failed, List<string> written) =>
+      new("Writing failed", [.. failed.Select(it => it.File)]) { Written = written };
 }

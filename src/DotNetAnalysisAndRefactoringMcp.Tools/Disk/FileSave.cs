@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using JetBrains.DocumentModel;
 
 namespace DotNetAnalysisAndRefactoringMcp.Disk;
 
@@ -27,15 +28,17 @@ sealed class FileSave
    readonly Stopwatch _sinceItHeldTheOtherText = new();
    DiskText _otherText;
 
-   /// <param name="file">The document's file, whose text now is taken as its text before the save.</param>
+   /// <param name="document">The edited document whose file we check before and after the save.</param>
    /// <param name="editsText">The text the edit gave Rider's copy of the document.</param>
-   public FileSave(string file, string editsText)
+   public FileSave(IDocument document, string editsText)
    {
-      File = file;
+      Document = document;
+      File = document.Moniker;
       EditsText = editsText;
-      _textBefore = DiskText.Now(file);
+      _textBefore = DiskText.Now(File);
    }
 
+   public IDocument Document { get; }
    public string File { get; }
 
    /// <summary>The text the edit gave Rider's copy of the document.</summary>

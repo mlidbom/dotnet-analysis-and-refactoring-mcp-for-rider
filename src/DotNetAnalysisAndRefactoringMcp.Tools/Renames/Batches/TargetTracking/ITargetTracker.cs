@@ -20,6 +20,9 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 /// </remarks>
 interface ITargetTracker
 {
+   /// <summary>The tracked source position, if the target has one.</summary>
+   RenameSite? Site { get; }
+
    /// <summary>
    ///   Starts tracking the target in the documents as they are now, which the disk sync can have replaced since the
    ///   last rename, before the next rename gets to change them.
@@ -36,8 +39,8 @@ interface ITargetTracker
    IDeclaredElement? Current();
 
    /// <summary>
-   ///   The batch item's arguments that resolve the target in the code as it is now: its position, or its name and kind;
-   ///   null once Rider no longer finds it.
+   ///   The position captured before the save, or the current symbol and kind for a target without a site.
+   ///   A caller offering the position for retry checks <see cref="RenameSite.Matches"/> first.
    /// </summary>
    JObject? ArgumentsThatResolveItNow();
 }

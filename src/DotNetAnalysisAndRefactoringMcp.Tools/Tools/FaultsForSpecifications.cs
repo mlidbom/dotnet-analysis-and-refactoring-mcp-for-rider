@@ -54,8 +54,8 @@ sealed class FaultsForSpecifications
 
    /// <summary>
    ///   The key, in a call's <c>_meta</c>, of <c>true</c> when the call's save of each edit's files is to fail as it
-   ///   begins, after Rider has applied the edit (<see cref="Disk.FailureAfterTheEdit"/>): no Rider's log has shown a save
-   ///   failing, and no way to make one fail is known.
+   ///   begins, after Rider has applied the edit (<see cref="Disk.FailureAfterTheEdit"/>). This fails the
+   ///   call's save even when Rider's own asynchronous write succeeds.
    /// </summary>
    public const string FailTheSaveKey = "dev.magnus.royder/failTheSave";
 

@@ -33,7 +33,7 @@ sealed class DocumentsChangedInTransactions
 {
    readonly LifetimeDefinition _recording;
    readonly SolutionDocumentTransactionManager _transactions;
-   readonly IThreadShared<Dictionary<IDocument, string>> _texts = ThreadShared.New(new Dictionary<IDocument, string>());
+   readonly IThreadShared<Dictionary<IDocument, DocumentEdit>> _texts = ThreadShared.New(new Dictionary<IDocument, DocumentEdit>());
 
    /// <param name="solution">The solution whose documents are recorded.</param>
    /// <param name="lifetime">The record ends with it at the latest.</param>
@@ -47,19 +47,25 @@ sealed class DocumentsChangedInTransactions
    /// <summary>The files of the documents changed so far, by their full paths, without ending the record.</summary>
    public IReadOnlyList<string> Files => _texts.Locked(it => it.Keys.Select(document => document.Moniker).ToList());
 
-   /// <summary>Ends the record, and returns the documents changed, each with the text its last change gave it.</summary>
-   public Dictionary<IDocument, string> End()
+   /// <summary>Ends the record and returns each document's text before its first change and after its last.</summary>
+   public Dictionary<IDocument, DocumentEdit> End()
    {
       _recording.Terminate();
-      return _texts.Locked(it => new Dictionary<IDocument, string>(it));
+      return _texts.Locked(it => new Dictionary<IDocument, DocumentEdit>(it));
    }
 
    void Record(DocumentChange change)
    {
       if(_transactions.CurrentTransaction == null) return;
 
-      var textAfter = TextAfter(change, change.Document.GetText());
-      _texts.Locked(it => it[change.Document] = textAfter);
+      var text = change.Document.GetText();
+      var after = TextAfter(change, text);
+      _texts.Locked(it =>
+      {
+         it[change.Document] = it.TryGetValue(change.Document, out var previous)
+                                  ? new DocumentEdit(previous.Before, after, previous.HadBackup)
+                                  : new DocumentEdit(text, after, SafeWrite.IsUnderWay(change.Document.Moniker));
+      });
    }
 
    /// <summary>The text of the document once <paramref name="change"/> is made to its <paramref name="text"/>.</summary>

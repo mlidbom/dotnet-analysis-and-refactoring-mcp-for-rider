@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using DotNetAnalysisAndRefactoringMcp.Disk;
 using DotNetAnalysisAndRefactoringMcp.Tools;
 using JetBrains.Lifetimes;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches;
@@ -19,6 +20,7 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
    readonly Func<object> _refactor = refactor;
    object? _answerBeforeSaving;
    bool _started;
+   bool _writingFailed;
 
    public JObject Arguments => _target.Arguments;
    /// <summary>Whether the files on disk may not hold this rename: <see cref="RenameBatch"/> then attempts none of the later ones.</summary>
@@ -30,11 +32,20 @@ sealed class PreparedRename(BatchRenameTarget target, Func<object> refactor) : I
       return _answerBeforeSaving = _refactor();
    }
 
-   public void AfterSave(SavedEdit saved) => SaveUnverified = !saved.Verified;
+   public void AfterSave(SavedEdit saved)
+   {
+      SaveUnverified = !saved.Verified;
+      _writingFailed = saved.NotSaved.Count > 0;
+   }
 
    public async Task<object> Run(Func<IBatchedEdit, Task<object>> run, Lifetime lifetime)
    {
-      try { return await run(this).ConfigureAwait(false); }
+      try
+      {
+         var answer = await run(this).ConfigureAwait(false);
+         if(!_writingFailed || _target.BeforeRename is not {} retry) return answer;
+         return $"{ToolText.Of(answer)}\nIf the declaration still has its old spelling at this position, send it again as {retry.ToString(Formatting.None)}";
+      }
       // One rename of the batch: its failure is its answer, and RenameBatch stops the later ones when it may have landed.
       // Once the call's lifetime has ended, as at its timeout, the failure is the whole call's, which ToolCall answers.
       catch(Exception exception) when(lifetime.IsAlive)

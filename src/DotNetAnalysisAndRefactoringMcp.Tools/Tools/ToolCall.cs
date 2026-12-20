@@ -222,7 +222,7 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
          if(_faults.FailTheSave)
             throw new InvalidOperationException("the save failed as it began, as the specification's call asked");
          saved = await record.TimedAsync(ToolCallStep.Save, () => _unsaved.SaveThoseUnsavedSince(edit, lifetime)).ConfigureAwait(false);
-         var moved = mover == null
+         var moved = mover == null || saved.Failure != null
                         ? []
                         : await record.TimedAsync(ToolCallStep.FileMoves,
                                                   () => new FileMoves(_solution.Solution).Make(mover.FileMoves, saved.NotSaved, lifetime, execution, _solution.Root))
@@ -303,16 +303,16 @@ sealed class ToolCall(IMcpSolution solution, IMcpTool tool, CallersDeadline dead
       if(absent.Count > 0)
          notes.Add($"note: {Listed(absent)} {(absent.Count == 1 ? "is" : "are")} on disk but in no project yet");
 
-      if(saved.NotSaved.Count > 0)
-         notes.Add($"note: Rider hadn't saved {Listed([.. saved.NotSaved.Select(it => it.File)])} after this edit yet: a build started before it has reads the text before the edit. "
-                 + string.Join("; ", saved.NotSaved.Take(3).Select(it => $"{_solution.Root.Relative(it.File)} differs {it.HowTheFileDiffers}")));
-
       if(saved.NotTheEditsResult.Count > 0)
          notes.Add($"WARNING: {Listed([.. saved.NotTheEditsResult.Select(it => it.File)])} on disk {(saved.NotTheEditsResult.Count == 1 ? "doesn't" : "don't")} hold this edit's result: "
                  + "Rider applied it to a copy that hadn't taken in a change on disk yet, at the wrong places. Check and fix the file before going on. "
                  + string.Join("; ", saved.NotTheEditsResult.Take(3).Select(it => $"{_solution.Root.Relative(it.File)} differs {it.HowTheFileDiffers}")));
 
-      if(saved.Failure != null)
+      if(saved.Failure?.Written is {} written)
+         notes.Add("WARNING: Rider applied this edit, but writing failed. Check these files before continuing."
+                 + string.Concat(saved.NotSaved.Select(it => $"\n  Missing the edit: {_solution.Root.Relative(it.File)} ({it.Reason})"))
+                 + string.Concat(written.Select(it => $"\n  Holds the edit: {_solution.Root.Relative(it)}")));
+      else if(saved.Failure != null)
          notes.Add($"WARNING: Rider applied this edit, but Royder couldn't verify that the files on disk hold it ({saved.Failure.Line}). "
                  + $"Check {(saved.Failure.Files.Count == 0 ? "the files this answer names" : Listed(saved.Failure.Files))} on disk before going on.");
 

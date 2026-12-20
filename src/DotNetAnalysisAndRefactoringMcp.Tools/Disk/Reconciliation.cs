@@ -20,7 +20,8 @@ namespace DotNetAnalysisAndRefactoringMcp.Disk;
 /// </summary>
 /// <remarks>
 ///   For a document no editor owns, Rider applies the disk's text as an external change and marks the file reconciled;
-///   for one an editor owns, it leaves the text to the frontend. A document with unsaved edits is left alone. Never
+///   for one an editor owns, it leaves the text to the frontend. Unsaved edits are left alone unless they
+///   are exactly the changes of the write we are recovering. Never
 ///   edit a document's text directly instead: that is an in-memory edit, the document counts as unsaved, and autosave
 ///   later writes it over whatever is on disk by then (observed with <c>DocumentBindingUtil.SyncDocumentsWithFiles</c>).
 /// </remarks>
@@ -30,7 +31,7 @@ sealed class Reconciliation(ISolution solution, IShellLocks locks)
    ///   Reconciles <paramref name="documents"/> with disk on the main thread under the write lock. They are taken, and
    ///   whether each has unsaved edits is asked, there, so an edit made since the caller looked is never overwritten.
    /// </summary>
-   public async Task Reconcile(Lifetime lifetime, Func<IEnumerable<IDocument>> documents) =>
+   public async Task Reconcile(Lifetime lifetime, Func<IEnumerable<IDocument>> documents, Dictionary<IDocument, DocumentEdit>? recovering = null) =>
       await locks.ExecuteOrQueueReadLockAsync(lifetime,
                                               "DotNetAnalysisAndRefactoringMcp.Reconciliation",
                                               () =>
@@ -41,10 +42,13 @@ sealed class Reconciliation(ISolution solution, IShellLocks locks)
                                                        return;
 
                                                     foreach(var document in documents())
-                                                       if(File.Exists(document.Moniker) && !operations.IsDocumentUnsaved(document))
+                                                       if(File.Exists(document.Moniker) && (!operations.IsDocumentUnsaved(document) || HoldsOnlyThisEdit(document)))
                                                           operations.SynchronizeDocumentContentsWithStorage(document, VirtualFileSystemPath.Parse(document.Moniker, InteractionContext.SolutionContext));
 
                                                     solution.GetPsiServices().Files.CommitAllDocuments();
+
+                                                    bool HoldsOnlyThisEdit(IDocument document) =>
+                                                       recovering != null && recovering.TryGetValue(document, out var change) && document.GetText() == change.After;
                                                  });
                                               }).ConfigureAwait(false);
 }

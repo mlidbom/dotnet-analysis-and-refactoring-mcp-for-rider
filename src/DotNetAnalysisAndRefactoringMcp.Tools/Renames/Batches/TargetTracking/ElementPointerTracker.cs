@@ -22,6 +22,8 @@ sealed class ElementPointerTracker(IDeclaredElement element, JToken? kind) : ITa
    /// <summary>The <c>kind</c> the batch item gave, to give again with the target's name.</summary>
    readonly JToken? _kind = kind;
 
+   public RenameSite? Site => null;
+
    /// <summary>Nothing: the pointer has no place in source to track.</summary>
    public void BeforeEdit(ISolution solution) {}
 

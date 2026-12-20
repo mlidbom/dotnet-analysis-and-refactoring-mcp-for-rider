@@ -80,6 +80,14 @@ plugin is a fork of.
 
 ### Fixed
 
+- On Windows a file mapped by another process could leave half a rename on disk. Royder now tries
+  to finish a failed write if the file still holds the original text. If writing still fails, the answer
+  warns which files hold the edit and which do not. A rename batch stops and gives the item to retry.
+
+- When a `rename_symbol` batch stops to answer in time, it keeps the remaining retry positions even if
+  Rider temporarily reloads an older copy of the last file saved. Each position is checked against the
+  file on disk after the preceding renames.
+
 - `rename_symbol` now warns about unresolved usages of the old name in code, both in previews and after a
   rename. Check the listed files and lines to see which usages belong to the renamed symbol. The warning
   lists up to ten lines and says if the search ran out of time.
