@@ -351,7 +351,7 @@ before any of the following changes, so it can add a specification first (2026-1
   `solutions[].tools.build` and `.host`, by which it waits until its sandbox serves the newest build. Since 2026-12-08
   the builds are in `%LOCALAPPDATA%\Royder\tools`, and the old folder is a junction to `%LOCALAPPDATA%\Royder`, which
   stays until the linker reads the new path (see "Royder's folders");
-- the sandbox turn (`SandboxTurn`), which both suites take for their whole run, so that one runs sandbox Riders at a
+- the sandbox turn (`Riders.SandboxTurn`), which Royder takes after building the plugin, so that one suite runs sandbox Riders at a
   time: `%LOCALAPPDATA%\SandboxRiders\turn.lock`, which stays there until the linker's port of the queue, held open
   for reading and writing and shared only for reading, with
   a line saying who holds it, `{what for}, process {id}, since {time}`. Since 2026-12-03 our `sandbox start` passes
@@ -899,6 +899,13 @@ tests/DotNetAnalysisAndRefactoringMcp.FixtureAnalyzer/  # its Shapes.Drawing pro
 ```
 
 ## Building & Installing
+
+The sandbox specifications, `sandbox install`, `sandbox run` and a first `sandbox start` build before taking the turn.
+Installation, opening the solution and the run itself stay inside it. `everyday deploy` needs no sandbox turn.
+The development tools share Gradle's frontend jar across checkouts under `Royder/frontend` in the aigents' shared
+temporary folder (`CLOYT_AIGENTS_TEMP`, otherwise the process's temporary folder). `Plugin.FrontendBuild` checks the
+Rider build, Gradle inputs, Kotlin sources, resources and `CHANGELOG.md` before reuse. A cold `composedJar` alone
+took 156.8 s on 2026-12-20. A second checkout with the same inputs reused the jar in under 2 ms.
 
 `cd rider-plugin && ./gradlew buildPlugin` builds the plugin zip, .NET part included. On Magnus's machine, use the
 development tools to install and deploy (see `.claude/rules/02-universal-local/developing-the-plugin.md`): they test

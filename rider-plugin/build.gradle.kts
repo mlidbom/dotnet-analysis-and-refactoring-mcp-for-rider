@@ -122,6 +122,12 @@ kotlin {
     }
 }
 
+// Give the development tools this build's jar alone, even if build/libs holds other versions.
+tasks.register<Sync>("developmentJar") {
+    from(tasks.named("composedJar"))
+    into(layout.buildDirectory.dir("developmentJar"))
+}
+
 // ---- The .NET part ------------------------------------------------------------------------------------------------
 
 val host = "DotNetAnalysisAndRefactoringMcp"

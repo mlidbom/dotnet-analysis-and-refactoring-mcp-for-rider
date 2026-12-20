@@ -39,6 +39,7 @@ static class SandboxStartCommand
          }
       }
 
+      var firstBuild = sandbox.HasThePluginInstalled ? null : PluginBuild.FromTheWorkingTree(rider);
       if(SandboxExperiment.OfThisCheckout() is {} experiment)
          Console.WriteLine($"Within {experiment}" + (length is null ? "." : ": --for gives the length of a new experiment only, and `sandbox stop` ends this one."));
       else
@@ -48,7 +49,7 @@ static class SandboxStartCommand
       if(!sandbox.HasThePluginInstalled)
       {
          Console.WriteLine("The sandbox has no plugin installed, as in a temporary folder it hasn't run in: installing the working tree's build.");
-         sandbox.Install(PluginBuild.FromTheWorkingTree(rider));
+         sandbox.Install(firstBuild ?? throw new InvalidOperationException("The sandbox plugin disappeared while waiting for the turn. Run sandbox start again."));
       }
 
       sandbox.Start(solution);
