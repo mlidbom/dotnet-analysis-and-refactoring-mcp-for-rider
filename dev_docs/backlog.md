@@ -115,6 +115,14 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
 
 ## Known bugs
 
+- **The private Rider's plugin uses one internal API, so `Build.ps1 -Verify` fails** (2026-12-20, from
+  royder-late-answers-and-failed-opens). `experiments/RemoteCloseWorktree`'s `ModalDialogs` implements
+  `AppLifecycleListener.appStarted`, which IntelliJ marks internal. The Plugin Verifier answers "Compatible. 1 usage
+  of internal API", and `Build.ps1 -Verify` demands exactly "Compatible". Packaging doesn't run `-Verify`, so nothing
+  is blocked, but a Rider update may change or remove the method unannounced. To do: add the AWT listener from a
+  public hook instead, such as a `ProjectActivity` that installs it once, on the first project the private Rider
+  opens, and keep `-Verify` strict.
+
 - **A batch's late answer loses the items it didn't attempt** (2026-12-20, from rename-ui-shell, Cloyt). A `renames`
   batch of 65 began item 34 at 23 s, within its budget. That one rename took 44 s of work under load, the frontend's UI
   thread frozen 16 s taking in its document changes, and 13 s to save. The primary answered at its 55 s that Rider
