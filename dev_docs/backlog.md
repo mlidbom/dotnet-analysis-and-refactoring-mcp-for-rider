@@ -115,6 +115,18 @@ Later builds there took 16 to 51 s. `TheSandboxWithTheFixtureSolution` takes the
 
 ## Known bugs
 
+- **Files deleted on disk that Rider's project model keeps fail the next edit's refactoring** (2026-12-20, from
+  rename-hosting, Cloyt). After a tool moved 94 files, the first `rename_symbol` batch spent 10 s in its disk sync and
+  was refused: "15 files … were deleted on disk, still in Rider's project model. Retry the edit." The retry, 37 s
+  later, went ahead: the disk sync had settled those files after its wait and didn't wait on them again. Three
+  batches' items then failed in ReSharper and were rolled back, 33 of them: "Cannot initialize buffer for closed
+  chameleon" in `FinderSearchDomainVisitor`, after "Document [… StandInSpecification.cs] does not exist on disk", and
+  an `ArgumentOutOfRangeException`. The backend log names about 20 such files, such as
+  `StartOfTheAssemblyOfSpecifications.cs`, 61 times. The caller's `reload_projects` on four of their files cleared it,
+  and the next batch of 41 passed. To do: a deletion that Rider's project model keeps after the disk sync's wait
+  isn't settled for an edit. Reload the sprojs that list it, as `ProjectModelSync.Reload` does, and go on once
+  they're loaded. If that fails, refuse and name the files and `reload_projects`.
+
 - **A rename's file rename refused by a file Rider remembers from an earlier checkout** (2026-12-20, from
   rename-cfprojs-rest, Cloyt). After a branch change and a cold reopen of the worktree, a batch renamed
   `WindowsFacilities.LongPaths.FolderOfThisProgram` to `ProgramDirectory`. Rider then refused to rename its file: "Can't
