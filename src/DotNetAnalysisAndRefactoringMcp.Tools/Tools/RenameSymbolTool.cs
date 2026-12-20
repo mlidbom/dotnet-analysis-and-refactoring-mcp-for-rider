@@ -135,7 +135,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          arguments["column"]?.Value<int>() ?? 0);
    }
 
-   internal object Rename(IDeclaredElement named, JObject arguments, Action<RenamedFile> followFile = null)
+   internal object Rename(IDeclaredElement named, JObject arguments, BatchRenameTargets targets = null)
    {
       var request = new RenameRequest(named, arguments["newName"].ToString(), isADryRun: arguments["dryRun"]?.Value<bool>() ?? false,
                                       appliesDespiteConflicts: arguments["applyDespiteConflicts"]?.Value<bool>() ?? false,
@@ -147,14 +147,14 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          return new { error };
 
       if(named is INamedTupleComponent tupleElement)
-         return RenameTupleElement(tupleElement, request, arguments);
+         return RenameTupleElement(tupleElement, request, arguments, targets);
 
       var declaredElement = TheElementARenameStartsFrom(named);
       if(declaredElement == null)
          return new { error = $"Symbol '{request.OldName}' cannot be renamed: ReSharper finds no element for its rename to start from." };
 
       if(declaredElement is INamespace @namespace)
-         return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime), followFile);
+         return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime), targets);
 
       // Every factory that applies to the element, as Rider asks: until 2026-12-02 only the generic one.
       var availability = RenameRefactoringService.Instance.CheckRenameAvailability(declaredElement);
@@ -164,14 +164,14 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       if(declaredElement.GetSourceFiles().FirstOrDefault()?.ResolveContext == null)
          return new { error = $"Symbol '{request.OldName}' has no source file; only source-defined symbols can be renamed." };
 
-      return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime), followFile);
+      return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime), targets);
    }
 
    /// <summary>
    ///   Renames <paramref name="element"/>, a named tuple element, from where <paramref name="arguments"/> put the caret:
    ///   ReSharper renames one from a reference to it, which a name can't give (<see cref="HeadlessTupleElementRename"/>).
    /// </summary>
-   object RenameTupleElement(INamedTupleComponent element, RenameRequest request, JObject arguments)
+   object RenameTupleElement(INamedTupleComponent element, RenameRequest request, JObject arguments, BatchRenameTargets targets)
    {
       var filePath = arguments["filePath"]?.ToString();
       var line = arguments["line"]?.Value<int>() ?? 0;
@@ -184,14 +184,14 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       var reference = PsiHelpers.ReferenceAt(file, line, column, HeadlessTupleElementRename.CanRenameFrom);
       return reference == null
                 ? new { error = $"Rider can't rename {request.Symbol} from {line}:{column}: give the position of its name in its tuple type." }
-                : Rename(element, request, lifetime => HeadlessTupleElementRename.Of(_solution, reference, request.NewName, lifetime));
+                : Rename(element, request, lifetime => HeadlessTupleElementRename.Of(_solution, reference, request.NewName, lifetime), targets);
    }
 
    /// <summary>
    ///   Renames <paramref name="element"/> as <paramref name="request"/> asks, with the rename of Rider's that
    ///   <paramref name="headlessRename"/> sets up for a lifetime, and answers with the <see cref="RenameOutcome"/>.
    /// </summary>
-   object Rename(IDeclaredElement element, RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename, Action<RenamedFile> followFile = null)
+   object Rename(IDeclaredElement element, RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename, BatchRenameTargets targets)
    {
       using var lifetime = new LifetimeDefinition();
       using var compilationContext = CompilationContexts.For(element);
@@ -215,6 +215,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          outcome = new RenameOutcome(request, workflow.ReadTheConflicts(), transaction.ChangedFiles, tupleElements, SolutionRoot.Of(_solution));
          if(outcome.IsRefused)
             return outcome.Refused();
+         if(!request.IsADryRun) targets?.RememberPositionsBeforeCommit();
          transaction.Complete();
       }
 
@@ -223,7 +224,7 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       if(!renamedTheCode) return outcome.NotCompleted();
       var files = workflow.RenameTheFiles();
       string[] notes = [.. CrefsLeftBehind.After(_solution, request.OldName).Lines(), .. UsagesLeftBehind.InCode(_solution, request)];
-      return files.Answer(completed => outcome.Applied(completed, notes), followFile);
+      return files.Answer(completed => outcome.Applied(completed, notes), targets == null ? null : targets.Follow);
 
       // The answer of a rename that predicts its files (IHeadlessRename.PredictTheFiles), to a preview or for an error
       // conflict, given before it runs: its transaction, which changed nothing, has nothing to roll back. Null for one

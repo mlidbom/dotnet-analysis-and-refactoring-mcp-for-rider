@@ -453,7 +453,7 @@ Most tools support batch mode — processing multiple inputs in a single tool ca
   clients give up: 40 seconds for the usual 55, less when the primary's warm-up took some of it. Each rename it didn't
   start says so in its place, with the item to send it again as: at the position its declaration's name or caret has
   after the earlier renames, in the file it is in now. `RenameSite.RememberEditedRange` captures the line and
-  column on the main thread along with the text. `RenameBatch.NotAttemptedInTime` checks the whole text on
+  column on the main thread along with the text, before the transaction commits. `RenameBatch.NotAttemptedInTime` checks the whole text on
   disk before giving that position. On 2026-12-20 after rename 35 in the sandbox the disk held all 2,430
   characters and Rider had reloaded the previous 2,412. Its copy caught up 106 ms after a probe for the
   next position failed. A target with no source site still uses ReSharper's pointer.
@@ -673,6 +673,18 @@ preview predicts the files (`Renames/HeadlessNamespaceRename`, 2026-12-10). A sp
 namespace as a nested namespace or a type missing, or a type listed many times, and in a namespace's rename preview as
 fewer files than declare the namespace.
 
+### Keeping batch positions through a large rename
+
+`BatchRenameTargets.RememberPositionsBeforeCommit` reads each marker inside the transaction, after
+checking conflicts. Previews and refused edits leave the saved positions alone. ReSharper 2026.3's
+`DocumentChangeInfo.ApplyChanges` can turn more than 40 changes spanning over a third of a document
+into one replacement at commit. That invalidates markers inside it. The next edit still checks the
+entire text before reusing a position.
+
+On 2026-12-20 the sandbox reproduced the loss of all 42 later targets with 61 changes in a partial
+class's main file. The edited text matched on the next call but the markers were already invalid.
+See `Refactoring.When_a_batch_renames_a_field_used_across_partial_files`.
+
 ### Parameter renames in a hierarchy
 
 `rename_symbol` matches a parameter by position across interface members, implementations, base members and
@@ -856,6 +868,7 @@ src/DotNetAnalysisAndRefactoringMcp.Tools/  # THE TOOLS: swapped in between call
       RenameBatch.cs                   # A renames batch: its targets resolved at once, then each rename as a call of its own
       PreparedRename.cs                # A batch item's refactoring and its save, its answer kept when a later step fails
       BatchRenameTarget.cs             # A symbol a batch resolved before its first rename, its item, and its tracker
+      BatchRenameTargets.cs            # Follows the batch's targets across document commits and file moves
       TargetTracking/                  # How a batch finds a target again after its earlier renames (ITargetTracker)
         RenameSite.cs                  # A source range that follows edits, Rider's reparsing and file renames
         SiteTracker.cs                 # A tracker that follows a RenameSite, and finds its target there

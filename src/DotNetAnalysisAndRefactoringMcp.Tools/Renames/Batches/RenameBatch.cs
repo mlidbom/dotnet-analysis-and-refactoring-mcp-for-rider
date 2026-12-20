@@ -33,7 +33,7 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
    /// </remarks>
    public const int MaximumSize = 100;
 
-   readonly List<BatchRenameTarget> _targets = [];
+   readonly BatchRenameTargets _targets = new();
 
    public async Task<object> Run(McpToolExecution execution, BatchTimeBudget time, Func<IBatchedEdit, Task<object>> runItem)
    {
@@ -95,30 +95,11 @@ sealed class RenameBatch(ISolution solution, RenameSymbolTool tool, JObject argu
       return target;
    }
 
-   object Apply(BatchRenameTarget target) =>
-      WithTheSitesTracked(() => target.ForRename() is {} element
-                                   ? _tool.Rename(element, target.Arguments, Follow)
-                                   : new { error = $"The previously resolved symbol '{target.OriginalName}' is no longer available to rename." });
-
-   /// <summary>
-   ///   Runs <paramref name="work"/> with every target's site tracked in the documents as they are now, which the disk
-   ///   sync can have replaced since the last edit, and remembers where the sites are after it.
-   /// </summary>
-   T WithTheSitesTracked<T>(Func<T> work)
+   object Apply(BatchRenameTarget target)
    {
-      foreach(var pending in _targets) pending.BeforeEdit(_solution);
-      try
-      {
-         return work();
-      }
-      finally
-      {
-         foreach(var pending in _targets) pending.AfterEdit();
-      }
-   }
-
-   void Follow(RenamedFile file)
-   {
-      foreach(var target in _targets) target.Follow(file);
+      _targets.TrackInCurrentDocuments(_solution);
+      return target.ForRename() is {} element
+                ? _tool.Rename(element, target.Arguments, _targets)
+                : new { error = $"The previously resolved symbol '{target.OriginalName}' is no longer available to rename." };
    }
 }

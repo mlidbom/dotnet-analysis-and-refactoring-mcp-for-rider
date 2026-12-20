@@ -1,5 +1,4 @@
 #nullable enable
-using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using Newtonsoft.Json.Linq;
 
@@ -22,18 +21,6 @@ interface ITargetTracker
 {
    /// <summary>The tracked source position, if the target has one.</summary>
    RenameSite? Site { get; }
-
-   /// <summary>
-   ///   Starts tracking the target in the documents as they are now, which the disk sync can have replaced since the
-   ///   last rename, before the next rename gets to change them.
-   /// </summary>
-   void BeforeEdit(ISolution solution);
-
-   /// <summary>Remembers where a rename left the target, while it still owns the main thread.</summary>
-   void AfterEdit();
-
-   /// <summary>Follows the target to the file a rename renamed its file to.</summary>
-   void Follow(RenamedFile file);
 
    /// <summary>The target as Rider has it now; null once Rider no longer finds it.</summary>
    IDeclaredElement? Current();

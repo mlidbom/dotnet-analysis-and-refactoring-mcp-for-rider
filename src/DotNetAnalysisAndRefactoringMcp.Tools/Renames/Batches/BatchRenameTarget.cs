@@ -32,12 +32,9 @@ sealed class BatchRenameTarget
    public JObject Arguments { get; }
    public RenameSite? Site => _tracker.Site;
 
-   public void BeforeEdit(ISolution solution) => _tracker.BeforeEdit(solution);
-   public void AfterEdit() => _tracker.AfterEdit();
-
    public void Follow(RenamedFile file)
    {
-      _tracker.Follow(file);
+      Site?.Follow(file);
       if(string.Equals(Arguments["filePath"]?.ToString(), file.From, StringComparison.OrdinalIgnoreCase))
          Arguments["filePath"] = file.To;
    }
