@@ -113,7 +113,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    {
       if(_errors.Count > 0)
       {
-         yield return "WARNING: Rider found new errors in the files this edit changed.";
+         yield return "WARNING: Rider found new errors or cref warnings in the files this edit changed.";
          var count = 0;
          foreach(var entry in _errors)
          {
@@ -135,7 +135,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    {
       public string Text { get; } = text;
       public bool Incomplete { get; } = report.Incomplete;
-      readonly List<DiagnosticEntry> _errors = [.. report.Errors];
+      readonly List<DiagnosticEntry> _errors = [.. report.ErrorsAndCrefWarnings];
       public bool HasErrors => _errors.Count > 0;
 
       /// <summary>Follow an existing error through insertions, including a new, identical error above it.</summary>
@@ -155,7 +155,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
       {
          HashSet<(int, string)> tracked = [.. _errors.Where(it => it.Offset >= 0).Select(it => (it.Offset, it.Message))];
          var replaced = _errors.Where(it => it.Offset < 0).GroupBy(it => (it.Message, it.Text)).ToDictionary(it => it.Key, it => it.Count());
-         foreach(var error in after.Errors)
+         foreach(var error in after.ErrorsAndCrefWarnings)
          {
             if(tracked.Remove((error.Offset, error.Message))) continue;
             var key = (error.Message, error.Text);

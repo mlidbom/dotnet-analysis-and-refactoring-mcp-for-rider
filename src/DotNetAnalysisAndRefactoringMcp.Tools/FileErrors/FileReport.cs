@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using JetBrains.ReSharper.Psi.CSharp.Tree;
 using JetBrains.ReSharper.Psi.Resolve;
 using JetBrains.ReSharper.Psi.Tree;
 
@@ -26,6 +27,7 @@ sealed class FileReport
    public bool Incomplete => _failure != null || _inspectionFailures.Count > 0;
 
    public IEnumerable<DiagnosticEntry> Errors => _entries.Where(x => x.Severity == "error");
+   public IEnumerable<DiagnosticEntry> ErrorsAndCrefWarnings => _entries.Where(it => it.Severity == "error" || it.IsCref);
 
    public static FileReport Failure(string message) => new FileReport { _failure = message };
 
@@ -70,7 +72,7 @@ sealed class FileReport
    ///   Until 2026-12-11 each was an error at the start of its doc comment, which listed only the last of them: a check
    ///   of the changed files listed crefs of Cloyt's that its build resolves, as errors.
    /// </remarks>
-   public void AddUnresolvedInADocComment(IReference reference, string name)
+   public void AddUnresolvedInADocComment(IReference reference, string name, bool ambiguous)
    {
       var range = reference.GetDocumentRange();
       if(!range.IsValid())
@@ -90,9 +92,11 @@ sealed class FileReport
       var entry = new DiagnosticEntry
                   {
                      Severity = "warning",
-                     Message = $"Cannot resolve symbol '{name}' in a doc comment{knownMistake}",
+                     IsCref = reference is IDocCRefElement or IDocCRefParameterTypeName,
+                     Message = ambiguous ? $"Ambiguous cref '{name}'" : $"Cannot resolve symbol '{name}' in a doc comment{knownMistake}",
                      Line = line,
                      Column = column,
+                     Offset = range.TextRange.StartOffset,
                      Text = lineText.Trim()
                   };
       _unresolvedInAttributeValue[attributeValue] = entry;

@@ -5,6 +5,7 @@ namespace DotNetAnalysisAndRefactoringMcp.FileErrors;
 sealed class DiagnosticEntry
 {
    public string Severity;
+   public bool IsCref;
    public string Message;
    public int Line;
    public int Column;
