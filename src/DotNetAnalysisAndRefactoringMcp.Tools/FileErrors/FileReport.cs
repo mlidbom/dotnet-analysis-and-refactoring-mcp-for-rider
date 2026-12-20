@@ -178,6 +178,7 @@ sealed class FileReport
                 Message = message,
                 Line = line,
                 Column = column,
+                Offset = range.TextRange.StartOffset,
                 Text = PsiHelpers.TruncateSnippet(node.GetText(), 200)
              };
    }

@@ -756,9 +756,9 @@ replace a build. Warnings such as ignored tuple labels are outside its scope.
 
 `FileErrors.ErrorsOfEdit` listens for the first physical tree or document change on Rider's
 main thread. A Roslyn fix can edit the document directly. Commit the documents before reading
-the resulting trees, or the check still sees the old code. Compare errors by message and node
-text, counting repeats separately so line shifts alone don't count. An identical error removed
-in one place and introduced in another in the same file can cancel out. Report up to ten
+the resulting trees, or the check still sees the old code. Follow each error's offset through
+document changes. Where Rider replaces the range itself, compare by message and node text,
+counting repeats separately. Identical errors inside a replacement can cancel out. Report up to ten
 new errors by file, line and column. The one-second budget counts the checks before and after
 the edit together, checked between files and tree nodes. Each batch item has its own check.
 An interrupted check warns that results may be missing. Object answers keep warnings in
@@ -766,8 +766,8 @@ An interrupted check warns that results may be missing. Object answers keep warn
 `Refactoring.When_a_batch_leaves_an_unresolved_call`.
 
 On 2026-12-20 the sandbox ran `Refactoring.When_a_batch_renames_a_field_used_across_partial_files`.
-The 43 edits took 9,739.3 ms over two calls (42 and one retry). The `errorCheck` step inside
-`work` took 291.3 ms in total, 6.3 ms median, 7.4 ms at the 90th percentile and 15.1 ms maximum.
+The 43 edits took 10,085.4 ms over two calls (42 and one retry). The `errorCheck` step inside
+`work` took 342.1 ms in total, 7.2 ms median, 8.9 ms at the 90th percentile and 24.8 ms maximum.
 These are main-thread checks measured in the sandbox's `calls.jsonl`, rounded to 0.1 ms per item.
 
 ### Unresolved usages after a rename

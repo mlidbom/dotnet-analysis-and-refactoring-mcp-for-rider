@@ -12,6 +12,7 @@ public class When_an_edit_introduces_errors(TheSandboxWithTheFixtureSolution san
    [XF] public void the_fix_reports_that_it_was_applied() => JsonNode.Parse(_the.Answer)!["applied"]!.GetValue<bool>().Must().BeTrue();
    [XF] public void the_answer_warns_about_the_new_errors() => _the.Answer.Must().Contain("WARNING: Rider found new errors");
    [XF] public void it_locates_the_unresolved_call() => _the.Answer.Must().Contain("LonelyGauge.cs:5:").Contain("MissingCall");
+   [XF] public void it_distinguishes_an_identical_error_further_down() => _the.Answer.Must().NotContain("LonelyGauge.cs:8:");
    [XF] public void it_locates_the_illegal_access() => _the.Answer.Must().Contain("LonelyGauge.cs:6:").Contain("Cannot access symbol");
    [XF] public void it_leaves_out_the_existing_error_despite_the_line_shift() => _the.Answer.Must().NotContain("OldError");
    [XF] public void a_later_rename_does_not_repeat_the_errors() => _the.Rename.Must().NotContain("WARNING: Rider found new errors");
@@ -29,6 +30,7 @@ public class When_an_edit_introduces_errors(TheSandboxWithTheFixtureSolution san
          public class LonelyGauge : Gauge
          {
             void Existing() => OldError();
+            void Duplicate() => MissingCall();
          }
          """));
       try

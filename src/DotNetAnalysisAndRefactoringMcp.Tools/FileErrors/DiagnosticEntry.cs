@@ -8,6 +8,7 @@ sealed class DiagnosticEntry
    public string Message;
    public int Line;
    public int Column;
+   public int Offset;
    public string Text;
 
    /// <summary>Its line, <c>  6:17 error: Cannot resolve symbol 'DrawingStencil'</c>, and the code it is about under it.</summary>

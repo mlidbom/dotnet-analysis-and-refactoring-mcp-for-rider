@@ -22,6 +22,7 @@ namespace DotNetAnalysisAndRefactoringMcp.FileErrors;
 sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
 {
    const int Limit = 10;
+   readonly ISolution _solution = solution;
    readonly TimeSpan _budget = budget ?? TimeSpan.FromSeconds(1);
    readonly Stopwatch _time = new();
    readonly Dictionary<IDocument, Original> _originals = [];
@@ -35,16 +36,15 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
 
    public T During<T>(Func<T> edit)
    {
-      var files = solution.GetPsiServices().Files;
+      var files = _solution.GetPsiServices().Files;
       T result;
       using(var listening = new LifetimeDefinition())
       {
-         var transactions = solution.GetComponent<SolutionDocumentTransactionManager>();
-         solution.GetComponent<SolutionDocumentChangeEventsAggregator>().BeforeAnyDocumentChanged.Advise(listening.Lifetime, change =>
+         var transactions = _solution.GetComponent<SolutionDocumentTransactionManager>();
+         _solution.GetComponent<SolutionDocumentChangeEventsAggregator>().BeforeAnyDocumentChanged.Advise(listening.Lifetime, change =>
          {
             if(transactions.CurrentTransaction == null || _stopped) return;
-            _changed.Add(change.Document);
-            if(!_originals.ContainsKey(change.Document)) Before(change.Document.GetPsiSourceFile(solution));
+            BeforeDocumentChange(change);
          });
          files.BeforePhysicalPsiChanged += BeforeTreeChange;
          try { result = edit(); }
@@ -58,7 +58,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    void CheckChangedDocuments()
    {
       _time.Start();
-      solution.GetPsiServices().Files.CommitAllDocuments();
+      _solution.GetPsiServices().Files.CommitAllDocuments();
       foreach(var document in _changed)
       {
          if(Stop()) break;
@@ -69,6 +69,17 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    }
 
    void BeforeTreeChange(ITreeNode node) => Before(node.GetSourceFile());
+
+   void BeforeDocumentChange(DocumentChange change)
+   {
+      var document = change.Document;
+      _changed.Add(document);
+      if(!_originals.ContainsKey(document)) Before(document.GetPsiSourceFile(_solution));
+      if(!_originals.TryGetValue(document, out var before) || !before.HasErrors) return;
+      _time.Start();
+      before.Follow(change, Stop);
+      _time.Stop();
+   }
 
    void Before(IPsiSourceFile? file)
    {
@@ -89,7 +100,7 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
       var path = document.Moniker;
       _errors.Remove(path);
       if(!_originals.TryGetValue(document, out var before) || before.Text == document.GetText()) return;
-      if(document.GetPsiSourceFile(solution) is not {} file || before.Report.Incomplete) return;
+      if(document.GetPsiSourceFile(_solution) is not {} file || before.Incomplete) return;
       var after = SourceErrors.Inspect(file, Stop);
       _incomplete |= after.Incomplete;
       var lines = before.NewErrors(after).Select(it => $"{it.Line}:{it.Column} {it.Message}").Take(Limit + 1).ToList();
@@ -123,16 +134,32 @@ sealed class ErrorsOfEdit(ISolution solution, TimeSpan? budget)
    sealed class Original(string text, FileReport report)
    {
       public string Text { get; } = text;
-      public FileReport Report { get; } = report;
+      public bool Incomplete { get; } = report.Incomplete;
+      readonly List<DiagnosticEntry> _errors = [.. report.Errors];
+      public bool HasErrors => _errors.Count > 0;
 
-      /// <summary>An edit can shift lines and columns. Each original error accounts for one occurrence.</summary>
+      /// <summary>Follow an existing error through insertions, including a new, identical error above it.</summary>
+      public void Follow(DocumentChange change, Func<bool> stop)
+      {
+         foreach(var error in _errors)
+         {
+            if(stop()) return;
+            if(error.Offset < change.StartOffset) continue;
+            if(error.Offset < change.StartOffset + change.OldLength) error.Offset = -1;
+            else error.Offset += change.NewLength - change.OldLength;
+         }
+      }
+
+      /// <summary>For overwritten ranges, only the original diagnostic and text survive for comparison.</summary>
       public IEnumerable<DiagnosticEntry> NewErrors(FileReport after)
       {
-         var existing = Report.Errors.GroupBy(it => (it.Message, it.Text)).ToDictionary(it => it.Key, it => it.Count());
+         HashSet<(int, string)> tracked = [.. _errors.Where(it => it.Offset >= 0).Select(it => (it.Offset, it.Message))];
+         var replaced = _errors.Where(it => it.Offset < 0).GroupBy(it => (it.Message, it.Text)).ToDictionary(it => it.Key, it => it.Count());
          foreach(var error in after.Errors)
          {
+            if(tracked.Remove((error.Offset, error.Message))) continue;
             var key = (error.Message, error.Text);
-            if(existing.TryGetValue(key, out var count) && count > 0) existing[key] = count - 1;
+            if(replaced.TryGetValue(key, out var count) && count > 0) replaced[key] = count - 1;
             else yield return error;
          }
       }
