@@ -59,8 +59,8 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original)
    }
 
    /// <summary>
-   ///   Captures the range while the edit still owns the main thread. The disk sync can replace the entire PSI tree
-   ///   before the next edit, and a dry run can roll back the temporary ranges along with its text.
+   ///   Captures the range inside the edit's transaction, before commit can invalidate the marker.
+   ///   The next edit recreates it only if the whole document still matches.
    /// </summary>
    public void RememberEditedRange()
    {

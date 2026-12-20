@@ -1,5 +1,4 @@
 #nullable enable
-using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using Newtonsoft.Json.Linq;
 
@@ -12,10 +11,6 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 abstract class SiteTracker(RenameSite site) : ITargetTracker
 {
    public RenameSite Site { get; } = site;
-
-   public void BeforeEdit(ISolution solution) => Site.TrackInCurrentDocument(solution);
-   public void AfterEdit() => Site.RememberEditedRange();
-   public void Follow(RenamedFile file) => Site.Follow(file);
 
    public abstract IDeclaredElement? Current();
 

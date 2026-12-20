@@ -85,6 +85,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- A `rename_symbol` batch keeps later targets in a file when ReSharper commits many edits as a single
+  replacement. Renaming a widely used field could previously leave every later item in that file unavailable.
+
 - `rename_symbol` allows two sibling C# lambdas in one expression to use the same parameter sname.
   A duplicate within one lambda still refuses the rename.
 

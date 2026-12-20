@@ -1,5 +1,4 @@
 #nullable enable
-using JetBrains.ProjectModel;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.Pointers;
 using Newtonsoft.Json.Linq;
@@ -23,15 +22,6 @@ sealed class ElementPointerTracker(IDeclaredElement element, JToken? kind) : ITa
    readonly JToken? _kind = kind;
 
    public RenameSite? Site => null;
-
-   /// <summary>Nothing: the pointer has no place in source to track.</summary>
-   public void BeforeEdit(ISolution solution) {}
-
-   /// <summary>Nothing: the pointer has no place in source to track.</summary>
-   public void AfterEdit() {}
-
-   /// <summary>Nothing: the pointer has no place in source to track.</summary>
-   public void Follow(RenamedFile file) {}
 
    public IDeclaredElement? Current() => _pointer.FindDeclaredElement();
 
