@@ -83,15 +83,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
       var start = _starting.GetOrAdd(registration, _ => new PendingWorktree(solution, clock, (pending, cancel) => Start(registration, pending, cancel)));
       // Another call may have begun opening another solution since.
       if(!RegisteredWorktree.SamePath(start.Solution, solution)) throw new OpenOrOpeningSolution(start.Solution, Opening: true).RefusalOf(solution);
-      var ready = start.Ready;
-      ManagedWorktree opened;
-      try { opened = await deadline.Awaited(ready, wait).caf(); }
-      catch(TimeoutException) when(!ready.IsCompleted)
-      {
-         throw new InvalidOperationException($"'{start.Solution}' is still opening, which takes about a minute from a cold start: {start.WarmUp}. Only the warm-up continues: retry the tool call in half a minute.");
-      }
-      if(Registration(registration.Root) != registration) throw new InvalidOperationException("The worktree changed during startup.");
-      return opened.TryUse() ?? throw new InvalidOperationException("This worktree is closing.");
+      return await start.AcquireLease(settings.Trusted, deadline, wait).caf();
    }
 
    async Task<ManagedWorktree> Start(RegisteredWorktree registration, PendingWorktree pending, CancellationToken stop)
@@ -117,6 +109,7 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
             warmUp.WaitsFor("the primary that handed this one the port to close its projects and stop its private Rider");
             await predecessor.Stopped(cancel).caf();
          }
+         RejectIfAllInUse(registration);
          await _changes.WaitAsync(cancel).caf();
          try
          {
@@ -132,9 +125,11 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
                if(existing != null) await Close(existing, existing.Registration != registration, opening).caf();
                await RequireNoOrdinaryRider(registration, opening).caf();
                await basePort.Held(warmUp.WaitsFor, opening).caf();
+               await MakeRoom(pending, opening).caf();
+               if(basePort.GetBackendPortError() is { } error) throw NoCapacity(error, _open.Values);
                warmUp.WaitsFor("Rider to open the solution");
                opening.ThrowIfCancellationRequested();
-               opened = new ManagedWorktree(registration, solution, clock);
+               opened = new ManagedWorktree(registration, pending, clock);
                journal.Opening(registration, solution);
                _open[registration.Root] = opened;
                opened.ServedBy(await host.OpenAsync(registration, solution, warmUp.WaitsFor, opening).caf());
@@ -177,6 +172,51 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
          throw;
       }
    }
+
+   /// <summary>When the last slot is still opening, reject a new worktree without queuing behind that open.</summary>
+   void RejectIfAllInUse(RegisteredWorktree registration)
+   {
+      var occupied = _open.Values;
+      if(occupied.Count >= settings.MaxPrivateWorktrees &&
+         !occupied.Any(it => RegisteredWorktree.SamePath(it.Registration.Root, registration.Root) || it.CanMakeRoom))
+         throw WorktreeLimitReached(occupied);
+   }
+
+   /// <summary>
+   ///   Recheck under the same lock as the open. Each admitted worktree counts from before
+   ///   <see cref="IPrivateRider.OpenAsync"/> until its close succeeds, including while indexing.
+   /// </summary>
+   async Task MakeRoom(PendingWorktree pending, CancellationToken cancel)
+   {
+      var occupied = _open.Values;
+      if(occupied.Count < settings.MaxPrivateWorktrees) return;
+      foreach(var worktree in occupied.Where(it => it.CanMakeRoom).OrderByDescending(it => it.IdleFor))
+      {
+         var discard = Registration(worktree.Registration.Root) != worktree.Registration;
+         cancel.ThrowIfCancellationRequested();
+         if(!worktree.TryBeginIdleClose()) continue;
+         pending.WarmUp.WaitsFor($"Rider to close {worktree.SolutionPath} to make room");
+         log.LogInformation("Closing {Solution}, idle for {Seconds:0.0} seconds, to open {Requested}. The private Rider reached its limit of {Limit} worktrees.",
+                            worktree.SolutionPath, worktree.IdleFor.TotalSeconds, pending.Solution, settings.MaxPrivateWorktrees);
+         await FinishClose(worktree, discard, cancel).caf();
+         return;
+      }
+      throw WorktreeLimitReached(occupied);
+   }
+
+   InvalidOperationException WorktreeLimitReached(ICollection<ManagedWorktree> occupied)
+   {
+      var limit = settings.MaxPrivateWorktrees;
+      var worktrees = limit == 1 ? "worktree" : "worktrees";
+      var reason = occupied.Any(it => it.LastCloseFailure != null) ? "cleanup is pending after a failed close"
+                 : limit == 1 ? "it is in use" : "all are in use";
+      return NoCapacity($"The private Rider serves at most {limit} {worktrees} at a time and {reason}.", occupied);
+   }
+
+   static InvalidOperationException NoCapacity(string reason, ICollection<ManagedWorktree> occupied) =>
+      new(occupied.Count == 0 ? $"{reason} Retry in a minute."
+         : $"{reason} Retry in a minute or use close_worktree on a worktree you own.\n" +
+           string.Join('\n', occupied.Select(it => it.SolutionPath).Order(StringComparer.OrdinalIgnoreCase)));
 
    /// <summary>
    ///   The result of <paramref name="step"/>, a step of a warm-up, which is given up with a <see cref="TimeoutException"/>
@@ -298,9 +338,14 @@ sealed class ManagedWorktrees(PrimarySettings settings, IPrivateRider host, Priv
    ///   original open instance"). Until 2026-12-11 such a close was retried, saving, every few seconds: for six hours for
    ///   a ClaudeTooling worktree whose branch renamed its solution, until the worktree was removed.
    /// </remarks>
-   async Task Close(ManagedWorktree worktree, bool discard, CancellationToken cancel)
+   Task Close(ManagedWorktree worktree, bool discard, CancellationToken cancel)
    {
       worktree.BeginClose();
+      return FinishClose(worktree, discard, cancel);
+   }
+
+   async Task FinishClose(ManagedWorktree worktree, bool discard, CancellationToken cancel)
+   {
       var started = clock.GetTimestamp();
       try
       {

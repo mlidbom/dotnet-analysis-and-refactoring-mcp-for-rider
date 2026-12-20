@@ -55,25 +55,57 @@ sealed class PrivateRiderBasePort(SharedRiderSettings settings, ILogger<PrivateR
       {
          while(_listener == null)
          {
-            var listener = new HttpListener();
-            listener.Prefixes.Add($"http://127.0.0.1:{Number}/");
-            try
+            _listener = TryListen(Number);
+            if(_listener != null)
             {
-               listener.Start();
-               _listener = listener;
-               _ = Answering(listener);
+               _ = Answering(_listener);
                log.LogInformation("Holding the private Rider's base port {Port} as its backends' cluster primary.", Number);
             }
-            // 183: another http.sys registration, as a backend's server has; 32: a socket of another process.
-            catch(HttpListenerException taken) when(taken.ErrorCode is 183 or 32)
+            else
             {
-               listener.Close();
                whileTaken($"the private Rider's base port {Number}, which another process holds, to be free");
                await Task.Delay(BetweenTries, cancel).caf();
             }
          }
       }
       finally { _taking.Release(); }
+   }
+
+   /// <summary>
+   ///   Returns null if a backend can register its HTTP prefix. A socket bound without listening is absent
+   ///   from the TCP listener table, and another HTTP prefix can share a port. Each probe releases the prefix.
+   /// </summary>
+   public string? GetBackendPortError()
+   {
+      var last = Number + RiderBackendCluster.BackendPortCount;
+      for(var port = Number + 1; port <= last; port++)
+      {
+         using var probe = TryListen(port);
+         if(probe != null) return null;
+      }
+      return $"All private Rider backend ports ({Number + 1}-{last}) are in use.";
+   }
+
+   static HttpListener? TryListen(int port)
+   {
+      var listener = new HttpListener();
+      try
+      {
+         listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+         listener.Start();
+         return listener;
+      }
+      // Another HTTP registration (183) or a socket of another process (32).
+      catch(HttpListenerException taken) when(taken.ErrorCode is 183 or 32)
+      {
+         listener.Close();
+         return null;
+      }
+      catch
+      {
+         listener.Close();
+         throw;
+      }
    }
 
    /// <summary>Answers each request on the port, until the primary ends and closes it.</summary>

@@ -1,4 +1,5 @@
 using Compze.Threading.Tasks;
+using Royder.Primary.Transport;
 
 namespace Royder.Primary.Worktrees;
 
@@ -10,6 +11,7 @@ sealed class PendingWorktree
    readonly CancellationTokenSource _closed = new();
    readonly Lazy<Task<ManagedWorktree>> _ready;
    bool _closedItsProject;
+   int _waitingCalls;
 
    public string Solution { get; }
 
@@ -26,7 +28,29 @@ sealed class PendingWorktree
       _ready = new(() => start(this, _closed.Token));
    }
 
-   public Task<ManagedWorktree> Ready => _ready.Value;
+   Task<ManagedWorktree> Ready => _ready.Value;
+
+   /// <summary>A newly ready worktree is still in use until its waiting callers have taken their leases.</summary>
+   public bool HasWaitingCalls => Volatile.Read(ref _waitingCalls) != 0;
+
+   public async Task<ManagedWorktree.Lease> AcquireLease(TrustedRepositories trusted, AnswerDeadline deadline, CancellationToken wait)
+   {
+      Interlocked.Increment(ref _waitingCalls);
+      try
+      {
+         var ready = Ready;
+         ManagedWorktree opened;
+         try { opened = await deadline.Awaited(ready, wait).caf(); }
+         catch(TimeoutException) when(!ready.IsCompleted)
+         {
+            throw new InvalidOperationException($"'{Solution}' is still opening, which takes about a minute from a cold start: {WarmUp}. Only the warm-up continues: retry the tool call in half a minute.");
+         }
+         if(RegisteredWorktree.Find(opened.Registration.Root, trusted) != opened.Registration)
+            throw new InvalidOperationException("The worktree changed during startup.");
+         return opened.TryUse() ?? throw new InvalidOperationException("This worktree is closing.");
+      }
+      finally { Interlocked.Decrement(ref _waitingCalls); }
+   }
 
    /// <summary>
    ///   Waits for this warm-up and its cleanup, including closing its project and updating the journal after

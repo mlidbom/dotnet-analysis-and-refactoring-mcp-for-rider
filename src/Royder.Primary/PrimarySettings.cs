@@ -26,6 +26,8 @@ sealed class PrimarySettings
    ///   The open Rider takes about 3.8 GB for one small solution.
    /// </remarks>
    public int IdleSeconds { get; init; } = 1800;
+   /// <summary>The maximum number of worktrees open or opening in the private Rider, including those still indexing.</summary>
+   public int MaxPrivateWorktrees { get; init; } = RiderBackendCluster.BackendPortCount;
    /// <summary>How long the primary takes at most to answer a tool call: see <see cref="Transport.AnswerDeadline"/>.</summary>
    public int AnswerWithinSeconds { get; init; } = 55;
    /// <summary>The repositories it may open, read from the settings file at each use: see <see cref="TrustedRepositories"/>.</summary>
@@ -37,13 +39,15 @@ sealed class PrimarySettings
    {
       var settings = JsonSerializer.Deserialize<PrimarySettings>(File.ReadAllText(path), HowTheSettingsFileIsRead)
          ?? throw new InvalidDataException("Missing primary settings.");
-      var ports = Enumerable.Range(settings.Rider.BackendMcpPort, 10).Append(settings.Rider.RemoteDevPort).Append(settings.Port);
-      if(settings.DesktopPort is { } desktop) ports = ports.Concat(Enumerable.Range(desktop, 10));
+      var ports = Enumerable.Range(settings.Rider.BackendMcpPort, RiderBackendCluster.PortsOfTheCluster).Append(settings.Rider.RemoteDevPort).Append(settings.Port);
+      if(settings.DesktopPort is { } desktop) ports = ports.Concat(Enumerable.Range(desktop, RiderBackendCluster.PortsOfTheCluster));
       var all = ports.ToArray();
       if(all.Any(it => it is < 1 or > 65535) || all.Distinct().Count() != all.Length)
          throw new InvalidDataException("Choose separate primary, desktop, remote-development and backend ports, including each backend's ten-port range.");
       if(settings.IdleSeconds < 1 || settings.AnswerWithinSeconds < 1)
          throw new InvalidDataException("The idle time and the time to answer within must be positive.");
+      if(settings.MaxPrivateWorktrees is < 1 or > RiderBackendCluster.BackendPortCount)
+         throw new InvalidDataException($"maxPrivateWorktrees must be between 1 and {RiderBackendCluster.BackendPortCount}.");
       foreach(var location in new[] { settings.Rider.ProfileDirectory, settings.Rider.RiderHome, settings.Rider.AssetsDirectory, settings.CatalogFile }
                  .Concat(settings.Rider.ToolsFolder is { } toolsFolder ? [toolsFolder] : []))
          if(!Path.IsPathFullyQualified(location)) throw new InvalidDataException($"Expected an absolute installation path: {location}");

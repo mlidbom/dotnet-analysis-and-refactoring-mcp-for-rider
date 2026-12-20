@@ -37,7 +37,10 @@ internal sealed class RiderBackendCluster(HttpClient http, RiderGeneration gener
    }
 
    /// <summary>How many ports the cluster's servers take, from its base port on: as many as a backend tries when binding.</summary>
-   const int PortsOfTheCluster = 10;
+   public const int PortsOfTheCluster = 10;
+
+   /// <summary>The primary holds the base port. Each remaining port serves one private worktree.</summary>
+   public const int BackendPortCount = PortsOfTheCluster - 1;
 
    /// <summary>
    ///   The backends of the private Rider that serve a solution, each by its own word: the server on one of the

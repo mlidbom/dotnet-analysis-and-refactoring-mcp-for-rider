@@ -19,6 +19,8 @@ public class Reading_settings_that_name_only_what_they_must : ASettingsFile
 
    [XF] public void an_unused_managed_project_closes_after_30_minutes() => _settings.IdleSeconds.Must().Be(30 * 60);
 
+   [XF] public void the_private_Rider_serves_at_most_nine_worktrees() => _settings.MaxPrivateWorktrees.Must().Be(9);
+
    [XF] public void a_tool_call_is_answered_within_55_seconds() => _settings.AnswerWithinSeconds.Must().Be(55);
 
    [XF] public void the_private_Rider_s_heap_is_2048_MiB() => _settings.Rider.HeapMiB.Must().Be(2048);

@@ -9,7 +9,7 @@ namespace Royder.Primary.Worktrees;
 ///   One incarnation of a hosted worktree: its solution open in the private Rider, and the backend that serves it there.
 ///   Its calls hold leases until Rider has finished answering.
 /// </summary>
-sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPath, TimeProvider clock)
+sealed class ManagedWorktree(RegisteredWorktree registration, PendingWorktree opening, TimeProvider clock)
 {
    /// <summary>
    ///   How long a call whose answer Royder lost may still run in Rider's backend: the tools answer every call within 120
@@ -22,7 +22,7 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
 
    readonly IThreadShared<Activity> _activity = IThreadShared.New(new Activity(clock.GetTimestamp()));
    public RegisteredWorktree Registration { get; } = registration;
-   public string SolutionPath { get; } = solutionPath;
+   public string SolutionPath { get; } = opening.Solution;
 
    /// <summary>Rider's backend for its solution, the Royder server at the backend's own port: null until Rider has opened it.</summary>
    public RiderEndpoint? Backend => _activity.Locked(it => it.Backend);
@@ -102,6 +102,12 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
    /// <summary>Whether it can be closed now: no call holds it, and none whose answer Royder lost may still run in Rider.</summary>
    public bool Idle => _activity.Locked(it => it.WhyItCannotClose(clock.GetUtcNow()) == null);
 
+   /// <summary>Warm-ups, failed closes pending cleanup and calls still taking their first leases cannot make room.</summary>
+   public bool CanMakeRoom => _activity.Locked(CanCloseForCapacity);
+
+   bool CanCloseForCapacity(Activity activity) =>
+      activity.Ready && !opening.HasWaitingCalls && activity.WhyItCannotClose(clock.GetUtcNow()) == null;
+
    public void MarkReady()
    {
       var written = SolutionFileWritten();
@@ -117,18 +123,19 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
    DateTime? SolutionFileWritten() => File.Exists(SolutionPath) ? File.GetLastWriteTimeUtc(SolutionPath) : null;
 
    /// <summary>Begins its close, taking it out of use; throws, saying why, while it can't be closed (<see cref="Idle"/>).</summary>
-   public void BeginClose()
+   public void BeginClose() => _activity.Locked(it =>
    {
-      var why = _activity.Locked(it =>
-      {
-         var cannot = it.WhyItCannotClose(clock.GetUtcNow());
-         if(cannot != null) return cannot;
-         it.Ready = false;
-         it.Closing = true;
-         return null;
-      });
-      if(why != null) throw new InvalidOperationException($"'{SolutionPath}' {why}.");
-   }
+      if(it.WhyItCannotClose(clock.GetUtcNow()) is { } why) throw new InvalidOperationException($"'{SolutionPath}' {why}.");
+      it.BeginClose();
+   });
+
+   /// <summary>A call may have taken a lease since the idle worktrees were ranked. Skip this one if it did.</summary>
+   public bool TryBeginIdleClose() => _activity.Locked(it =>
+   {
+      if(!CanCloseForCapacity(it)) return false;
+      it.BeginClose();
+      return true;
+   });
 
    /// <summary>When maintenance should try again. An explicit close can always retry immediately.</summary>
    public CloseFailure? LastCloseFailure => _activity.Locked(it => it.LastCloseFailure);
@@ -179,6 +186,12 @@ sealed class ManagedWorktree(RegisteredWorktree registration, string solutionPat
 
       /// <summary>Of the calls whose answers Royder lost, the one that may run in Rider the longest.</summary>
       public LostCall? Lost;
+
+      public void BeginClose()
+      {
+         Ready = false;
+         Closing = true;
+      }
 
       /// <summary>Why it can't be closed <paramref name="now"/>, said as what follows its solution's path: null when it can.</summary>
       public string? WhyItCannotClose(DateTimeOffset now) =>
