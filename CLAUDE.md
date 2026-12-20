@@ -961,8 +961,10 @@ The sandbox specifications, `sandbox install`, `sandbox run` and a first `sandbo
 Installation, opening the solution and the run itself stay inside it. `everyday deploy` needs no sandbox turn.
 The development tools share Gradle's frontend jar across checkouts under `Royder/frontend` in the aigents' shared
 temporary folder (`CLOYT_AIGENTS_TEMP`, otherwise the process's temporary folder). `Plugin.FrontendBuild` checks the
-Rider build, Gradle inputs, Kotlin sources, resources and `CHANGELOG.md` before reuse. A cold `composedJar` alone
-took 156.8 s on 2026-12-20. A second checkout with the same inputs reused the jar in under 2 ms.
+Rider build, Gradle inputs, Kotlin sources and resources before reuse. A cold `composedJar` alone took 156.8 s on
+2026-12-20. A second checkout with the same inputs reused the jar in under 2 ms. `CHANGELOG.md` isn't among them,
+though Gradle renders the change notes from it: every branch adds an Unreleased entry, which cost a 249 s build, and a
+development jar's notes matter to nothing. A shared jar can carry another checkout's notes.
 
 `cd rider-plugin && ./gradlew buildPlugin` builds the plugin zip, .NET part included. On Magnus's machine, use the
 development tools to install and deploy (see `.claude/rules/02-universal-local/developing-the-plugin.md`): they test

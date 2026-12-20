@@ -6,8 +6,9 @@ using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 
 /// <summary>
-///   Worktrees with identical frontend inputs share the jar Gradle composed. The jar includes change notes
-///   even though <see cref="FrontendJar.IdentityOf"/> ignores them when deciding whether Rider needs a restart.
+///   Worktrees with identical frontend inputs share the jar Gradle composed. A shared jar can carry another
+///   checkout's change notes, which <see cref="FrontendJar.IdentityOf"/> ignores when deciding whether Rider
+///   needs a restart, and which only a release build, from <c>rider-plugin</c>'s Gradle, renders for publishing.
 /// </summary>
 sealed class FrontendBuild(string repository, RiderInstallation rider)
 {
@@ -74,11 +75,12 @@ sealed class FrontendBuild(string repository, RiderInstallation rider)
       return Convert.ToHexStringLower(hash.GetHashAndReset());
    }
 
+   /// <summary>
+   ///   What the jar is built from. Not <c>CHANGELOG.md</c>, whose change notes only a release needs: a new entry under
+   ///   Unreleased alone cost a 249 s plugin build on 2026-12-20, and every branch adds one.
+   /// </summary>
    IEnumerable<string> Sources() =>
    [
-      //performance: A change to Unreleased alone cost a 249 s plugin build on 2026-12-20. Give development
-      //   jars fixed change notes in build.gradle.kts so FrontendBuild.Inputs can omit CHANGELOG.md.
-      Path.Combine(_repository, "CHANGELOG.md"),
       .. Directory.EnumerateFiles(_plugin),
       .. Directory.EnumerateFiles(Path.Combine(_plugin, "gradle"), "*", SearchOption.AllDirectories),
       .. Directory.EnumerateFiles(Path.Combine(_plugin, "src"), "*", SearchOption.AllDirectories)
