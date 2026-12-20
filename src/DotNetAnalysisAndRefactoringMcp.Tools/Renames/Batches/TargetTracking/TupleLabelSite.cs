@@ -9,6 +9,10 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames.Batches.TargetTracking;
 ///   in the same declaration before the transaction commits and the tree can be reparsed.</summary>
 sealed class TupleLabelSite(IDeclaration owner, int ordinal, string label)
 {
+   readonly IDeclaration _owner = owner;
+   readonly int _ordinal = ordinal;
+   readonly string _label = label;
+
    public static TupleLabelSite? At(ITreeNode? token)
    {
       if(token?.Parent is not ITupleTypeComponent { ExplicitName: {} name } component ||
@@ -24,10 +28,10 @@ sealed class TupleLabelSite(IDeclaration owner, int ordinal, string label)
 
    public TextRange? AfterTypeReplacement()
    {
-      if(!owner.IsValid()) return null;
+      if(!_owner.IsValid()) return null;
       var index = 0;
-      foreach(var component in owner.Descendants().OfType<ITupleTypeComponent>())
-         if(index++ == ordinal) return component.ExplicitName == label ? component.NameIdentifier?.GetDocumentRange().TextRange : null;
+      foreach(var component in _owner.Descendants().OfType<ITupleTypeComponent>())
+         if(index++ == _ordinal) return component.ExplicitName == _label ? component.NameIdentifier?.GetDocumentRange().TextRange : null;
       return null;
    }
 }

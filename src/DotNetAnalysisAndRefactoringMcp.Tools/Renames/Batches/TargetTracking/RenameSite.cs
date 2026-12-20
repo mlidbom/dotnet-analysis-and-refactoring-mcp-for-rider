@@ -17,6 +17,7 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original, bool tupl
 {
    public string File { get; private set; } = source.GetLocation().FullPath;
    public IPsiSourceFile Source { get; private set; } = source;
+   readonly bool _tupleElement = tupleElement;
    IDocument _document = original.Document;
    string _text = original.Document.GetText();
    TextRange _range = original.TextRange;
@@ -57,7 +58,7 @@ sealed class RenameSite(IPsiSourceFile source, DocumentRange original, bool tupl
       Source = current;
       _document = current.Document;
       _marker = _range.CreateRangeMarker(_document);
-      if(tupleElement) _label = TupleLabelSite.At(PsiHelpers.NodeAt(current, _range.StartOffset));
+      if(_tupleElement) _label = TupleLabelSite.At(PsiHelpers.NodeAt(current, _range.StartOffset));
    }
 
    /// <summary>

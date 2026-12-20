@@ -22,7 +22,12 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 /// </summary>
 sealed class ProjectedTuple(ITupleComponent literal, INamedTupleComponent component, string newName, IReferenceExpression? use)
 {
-   public bool StartsAtAUse => use != null;
+   readonly ITupleComponent _literal = literal;
+   readonly INamedTupleComponent _component = component;
+   readonly string _newName = newName;
+   readonly IReferenceExpression? _use = use;
+
+   public bool StartsAtAUse => _use != null;
 
    public static ProjectedTuple? At(IReference reference, string newName)
    {
@@ -99,23 +104,24 @@ sealed class ProjectedTuple(ITupleComponent literal, INamedTupleComponent compon
 
    public bool RenameAtLiteral(IRefactoringDriver driver, IProgressIndicator progress)
    {
-      var scope = CSharpChangeScopeHelper.GetContainingMemberDeclarationOrTopLevelCodeOrFile(literal);
-      var context = new RenameTupleComponentContext(literal.GetPsiServices(), component, component.WithNewName(newName), driver);
+      var scope = CSharpChangeScopeHelper.GetContainingMemberDeclarationOrTopLevelCodeOrFile(_literal)
+               ?? throw new InvalidOperationException("The selected tuple has no source scope.");
+      var context = new RenameTupleComponentContext(_literal.GetPsiServices(), _component, _component.WithNewName(_newName), driver);
       context.ApplyChangesAndFixBrokenUsages(scope, [RenameLabel], progress);
       context.PostActions.ExecuteAll();
-      if(use?.Reference.Resolve().DeclaredElement is not INamedTupleComponent renamed || renamed.ShortName != newName || renamed.Index != component.Index)
+      if(_use?.Reference.Resolve().DeclaredElement is not INamedTupleComponent renamed || renamed.ShortName != _newName || renamed.Index != _component.Index)
          throw new InvalidOperationException("The selected tuple usage did not follow its literal.");
       return true;
    }
 
    public void FollowReturnType()
    {
-      if(literal.IsValid() && literal.ExplicitComponentName == component.ShortName) RenameLabel();
+      if(_literal.IsValid() && _literal.ExplicitComponentName == _component.ShortName) RenameLabel();
    }
 
    void RenameLabel()
    {
       using var writing = WriteLockCookie.Create();
-      literal.SetComponentName(newName);
+      _literal.SetComponentName(_newName);
    }
 }
