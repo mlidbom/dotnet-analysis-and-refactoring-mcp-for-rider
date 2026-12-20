@@ -20,6 +20,12 @@
     <Compile Include="..\Shared\SecondStamp.cs" Link="SecondStamp.cs" Condition="Exists('..\Shared\SecondStamp.cs')" />
   </ItemGroup>
 
+  <!-- Only Shapes.Web compiles the examples, as only Compze's website compiles its documentation examples. -->
+  <ItemGroup>
+    <Compile Remove="Examples\**\*.cs" />
+    <None Include="Examples\**\*.cs" />
+  </ItemGroup>
+
   <!-- Built from tests/DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator, and put here in each copy of the solution. -->
   <ItemGroup>
     <Analyzer Include="..\Analyzers\DotNetAnalysisAndRefactoringMcp.FixtureSourceGenerator.dll" />

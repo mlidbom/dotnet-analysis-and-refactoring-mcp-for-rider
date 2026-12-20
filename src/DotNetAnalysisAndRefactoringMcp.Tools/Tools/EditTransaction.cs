@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DotNetAnalysisAndRefactoringMcp.Disk;
 using JetBrains.DocumentManagers.Transactions;
 using JetBrains.DocumentModel;
 using JetBrains.DocumentModel.Transactions;
@@ -95,6 +96,7 @@ sealed class EditTransaction : IDisposable
          _changedBeforeTheRollback = ChangedFiles;
          _cookie.Rollback();
       }
+      else DocumentsOfOneFile.Align(_psiServices.Solution, RollbackChanges.Keys);
 
       _cookie.Dispose();
       if(_changedBeforeTheRollback is { } rolledBack) RebuildTheTreesOf(rolledBack);
