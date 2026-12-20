@@ -102,6 +102,20 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A rename that hides an inherited protected member gets casts the compiler rejects** (2026-12-20, from
+  rename-endpoints-aigents-pass-2, Cloyt). In `When_an_aigent_is_managed_through_the_typermedia_api.cs`, renaming
+  `When_an_aigent_is_managed_through_the_typermedia_api.AigentsListed` to `ListAigents` hid the protected
+  `TypermediaApiSpecification.ListAigents`. ReSharper kept the calls to the base member bound by writing
+  `((TypermediaApiSpecification)this).ListAigents()` twice. That is CS1540: a protected member can't be reached through
+  a qualifier of the base type. `base.ListAigents()` would compile. Renaming back left the casts. To do: such a rename
+  is a conflict to report, and if it's applied, the qualifier for a protected member is `base`. More generally, an
+  edit that leaves new errors in the files it changed should say so, as `UsagesLeftBehind` does for the old name.
+- **Keeping an inferred tuple element's name can write a label the target type ignores** (2026-12-20, same reporter).
+  At `When_listing_the_aigents.cs:35`, `ImplicitlyNamedTupleElements` wrote out the old inferred name in tuple literals
+  of an array whose element type names them otherwise, giving CS8123, "The tuple element name is ignored because a
+  different name or no name is specified by the target type". To do: write out a name only where the tuple's own type
+  takes it, not where a target type, as an array's element type, decides the names.
+
 - **Fixed 2026-12-18. Reads kept reloading every sproj after a shared props change.** In the `adopt-loynks-0-3` worktree,
   Rider's file tracker requested a reload of 125 sprojs at 08:38:35, when it saw `src/Directory.Packages.props`
   change. Rider finished that load at 08:38:41 and a second load of 125 at 08:38:50. At 08:39:19 Royder
