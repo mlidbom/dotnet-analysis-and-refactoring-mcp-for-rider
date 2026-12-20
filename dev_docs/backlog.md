@@ -102,6 +102,11 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
 
 ## Known bugs
 
+- **A rename that makes an untouched cref ambiguous doesn't warn.** The edit check compares cref warnings only in the
+  files the edit changes. Renaming `Hang` to `Display`, where `Display(PrintFrame)` exists, left a
+  `<see cref="PrintExtensions.Display"/>` in a file the rename didn't change ambiguous (CS0419) with no WARNING: the
+  sandbox, 2026-12-20, while fixing `Renames.MethodCrefs`. A method renamed into an existing overload group could also
+  check the crefs to the new sname by the word index, as `Renames.OldName` does for the old one.
 - **A null `line` or `column` crashes instead of saying so.** On 2026-12-20 a `rename_symbol` call with `filePath`
   and null `line` and `column` answered "ReSharper failed on rename_symbol: InvalidCastException: Null object cannot be
   converted to a value type." It should say which argument is missing, as a missing `filePath` does. Check the other
