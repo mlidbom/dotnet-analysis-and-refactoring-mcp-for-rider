@@ -47,7 +47,7 @@ sealed class CaretTracker : SiteTracker
       var source = Site.Source;
       using var context = CompilationContexts.For(source);
       var node = PsiHelpers.NodeAt(source, range.TextRange.StartOffset);
-      return node != null && PsiHelpers.GetDeclaredElement(node) is {} named && named.GetElementType() == _kind ? named : null;
+      return node != null && RenameRequest.TargetAt(node) is {} named && named.GetElementType() == _kind ? named : null;
    }
 
    void MoveTheCaret(DocumentRange range)

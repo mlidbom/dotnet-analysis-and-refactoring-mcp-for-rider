@@ -89,6 +89,14 @@ plugin is a fork of.
 
 ### Fixed
 
+- `inspect_code` checks for fresh results after a reload, including changes to access rights
+  in an unchanged caller. It falls back to local inspections when solution-wide analysis
+  hasn't caught up and lists files to check with `get_diagnostics` if time runs out.
+
+- `rename_symbol` renames an anonymous type property from its declaration or a read,
+  including LINQ projections and multiple creations of the same anonymous type.
+  At `Name` in `new { x.Name }`, renaming to `Title` gives `new { Title = x.Name }`.
+
 - `rename_symbol` follows tuple labels through LINQ projections, keeps `var` in inferred lists
   and tracks sibling tuple elements in a batch when Rider replaces the return type. A rename
   that changes no source file no longer reports success.

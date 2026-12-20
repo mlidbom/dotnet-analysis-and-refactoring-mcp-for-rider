@@ -13,7 +13,6 @@ using JetBrains.Application.Threading.Tasks;
 using JetBrains.DocumentModel;
 using JetBrains.Lifetimes;
 using JetBrains.ProjectModel;
-using JetBrains.ReSharper.Daemon;
 using JetBrains.ReSharper.Daemon.SolutionAnalysis;
 using JetBrains.ReSharper.Feature.Services.Daemon;
 using JetBrains.ReSharper.Psi;
@@ -32,12 +31,11 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///     terminates the lifetime it is given when it's done. It's started on the main thread, as Rider's action starts it.
 ///   </para>
 ///   <para>
-///     With solution-wide analysis on and complete, <see cref="CollectInspectionResults.RunGlobalInspections"/> takes
-///     what that analysis found, and runs the global usage inspections (UnusedMember.Global and the like) besides. Its
-///     task executor runs on the caller's thread, and with the analysis complete it only reads its results. Otherwise
-///     <see cref="CollectInspectionResults.RunLocalInspections"/> runs the file daemon on every file, and so it does when
-///     Rider's caches of the solution are corrupted (<see cref="CorruptedCaches"/>): the analysis's results for files
-///     that use a declaration that changed then stay as they were.
+///     With current results for every requested file, <see cref="CollectInspectionResults.RunGlobalInspections"/> takes
+///     saved issues and runs global usage inspections such as <c>UnusedMember.Global</c>.
+///     <see cref="SolutionInspection"/> requests fresh results after a reload. Without them, or when
+///     <see cref="CorruptedCaches"/> reports corruption, <see cref="CollectInspectionResults.RunLocalInspections"/>
+///     runs the file daemon on every requested file.
 ///   </para>
 ///   <para>
 ///     Measured on Deskmancer, 1,749 files, in the sandbox (2026-11-15): 5.5 s with solution-wide analysis complete,
@@ -70,8 +68,9 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
       "Filter with minSeverity " +
       "('error'|'warning'|'suggestion'|'hint', default 'warning') and inspectionIds. Prints the count per inspection, " +
       "then rg-style 'line:column severity id: message' lines per file, up to maxResults. Stops 5 s before the caller's " +
-      "deadline, about 50 s after the call, and answers what it inspected by then.Inspections that need solution-wide analysis, such as UnusedMember.Global, are in when " +
-      "Rider's solution-wide analysis is on and complete; the answer says. Issues are as Inspect Code reports them: some " +
+      "deadline, about 50 s after the call, and answers what it inspected by then. After a reload it requests fresh " +
+      "solution-wide analysis of the files. If unavailable, it inspects locally and omits global inspections such as " +
+      "UnusedMember.Global. The answer says which ran. Issues are as Inspect Code reports them: some " +
       "inspections report once per declaration where get_diagnostics reports each occurrence.";
 
    public object InputSchema => new
@@ -93,6 +92,13 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
 
    public JObject Expand(JObject arguments) => ChangedSinceArgument.Expand(arguments, _solution);
 
+   internal static string CannotInspect(JObject arguments, string reason)
+   {
+      var paths = FileArguments.Of(arguments);
+      var scope = paths.Count == 0 ? "the whole solution" : string.Join(", ", paths);
+      return $"WARNING: {reason} Results may be stale for {scope}. Retry the inspection or check individual files with get_diagnostics.";
+   }
+
    public async Task<object> ExecuteAsync(JObject arguments, McpToolExecution execution)
    {
       var paths = (arguments["filePaths"] as JArray)?.Select(it => it.ToString()).ToList() ?? [];
@@ -109,13 +115,18 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
          return $"{changedScope}: no changed source files";
       var scopeLabel = changedScope == null ? "" : changedScope + ": ";
 
+      var analysis = new SolutionInspection(_solution);
       var scope = await execution.Read(() => FilesIn(paths)).ConfigureAwait(false);
       if(scope.Files.Count == 0)
          return new { error = scopeLabel + (scope.NotFound.Count > 0 ? "Nothing to inspect in " + Listed(scope.NotFound) : "The solution has no files to inspect.") };
 
-      var issues = new ConcurrentBag<InspectionIssue>();
-      var inspected = 0;
+      var budget = HowLongInspectingMayTake(execution);
+      if(budget == TimeSpan.Zero)
+         return scopeLabel + "The deadline left no time to inspect." + scope.UncheckedFiles(_solution);
+
       var stopwatch = Stopwatch.StartNew();
+      await analysis.Refresh(scope.Files, execution, budget).ConfigureAwait(false);
+      var issues = new ConcurrentBag<InspectionIssue>();
 
       using var call = Lifetime.Define(Lifetime.Eternal, "DotNetAnalysisAndRefactoringMcp.inspect_code");
       var inspection = call.Lifetime.CreateNested();
@@ -129,9 +140,7 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
             issues.Add(kept);
       }
 
-      var solutionWide = SolutionAnalysisConfiguration.GetInstance(_solution);
-      var cachesCorrupted = CorruptedCaches.In(_solution);
-      var global = solutionWide.Enabled.Value && solutionWide.Completed.Value && !cachesCorrupted;
+      string? whyLocal = null;
 
       await _solution.Locks.Tasks.StartNew(call.Lifetime,
                                            Scheduling.MainGuard,
@@ -139,7 +148,8 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
                                            {
                                               var engine = new CollectInspectionResults(_solution, inspection, new ProgressIndicator(inspection.Lifetime));
                                               var files = new Stack<IPsiSourceFile>(scope.Files);
-                                              if(global)
+                                              whyLocal = analysis.WhyLocal(scope.Files);
+                                              if(whyLocal == null)
                                                  engine.RunGlobalInspections(SimpleTaskExecutor.Instance,
                                                                              files,
                                                                              found =>
@@ -151,7 +161,7 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
                                                                             (file, found) =>
                                                                             {
                                                                                foreach(var issue in found) Keep(file, issue);
-                                                                               System.Threading.Interlocked.Increment(ref inspected);
+                                                                               scope.Inspected(file);
                                                                             });
                                            })
                      .ConfigureAwait(false);
@@ -159,16 +169,15 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
       var finished = await Task.WhenAny(done.Task, Task.Delay(HowLongInspectingMayTake(execution), call.Lifetime)).ConfigureAwait(false) == done.Task;
       if(!finished) inspection.Terminate();
 
-      return scopeLabel + Answer(issues.ToList(),
-                    scope,
-                    global ? null : inspected,
-                    finished,
-                    minSeverity,
-                    maxResults,
-                    stopwatch.Elapsed,
-                    global ? null
-                    : cachesCorrupted ? "can't be trusted with Rider's caches corrupted"
-                    : solutionWide.Enabled.Value ? "is still running" : "is off");
+      if(analysis.Reloaded)
+         return scopeLabel + "Rider reloaded projects during inspection. Retry the inspection." + scope.UncheckedFiles(_solution, all: true);
+
+      if(!finished && issues.IsEmpty && scope.InspectedCount == 0)
+         return scopeLabel + "The inspection stopped before any files could be confirmed." + scope.UncheckedFiles(_solution);
+
+      var answer = Answer(issues.ToList(), scope, whyLocal == null ? null : scope.InspectedCount, finished,
+                          minSeverity, maxResults, stopwatch.Elapsed, whyLocal);
+      return scopeLabel + answer + (finished ? "" : scope.UncheckedFiles(_solution));
    }
 
    /// <summary>
@@ -179,7 +188,7 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
    ///   Until 2026-12-11 it was 100 s whatever the deadline: an inspection of 270 changed files went on past the
    ///   standalone primary's 55 s, which answered that Rider hadn't answered, and its caller got none of the issues.
    /// </remarks>
-   static TimeSpan HowLongInspectingMayTake(McpToolExecution execution)
+   internal static TimeSpan HowLongInspectingMayTake(McpToolExecution execution)
    {
       var beforeTheDeadline = execution.LeftOfTheCallersDeadline - ForTheAnswer;
       return beforeTheDeadline < TimeSpan.Zero ? TimeSpan.Zero
@@ -250,8 +259,21 @@ public sealed class InspectCodeTool : IMcpAsyncTool, IMcpExpandableTool
 
    sealed class Scope(List<IPsiSourceFile> files, List<string> notFound)
    {
+      readonly ConcurrentDictionary<IPsiSourceFile, bool> _inspected = new();
+      readonly Dictionary<IPsiSourceFile, string> _paths = files.ToDictionary(it => it, it => it.GetLocation().FullPath);
       public List<IPsiSourceFile> Files { get; } = files;
       public List<string> NotFound { get; } = notFound;
+      public int InspectedCount => _inspected.Count;
+      public void Inspected(IPsiSourceFile file) => _inspected.TryAdd(file, true);
+
+      /// <summary>The global pass reports only findings. On timeout it cannot vouch for a clean file.</summary>
+      public string UncheckedFiles(ISolution solution, bool all = false)
+      {
+         var root = SolutionRoot.Of(solution);
+         var missing = _paths.Where(it => all || !_inspected.ContainsKey(it.Key)).Select(it => root.Relative(it.Value)).ToList();
+         return missing.Count == 0 ? "" : "\nWARNING: Results may be stale or incomplete. Check these files with get_diagnostics:\n  "
+                                         + string.Join("\n  ", missing);
+      }
    }
 
    /// <summary>

@@ -591,7 +591,8 @@ public static class PsiHelpers
       string kind,
       string filePath,
       int line,
-      int column)
+      int column,
+      Func<ITreeNode, IDeclaredElement> elementAt = null)
    {
       if(!string.IsNullOrEmpty(symbolName))
       {
@@ -633,7 +634,7 @@ public static class PsiHelpers
          if(!resolved.IsFound)
             return (null, new { error = resolved.Error });
 
-         return ResolveAt(resolved.SourceFile, line, column);
+         return ResolveAt(resolved.SourceFile, line, column, elementAt ?? GetDeclaredElement);
       }
 
       return (null, new { error = "Provide either 'symbolName' or 'filePath'+'line'+'column'" });
@@ -679,7 +680,7 @@ public static class PsiHelpers
    /// anyway was caught, and the identifier under the position resolved by name instead, though no Rider's log showed
    /// such a failure since that context: a failure is the call's error now, or its batch item's, as any tool's is.
    /// </remarks>
-   static (IDeclaredElement element, object error) ResolveAt(IPsiSourceFile sourceFile, int line, int column)
+   static (IDeclaredElement element, object error) ResolveAt(IPsiSourceFile sourceFile, int line, int column, Func<ITreeNode, IDeclaredElement> elementAt)
    {
       using var context = CompilationContexts.For(sourceFile);
       var (offset, positionError) = DocumentPositions.OffsetOf(sourceFile.Document, line, column);
@@ -690,7 +691,7 @@ public static class PsiHelpers
       if(node == null)
          return (null, new { error = $"No syntax node found at {line}:{column}" });
 
-      var element = GetDeclaredElement(node);
+      var element = elementAt(node);
       if(element != null)
          return (element, null);
 

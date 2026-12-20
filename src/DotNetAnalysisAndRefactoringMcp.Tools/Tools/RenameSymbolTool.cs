@@ -56,7 +56,9 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       "Namespace does: its declarations, the namespaces nested in it, and the using directives and qualified names, " +
       "moving no file or folder; a qualified 'newName' moves it into another namespace. A named tuple element, such as " +
       "Name in (bool Found, string? Name), is renamed from the position of its name in its tuple type or where code " +
-      "reads it, with the code that reads it. A parameter rename includes the same position throughout the member's " +
+      "reads it, with the code that reads it. Rename an anonymous property at a read or its declaration. In new { x.Name } " +
+      "the position on Name renames the projected property and preserves x.Name. " +
+      "A parameter rename includes the same position throughout the member's " +
       "hierarchy by default. Set renameParameterInHierarchy to false for just that declaration and its usages. " +
       "Provide either a symbolName (e.g. 'MyClass' or 'Namespace.MyClass') or a file path with position " +
       "(line/column), plus the required 'newName'. Returns any conflicts the refactoring detected, and the files it " +
@@ -134,7 +136,8 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
          arguments["kind"]?.ToString(),
          arguments["filePath"]?.ToString(),
          arguments["line"]?.Value<int>() ?? 0,
-         arguments["column"]?.Value<int>() ?? 0);
+         arguments["column"]?.Value<int>() ?? 0,
+         RenameRequest.TargetAt);
    }
 
    internal object Rename(IDeclaredElement named, JObject arguments, BatchRenameTargets targets = null)
@@ -148,32 +151,39 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       if(request.Hierarchy?.Error is {} error)
          return new { error };
 
-      if(named is INamedTupleComponent tupleElement)
-         return RenameTupleElement(tupleElement, request, arguments, targets);
+      if(named is INamedTupleComponent)
+         return RenameTupleElement(request, arguments, targets);
 
       var declaredElement = TheElementARenameStartsFrom(named);
       if(declaredElement == null)
          return new { error = $"Symbol '{request.OldName}' cannot be renamed: ReSharper finds no element for its rename to start from." };
 
       if(declaredElement is INamespace @namespace)
-         return Rename(@namespace, request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime), targets);
+      {
+         using var namespaceContext = CompilationContexts.For(@namespace);
+         return Rename(request, lifetime => HeadlessNamespaceRename.Of(_solution, @namespace, request.NewName, lifetime), targets);
+      }
 
       // Every factory that applies to the element, as Rider asks: until 2026-12-02 only the generic one.
       var availability = RenameRefactoringService.Instance.CheckRenameAvailability(declaredElement);
       if(availability != RenameAvailabilityCheckResult.CanBeRenamed)
          return new { error = $"Symbol '{request.OldName}' cannot be renamed: {availability}." };
 
-      if(declaredElement.GetSourceFiles().FirstOrDefault()?.ResolveContext == null)
+      var source = declaredElement is IAnonymousTypeProperty && arguments["filePath"]?.ToString() is {} path
+                      ? PsiHelpers.GetSourceFile(_solution, path)
+                      : declaredElement.GetSourceFiles().FirstOrDefault();
+      if(source?.ResolveContext == null)
          return new { error = $"Symbol '{request.OldName}' has no source file; only source-defined symbols can be renamed." };
 
-      return Rename(declaredElement, request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime), targets);
+      using var context = CompilationContexts.For(source);
+      return Rename(request, lifetime => HeadlessRenameWorkflow.Of(_solution, declaredElement, request, lifetime), targets);
    }
 
    /// <summary>
-   ///   Renames <paramref name="element"/>, a named tuple element, from where <paramref name="arguments"/> put the caret:
+   ///   Renames a named tuple element from where <paramref name="arguments"/> put the caret:
    ///   ReSharper renames one from a reference to it, which a name can't give (<see cref="HeadlessTupleElementRename"/>).
    /// </summary>
-   object RenameTupleElement(INamedTupleComponent element, RenameRequest request, JObject arguments, BatchRenameTargets targets)
+   object RenameTupleElement(RenameRequest request, JObject arguments, BatchRenameTargets targets)
    {
       var filePath = arguments["filePath"]?.ToString();
       var line = arguments["line"]?.Value<int>() ?? 0;
@@ -186,17 +196,16 @@ public class RenameSymbolTool : IMcpMainThreadTool, IMcpEditBatchTool, IFileDest
       var reference = PsiHelpers.ReferenceAt(file, line, column, HeadlessTupleElementRename.CanRenameFrom);
       return reference == null
                 ? new { error = $"Rider can't rename {request.Symbol} from {line}:{column}: give the position of its name in its tuple type." }
-                : Rename(element, request, lifetime => HeadlessTupleElementRename.Of(_solution, reference, request.NewName, lifetime), targets);
+                : Rename(request, lifetime => HeadlessTupleElementRename.Of(_solution, reference, request.NewName, lifetime), targets);
    }
 
    /// <summary>
-   ///   Renames <paramref name="element"/> as <paramref name="request"/> asks, with the rename of Rider's that
+   ///   Renames the target of <paramref name="request"/> with the rename of Rider's that
    ///   <paramref name="headlessRename"/> sets up for a lifetime, and answers with the <see cref="RenameOutcome"/>.
    /// </summary>
-   object Rename(IDeclaredElement element, RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename, BatchRenameTargets targets)
+   object Rename(RenameRequest request, Func<Lifetime, IHeadlessRename> headlessRename, BatchRenameTargets targets)
    {
       using var lifetime = new LifetimeDefinition();
-      using var compilationContext = CompilationContexts.For(element);
       if(headlessRename(lifetime.Lifetime) is not {} workflow)
          return new { error = $"Rider's rename isn't available for {request.Symbol}, as for a namespace that a referenced assembly has types in too." };
 

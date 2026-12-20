@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using JetBrains.ReSharper.Psi;
 using JetBrains.ReSharper.Psi.CSharp;
+using JetBrains.ReSharper.Psi.CSharp.Tree;
+using JetBrains.ReSharper.Psi.Tree;
 
 namespace DotNetAnalysisAndRefactoringMcp.Renames;
 
@@ -17,6 +19,18 @@ namespace DotNetAnalysisAndRefactoringMcp.Renames;
 /// </remarks>
 sealed class RenameRequest
 {
+   /// <summary>
+   ///   In <c>new { file.Name }</c> the last identifier both reads a member and declares the projected
+   ///   property. A rename here targets the property. Navigation still follows the expression.
+   /// </summary>
+   public static IDeclaredElement? TargetAt(ITreeNode token)
+   {
+      if(token.GetContainingNode<IAnonymousMemberDeclaration>() is { IsProjectionInitializer: true } projection
+      && projection.GetNameTextRange().Contains(token.GetTreeStartOffset()))
+         return projection.ReferenceToProperty.Resolve().DeclaredElement;
+      return PsiHelpers.GetDeclaredElement(token);
+   }
+
    /// <summary>A rename of <paramref name="named"/>, the symbol as the call names it, to <paramref name="newName"/>.</summary>
    public RenameRequest(IDeclaredElement named, string newName, bool isADryRun, bool appliesDespiteConflicts, bool renameParameterInHierarchy)
    {
@@ -24,6 +38,7 @@ sealed class RenameRequest
       Symbol = named switch
       {
          INamedTupleComponent tuple => $"tuple element {OldName} of {tuple.ContainingType.GetPresentableName(CSharpLanguage.Instance!)}",
+         IAnonymousTypeProperty => $"anonymous type property {OldName}",
          IParameter { ContainingParametersOwner: IOverridableMember member } => $"parameter {PsiHelpers.GetQualifiedName(member)}.{OldName}",
          _ => $"{Signature.KindOf(named)} {PsiHelpers.GetQualifiedName(named)}"
       };

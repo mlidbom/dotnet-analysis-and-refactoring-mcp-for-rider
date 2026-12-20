@@ -8,7 +8,7 @@ namespace DotNetAnalysisAndRefactoringMcp.Tools;
 ///   allows them (<see cref="AllowedVariable"/>): Rider's main thread held as the call's work begins there, ReSharper's
 ///   module references taking longer to compute, delayed rescan answers or reloads, a missing MSBuild tracker method,
 ///   a shorter timeout, and an edit's save failing.
-///   No other caller's call meets them.
+///   The sandbox can also hold background analysis across the reload before an inspection.
 /// </summary>
 /// <remarks>
 ///   <para>
@@ -103,6 +103,12 @@ sealed class FaultsForSpecifications
 
    public TimeSpan? ErrorCheckBudget { get; }
 
+   /// <summary>
+   ///   Hold back the background daemon and mark the previous cycle complete, leaving
+   ///   the real inspection results from before the reload in place.
+   /// </summary>
+   public bool HoldSolutionAnalysis { get; private init; }
+
    /// <summary>The faults the params of a <c>tools/call</c> ask for in their <c>_meta</c>, if this Rider allows them; else none.</summary>
    public static FaultsForSpecifications Of(JObject callParameters) =>
       new(Allowed ? Seconds(callParameters, HoldKey) ?? TimeSpan.Zero : TimeSpan.Zero,
@@ -113,7 +119,10 @@ sealed class FaultsForSpecifications
           (Allowed ? Seconds(callParameters, TimeoutKey) : null) ?? TimeSpan.FromSeconds(ToolCall.TimeoutSeconds),
           Enabled(callParameters, FailTheSaveKey),
           Enabled(callParameters, MissingTrackerMethodKey),
-          Allowed ? Seconds(callParameters, ErrorCheckSecondsKey) : null);
+          Allowed ? Seconds(callParameters, ErrorCheckSecondsKey) : null)
+      {
+         HoldSolutionAnalysis = Enabled(callParameters, "dev.magnus.royder/holdSolutionAnalysis")
+      };
 
    static bool Enabled(JObject callParameters, string key) =>
       Allowed && callParameters?["_meta"]?[key] is { Type: JTokenType.Boolean } value && value.Value<bool>();

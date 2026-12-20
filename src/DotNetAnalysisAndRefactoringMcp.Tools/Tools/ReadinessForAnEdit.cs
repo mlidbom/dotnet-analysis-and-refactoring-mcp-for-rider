@@ -123,8 +123,11 @@ sealed class ReadinessForAnEdit
                if(folders.Count > 0) await _execution.Rescans.UntilAnswered(folders, _execution.Lifetime).ConfigureAwait(false);
             }, edit: true, "rescanning destination folders before moving files", waitingForRescan: true);
 
-   /// <summary>A read can proceed with a note after four seconds. An edit must have current references.</summary>
-   public async Task<bool> ProjectModelCaughtUp(bool edit)
+   /// <summary>
+   ///   Most reads can proceed with a note after four seconds. An inspection can wait longer
+   ///   for current references. An edit must have them.
+   /// </summary>
+   public async Task<bool> ProjectModelCaughtUp(bool edit, TimeSpan? readBudget)
    {
       var waiting = ProjectModelSync.TakeInChanges(_solution, _execution.Rescans, _faults);
       if(edit)
@@ -134,7 +137,7 @@ sealed class ReadinessForAnEdit
          return true;
       }
 
-      if(await waiting.EndsWithin(TimeSpan.FromSeconds(4)).ConfigureAwait(false))
+      if(await waiting.EndsWithin(readBudget ?? TimeSpan.FromSeconds(4)).ConfigureAwait(false))
       {
          await waiting.ConfigureAwait(false);
          return true;
