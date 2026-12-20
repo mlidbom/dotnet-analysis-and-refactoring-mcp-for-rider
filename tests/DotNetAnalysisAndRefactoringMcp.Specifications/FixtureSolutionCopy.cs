@@ -85,6 +85,7 @@ static class FixtureSolutionCopy
    ///   restores and settings, and in its <c>Analyzers</c> folder <see cref="TheFixtureSourceGenerator"/> and
    ///   <see cref="TheFixtureAnalyzer"/>, built with the specifications, which reference them for this:
    ///   <c>Shapes.csproj</c> names the one and <c>Shapes.Drawing.csproj</c> the other, where a copy has them.
+   ///   <c>Shapes.Web.csproj</c> references the compiled extension block in <c>Libraries/Glazes.dll</c>.
    /// </summary>
    /// <remarks>
    ///   Neither is a sproj of the fixture solution's: Rider runs a source generator or an analyzer only once it is
@@ -98,6 +99,7 @@ static class FixtureSolutionCopy
                            .ToDictionary(it => Path.GetRelativePath(original, it), it => it, StringComparer.OrdinalIgnoreCase);
       foreach(var analyzer in (string[])[TheFixtureSourceGenerator.AssemblyFileName, TheFixtureAnalyzer.AssemblyFileName, TheFixtureAnalyzer.CodeFixesAssemblyFileName])
          files[Path.Combine("Analyzers", analyzer)] = Path.Combine(AppContext.BaseDirectory, analyzer);
+      files[Path.Combine("Libraries", "Glazes.dll")] = Path.Combine(AppContext.BaseDirectory, "Glazes.dll");
       return files;
    }
 

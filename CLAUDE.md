@@ -637,6 +637,14 @@ Never show the notice from a tool (it is a modal `MessageBox`).
 - `psiFile.Descendants().OfType<T>()` returns a struct enumerator, not `IEnumerable<T>`: `foreach` it, no LINQ.
 
 ### Daemon API
+`get_diagnostics` and `inspect_code` share `InspectionIssue.At`. Before counting a CS8714 nullability warning on an
+extension call, `CompiledExtensionConstraints.OnlyTheStaticMethodRequiresNotNull` compares the reported type
+parameter on the generated static method and on the C# 14 extension declaration. ReSharper 2026.3 checks the
+former. The compiler checks the latter, which can accept a nullable type argument. Keep the warning for direct
+static calls or when the difference cannot be established. The specification
+`Inspections.When_a_compiled_extension_accepts_a_nullable_type_argument` uses `Glazes.dll`, built with the
+specifications and referenced as a DLL in `Shapes.Web.csproj`.
+
 `IDaemon` has no public "get current highlightings" API. For file errors, walk the PSI tree:
 - `IErrorElement` nodes for syntax errors
 - `reference.Resolve().ResolveErrorType` for unresolved references

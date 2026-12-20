@@ -33,7 +33,7 @@ public sealed class InspectionIssue
    /// <summary>Whether a quick-fix is known to be available for it: <c>get_diagnostics</c> asks, <c>inspect_code</c> doesn't.</summary>
    public bool HasQuickFix { get; }
 
-   public InspectionIssue(string file, int line, int column, Severity severity, string inspectionId, string message, bool hasQuickFix)
+   InspectionIssue(string file, int line, int column, Severity severity, string inspectionId, string message, bool hasQuickFix)
    {
       File = file;
       Line = line;
@@ -48,14 +48,18 @@ public sealed class InspectionIssue
    public static InspectionIssue? Of(IPsiSourceFile file, IssuePointer issue)
    {
       if(!issue.IsValid) return null;
-      var (line, column) = PsiHelpers.GetLineColumn(new DocumentOffset(file.Document, issue.NavigationOffset));
-      return new InspectionIssue(file.GetLocation().FullPath,
-                                 line,
-                                 column,
-                                 issue.GetSeverity(),
-                                 issue.IssueType.ConfigurableSeverityId ?? issue.IssueType.GroupId,
-                                 issue.Message,
-                                 hasQuickFix: false);
+      return At(file, new DocumentOffset(file.Document, issue.NavigationOffset), issue.GetSeverity(),
+                issue.IssueType.ConfigurableSeverityId ?? issue.IssueType.GroupId, issue.Message, hasQuickFix: false);
+   }
+
+   /// <summary>What both inspection tools report, leaving out a constraint that only the generated static method has.</summary>
+   internal static InspectionIssue? At(IPsiSourceFile file, DocumentOffset start, Severity severity, string inspectionId, string message, bool hasQuickFix)
+   {
+      if(inspectionId == "CSharpWarnings::CS8714" && CompiledExtensionConstraints.OnlyTheStaticMethodRequiresNotNull(file, start.Offset, message))
+         return null;
+
+      var (line, column) = PsiHelpers.GetLineColumn(start);
+      return new InspectionIssue(file.GetLocation().FullPath, line, column, severity, inspectionId, message, hasQuickFix);
    }
 
    /// <summary>

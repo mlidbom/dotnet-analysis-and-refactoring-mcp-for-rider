@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Shapes\Shapes.csproj" />
+    <Reference Include="Glazes"><HintPath>..\Libraries\Glazes.dll</HintPath></Reference>
   </ItemGroup>
 
 </Project>

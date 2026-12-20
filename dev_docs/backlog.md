@@ -113,15 +113,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   members across the same grant resolve. To do: reproduce it in the fixture (a `private protected` member, a friend
   sproj, a derived type there); if it is ReSharper's, have `get_diagnostics` and `get_file_errors` say which errors
   the compiler doesn't give, or leave them out, rather than answer what the build contradicts.
-- **`get_diagnostics` reports CS8714 on a call to a compiled C# 14 extension member** (2026-12-19, from
-  unit-of-work-refuses-an-existing-transaction, Compze). In `Compze.UnitOfWork`'s `IScopeFactoryUnitOfWorkRunner.cs:50`,
-  the call of `IScopeFactoryCE.ExecuteInIsolatedScopeAsync<TResult>` gets "CS8714: Nullability of type argument
-  'TResult' must match 'notnull' constraint", also after `reload_projects`, and the build gives no warning. The method
-  comes from the package `Compze.DependencyInjection` 0.69.2-alpha, the version the sproj references. It is declared in
-  an `extension(IScopeFactory @this)` block, and its source in `Compze.DependencyInjection` constrains `TResult` not
-  at all. So ReSharper reads a `notnull` constraint that isn't there, likely from how C# 14 compiles an extension
-  block's type parameters to metadata. This is the second error the compiler doesn't give, after the `private
-  protected` one above: the same fix answers both.
 - **An edit's file that Rider's frontend fails to write loses the edit** (2026-12-20, from rename-fprojs-and-machine,
   Cloyt). Item 27 of a `renames` batch, `Scope.CodexsConfig` to `CodexConfig`, changed `ProjectScope.cs` and
   `Scope.cs`. At 01:05:30.639 the private Rider's frontend failed to write `Scope.cs`: "Unable to open the file for
@@ -512,13 +503,6 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   such finding: ReSharper counts the `cref`. Suspects: a stale model of the new `SqliteWriteGate.cs` when the file was
   analysed, or the private Rider evaluating Compze's conditional `GenerateDocumentationFile` differently. If it
   recurs: `get_diagnostics` again after `reload_projects`, in place.
-- **ReSharper's own: a false CS8714 on a C# 14 extension block's member from a package** (tessaging-and-taggregates,
-  2026-11-24). `ForTuery((SessionOf it, SessionRecords records) => ...)`, with `TResult` = `Session?`, from
-  Compze.Tessaging 0.10.0-alpha: `get_diagnostics` and `inspect_code` report CS8714, "must match 'notnull' constraint",
-  and the compiler, with warnings as errors, reports nothing. The block's declaration (`ITueryHandlerRegistrarCE+<G>$…`)
-  has no `notnull` on `TResult`; the static method the compiler emits for it has. The compiler binds through the
-  declaration, ReSharper through the emitted method. Royder passes ReSharper's analysis on and can't fix it; JetBrains
-  can. Where Royder and the build disagree on such a call, the build is right.
 - **An edit dispatched late in the primary's deadline answers no one** (usage-tracking, 2026-11-26 16:50). A
   `rename_symbol` on a checkout the private Rider had closed: opening it took about 44 of the call's 55 seconds, the
   primary dispatched the rename with about 11 left, and answered at the deadline that Rider had not answered. Rider's

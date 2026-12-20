@@ -80,6 +80,9 @@ plugin is a fork of.
 
 ### Fixed
 
+- `get_diagnostics` and `inspect_code` leave out a spurious CS8714 nullability warning on compiled C# 14 extension
+  calls when only the generated static method requires `notnull`. Calling that method directly can still warn.
+
 - `rename_symbol` now warns about unresolved usages of the old name in code, both in previews and after a
   rename. Check the listed files and lines to see which usages belong to the renamed symbol. The warning
   lists up to ten lines and says if the search ran out of time.
