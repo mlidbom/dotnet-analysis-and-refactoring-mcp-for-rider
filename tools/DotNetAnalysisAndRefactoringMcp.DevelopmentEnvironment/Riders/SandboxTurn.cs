@@ -27,9 +27,9 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 ///     system mutex, such as Compze's <c>IMutex</c>, can only be released by the thread that took it.
 ///   </para>
 ///   <para>
-///     urgent: (Magnus, 2026-11-18) Move both suites to Compze.Threading.Interprocess's <c>IProcessLock</c> once it
-///     serves waiters in order. Preserve the experiment's uninterrupted hold through <see cref="PassTo"/> or by
-///     having its keeper take the turn itself.
+///     urgent: (Magnus, 2026-11-18) Move both suites to Compze.Threading.Interprocess's <c>IProcessLock</c>, which
+///     serves waiters in order since 0.32.0-alpha. Preserve the experiment's uninterrupted hold through
+///     <see cref="PassTo"/> or by having its keeper take the turn itself.
 ///   </para>
 /// </remarks>
 public sealed class SandboxTurn : IDisposable

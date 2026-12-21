@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.xUnitBDD;
 
 // ReSharper disable InconsistentNaming

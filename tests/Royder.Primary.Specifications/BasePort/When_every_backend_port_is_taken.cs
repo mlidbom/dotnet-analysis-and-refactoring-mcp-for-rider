@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.xUnitBDD;
 using Royder.Primary.Specifications.Harness;
 

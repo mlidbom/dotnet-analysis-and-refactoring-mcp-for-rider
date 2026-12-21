@@ -8,8 +8,8 @@ namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 ///   the turn or stops waiting. Windows deletes the file when its handle closes, even if the process is killed.
 /// </summary>
 /// <remarks>
-///   todo:compze: Once <c>IProcessLock</c> serves waiters in order, replace this class with it in Royder and
-///   the .NET Terminal Symbol Linker, which take the same turn.
+///   todo: <see cref="IProcessLock"/> serves waiters in order since Compze.Threading.Interprocess 0.32.0-alpha. Replace
+///   this class with it in Royder and the .NET Terminal Symbol Linker together, as they take the same turn.
 /// </remarks>
 sealed class SandboxTurnWaiter : IDisposable
 {
@@ -35,7 +35,7 @@ sealed class SandboxTurnWaiter : IDisposable
    public static SandboxTurnWaiter Join()
    {
       var folder = Directory.CreateDirectory(SandboxTurn.TheFile + ".queue").FullName;
-      using var assigningNumbers = IMutex.Global("SandboxRiders.SandboxTurnWaiter.Join");
+      using var assigningNumbers = IMutex.NewGlobal("SandboxRiders.SandboxTurnWaiter.Join");
       using var held = assigningNumbers.TakeLock();
       return new SandboxTurnWaiter(folder, NumbersIn(folder).DefaultIfEmpty().Max() + 1);
    }

@@ -1,5 +1,5 @@
 using Compze.Must;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.xUnitBDD;
 using Royder.Primary.Specifications.Harness;
 
