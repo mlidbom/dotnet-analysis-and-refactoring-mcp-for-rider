@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Must;
 using Compze.xUnitBDD;
 

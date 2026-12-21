@@ -1,5 +1,5 @@
 using System.Text.RegularExpressions;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Processes;
 
 namespace DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Warnings;

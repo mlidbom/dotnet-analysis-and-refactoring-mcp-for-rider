@@ -7,7 +7,10 @@ namespace DotNetAnalysisAndRefactoringMcp.Specifications;
 /// <remarks>
 ///   A setup that failed fails every specification of the class with its exception, rather than running again on what it
 ///   left behind. Run again, a batch of renames whose first run had renamed a class with its file met that file, and its
-///   conflict hid the first run's failure (2026-12-03).
+///   conflict hid the first run's failure (2026-12-03).<br/>
+///   refactor: <see cref="Compze.xUnitBDD.ISharesOneScenario"/>, in Compze.xUnitBDD since 0.15.0-beta, does this too: it
+///   builds each part of a class's scenario once, and rethrows a failed part's exception to every fact. See whether it
+///   can replace this class.
 /// </remarks>
 sealed class RunOnce<T>
 {

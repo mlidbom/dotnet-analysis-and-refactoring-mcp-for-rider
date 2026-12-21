@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Compze.SystemCE;
+using Compze.SystemBX;
 using Compze.Must;
 using Compze.xUnitBDD;
 

@@ -1,4 +1,4 @@
-using Compze.SystemCE;
+using Compze.SystemBX;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Plugin;
 using DotNetAnalysisAndRefactoringMcp.DevelopmentEnvironment.Riders;
 
