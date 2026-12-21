@@ -252,6 +252,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   port `SandboxTurnWaiter`, `SandboxTurnWait`, `SandboxTurnHolder` and their use in `SandboxTurn.Take` together.
   Both suites must use the same queue folder, numbered files and mutex. A change of position or holder renews the 20 minutes of patience,
   measured from the current holder's `Until` when that is later. Both suites can still read and hold `turn.lock`.
+  Or move both suites straight to Compze.Threading.Interprocess's `IProcessLock`, which serves waiters in order since
+  0.32.0-alpha, as the todo in `SandboxTurn.cs` asks. Royder references 0.33.2-alpha since 2026-12-21.
   **Ask it at the same time to read the tools builds from `%LOCALAPPDATA%\Royder\tools`** (its `EverydayRider.cs:27`),
   not the old `DotNetAnalysisAndRefactoringMcp\tools`, which is a junction to `%LOCALAPPDATA%\Royder` since 2026-12-08
   (CLAUDE.md, "Royder's folders"). No aigent of the linker ran on 2026-12-08 to tell.
