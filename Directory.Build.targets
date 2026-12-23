@@ -10,6 +10,14 @@
    <PropertyGroup Condition="'$(ErrorLog)' == '' And !$(MSBuildProjectDirectory.Contains('\FixtureSolution\')) And !$(MSBuildProjectDirectory.Contains('\experiments\'))">
       <ErrorLog>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'warnings-of-the-last-compile.sarif')),version=1</ErrorLog>
    </PropertyGroup>
+   <!-- Without the commit's hash in the assemblies, a commit alone makes no sproj compile again. The SDK puts the hash into
+        an assembly's informational version and into the Source Link file of its PDB, both inputs of the compile: after an
+        empty commit, 10 of the solution's 11 sprojs compiled again. The tools keep it, as it is the only record of the
+        commit that a deployed tools build was built from. (Magnus's go, 2026-12-23.) -->
+   <PropertyGroup Condition="'$(MSBuildProjectName)' != 'DotNetAnalysisAndRefactoringMcp.Tools'">
+      <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+      <EnableSourceLink>false</EnableSourceLink>
+   </PropertyGroup>
    <Import Project="LongPathSupportOfEveryProgram.targets" />
    <Import Project="LongPathsOfTheMachine.targets" />
 </Project>
