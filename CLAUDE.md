@@ -915,7 +915,7 @@ Directory.Build.targets                # each compile's warnings kept beside its
 CHANGELOG.md                           # change notes, Keep a Changelog: the Marketplace's and the GitHub Release's
 .github/workflows/                     # build.yml on every push; release.yml on a v* tag: sign, release, publish
 rider-plugin/build.gradle.kts          # the build: compileDotNet + prepareSandbox put the .NET part beside the jar
-ReSharperMcp.sln                       # solution file (renamed with the clone's folder, later)
+ReSharperMcp.sln                       # solution file (its new name waits: backlog, "The rename to Royder")
 rider-plugin/META-INF/plugin.xml       # IntelliJ plugin descriptor
 dev_docs/swappable-tools.md            # the host/tools split: how swapping works, the rules for tools code
 src/DotNetAnalysisAndRefactoringMcp/   # THE HOST: what Rider loads; a change here needs a Rider restart

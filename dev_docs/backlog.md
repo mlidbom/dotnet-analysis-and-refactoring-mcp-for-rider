@@ -1050,9 +1050,8 @@ The rest, in this order:
 4. **The port variable,** `DOTNET_ANALYSIS_AND_REFACTORING_MCP_PORT`: a new name, no fallback, and a line in
    `CHANGELOG.md`.
 5. **The GitHub repository's name,** on Magnus's word. GitHub redirects the old URLs.
-6. **The clone folder, `C:\Dev\resharper-mcp`, and `ReSharperMcp.sln` with it,** when no session runs in it: this
-   project's memory and session history are kept under the folder's path, and other sessions name the solution by
-   `solutionName`.
+6. **`ReSharperMcp.sln`:** scripts, checks and documents here name it, and other aigents pass it as `solutionName`.
+   *The checkout's folder became `C:\Dev\Royder` on 2026-12-23.*
 
 ## Coordinated Rider restarts
 

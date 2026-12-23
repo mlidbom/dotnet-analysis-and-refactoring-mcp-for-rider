@@ -1,8 +1,7 @@
 # Working in a linked worktree
 
-The main checkout is `C:\Dev\resharper-mcp`. Others are git worktrees of it, such as a haigent's (see the user-level rule
-on starting a haigent in Cloyt): under `C:\Dev\_worktrees\resharper-mcp\`, or, made before 2026-12-23, under
-`C:\Dev\resharper-mcp.worktrees\`. In one of those:
+The main checkout is `C:\Dev\Royder`. Others are git worktrees of it under `C:\Dev\_worktrees\Royder\`, such as a
+haigent's (see the user-level rule on starting a haigent in Cloyt). In one of those:
 
 - **Deploy nothing.** `everyday deploy`, `everyday rollback` and `everyday rollback-plugin` change the Royder that
   every hsession on the machine uses, Magnus's Riders included: from a worktree, they would put work nobody has
