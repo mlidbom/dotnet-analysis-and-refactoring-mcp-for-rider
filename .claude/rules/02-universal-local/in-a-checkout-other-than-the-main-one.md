@@ -1,7 +1,7 @@
 # Working in a linked worktree
 
 The main checkout is `C:\Dev\resharper-mcp`. Others are git worktrees of it, such as a haigent's (see the user-level rule
-on starting a haigent in Cloyt): under `C:\Dev\worktrees\resharper-mcp\`, or, made before 2026-12-23, under
+on starting a haigent in Cloyt): under `C:\Dev\_worktrees\resharper-mcp\`, or, made before 2026-12-23, under
 `C:\Dev\resharper-mcp.worktrees\`. In one of those:
 
 - **Deploy nothing.** `everyday deploy`, `everyday rollback` and `everyday rollback-plugin` change the Royder that
