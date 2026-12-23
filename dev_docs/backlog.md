@@ -196,12 +196,11 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   ReSharper's finder misses (`HandlerCallsInInterpolatedStrings`): whatever ReSharper runs for UnusedMember.Global
   without the analysis may search as its finder does. To do: find what ReSharper runs for the .Global usage inspections
   without solution-wide analysis, and make `inspect_code`'s note and description say what is true of them.
-- **A Codex aigent here misses the end of this repository's rules** (cloyt-owner-rep, 2026-12-11). The
-  `AGENTS.override.md` that ClaudesSetupForCodex writes from `CLAUDE.md` and `.claude/rules` is 142,246 bytes, and
-  Codex reads only the first 131,072 (`project_doc_max_bytes`). `CLAUDE.md` alone is 74,543 bytes, which every Claude
-  hsession here loads too. To do: keep `CLAUDE.md` a map of the repository, and move what only some work needs, such as
-  the disk sync's mechanics, the edits' timing, what the symbol linker relies on and the file map, into `dev_docs`, with
-  a line in `CLAUDE.md` pointing to each.
+- **`CLAUDE.md` is loaded whole by every hsession here, and keeps growing** (cloyt-owner-rep, 2026-12-11): 74,543 bytes
+  then, 104,687 on 2026-12-23. Codex aigents load it too, in the `AGENTS.override.md` that ClaudesSetupForCodex writes
+  from it and `.claude/rules`. To do: keep `CLAUDE.md` a map of the repository, and move what only some work needs, such
+  as the disk sync's mechanics, the edits' timing, what the symbol linker relies on and the file map, into `dev_docs`,
+  with a line in `CLAUDE.md` pointing to each.
 - **A call right after a file is written can miss a Roslyn analyzer's diagnostics and fixes in it** (2026-12-10,
   `When_applying_a_Roslyn_quick_fix_that_removes_a_file`). Rider's Roslyn worker analyzes a new file some time after
   ReSharper has it, and the disk sync waits only for ReSharper: once in a run of every specification, `apply_quick_fix`
