@@ -32,3 +32,6 @@ docs/
 
 # Python bytecode, which a probe in tests/ leaves when it imports another
 __pycache__/
+
+# Backups that resolving a merge conflict leaves
+*.orig
