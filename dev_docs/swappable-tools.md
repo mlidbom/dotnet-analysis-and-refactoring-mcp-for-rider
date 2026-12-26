@@ -129,8 +129,8 @@ context of its own, calls it, and unloads the previous one. In the sandbox, Ride
 
 ## The minimal host (Magnus, 2026-11-15; built the same day)
 
-The host keeps only what has to outlive a swap, or what ReSharper holds on to; everything else is in the tools (the
-rule "The host stays minimal" in `.claude/rules/02-universal-local/developing-the-plugin.md`). It went from 114 KB to
+The host keeps only what has to outlive a swap, or what ReSharper holds on to; everything else is in the tools ("The
+host stays minimal" in the airule `Fprojs/Royder/02-universal-local/developing-the-plugin`). It went from 114 KB to
 59 KB in two increments, each committed on its own, which took one restart.
 
 **What the host keeps, and why:**

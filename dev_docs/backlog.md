@@ -10,10 +10,10 @@ Magnus, 2026-11-20: first in the backlog.
 source in an escaped string, each file's full path repeated at every node, an empty `"children": []` at every leaf. That costs tokens and makes the answer harder to read. Other tools may do the
 same; only these two were checked. Wanted: go through every tool's answer as an agent reads it, and for each that
 answers in JSON where text would serve better, a text form, with the JSON on `format: "json"` where a program reads it.
-The JSON the symbol linker reads stays as agreed (see "What the symbol linker relies on" in `CLAUDE.md`). The text
-forms in the next section are part of this pass. Those two tools answer in text since 2026-11-25, and
-`get_type_hierarchy` and `get_diagnostics` too, and every text answer writes paths relative to the work tree.
-`go_to_definition` shows a doc comment by its summary and the declaration in numbered lines after it, and
+The JSON the symbol linker reads stays as agreed (see "What the symbol linker relies on" in the airule
+`Fprojs/Royder/CLAUDE`). The text forms in the next section are part of this pass. Those two tools answer in text since
+2026-11-25, and `get_type_hierarchy` and `get_diagnostics` too, and every text answer writes paths relative to the work
+tree. `go_to_definition` shows a doc comment by its summary and the declaration in numbered lines after it, and
 `find_implementations` lists each implementation on a line with its own summary, since 2026-11-25, and `rename_symbol`
 answers in text since 2026-11-26.
 
@@ -131,7 +131,8 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   the disk times it saw, so later calls proceed without repeating the request.
   `ChangedInputs.Since` compares Rider's tracked hashes after intervening loads and narrows a shared
   file's reload to its known importers. `Refactoring.When_a_reload_outlasts_a_read` used to warn on all
-  three reads and now warns only on the first. See the 243-sproj measurement in `CLAUDE.md`.
+  three reads and now warns only on the first. See the 243-sproj measurement in
+  the airule `Fprojs/Royder/CLAUDE`.
 - **Fixed lookup by fname on 2026-12-18. Stale diagnostics before reopening remain unexplained.**
   In the `adopt-loynks-0-3` worktree, Cloyt.Ui moved from Mavalonia 0.19.0 to 0.20.0-link-colour.1 and then
   0.20.0. Even after restore and `reload_projects`, the private Rider resolved `Mavalonia.Markdown.Controls.TextLink`
@@ -196,11 +197,12 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   ReSharper's finder misses (`HandlerCallsInInterpolatedStrings`): whatever ReSharper runs for UnusedMember.Global
   without the analysis may search as its finder does. To do: find what ReSharper runs for the .Global usage inspections
   without solution-wide analysis, and make `inspect_code`'s note and description say what is true of them.
-- **`CLAUDE.md` is loaded whole by every hsession here, and keeps growing** (cloyt-owner-rep, 2026-12-11): 74,543 bytes
-  then, 104,687 on 2026-12-23. Codex aigents load it too, in the `AGENTS.override.md` that ClaudesSetupForCodex writes
-  from it and `.claude/rules`. To do: keep `CLAUDE.md` a map of the repository, and move what only some work needs, such
+- **Every aigent here gets the airule `Fprojs/Royder/CLAUDE` whole, on both harnesses, and it keeps growing**
+  (cloyt-owner-rep, 2026-12-11): 74,543 bytes then, 104,687 on 2026-12-23. It was the file `CLAUDE.md` until 2026-12-26,
+  and is in Cloyt's library since then. To do: keep it a map of the repository, and move what only some work needs, such
   as the disk sync's mechanics, the edits' timing, what the symbol linker relies on and the file map, into `dev_docs`,
-  with a line in `CLAUDE.md` pointing to each.
+  with a line in the airule pointing to each. Propose the new text to Magnus with
+  `cloyt-command airules propose-change`.
 - **A call right after a file is written can miss a Roslyn analyzer's diagnostics and fixes in it** (2026-12-10,
   `When_applying_a_Roslyn_quick_fix_that_removes_a_file`). Rider's Roslyn worker analyzes a new file some time after
   ReSharper has it, and the disk sync waits only for ReSharper: once in a run of every specification, `apply_quick_fix`
@@ -215,20 +217,21 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   (`SandboxRiderSettings`). Magnus's Riders ask unless his setting for new files says otherwise.
 - **ReSharper logs "Runtime features are requested with non-explicit UniversalModuleReferenceContext" as an error from
   the tools' calls** (royder-general-catches, 2026-12-10): code that asks ReSharper for a runtime feature with no
-  compilation context of its file, the cause of the old NREs in `GetRuntimeFeatures` (CLAUDE.md, "Headless refactorings
-  need a CompilationContextCookie"). `Signature.DefaultValueOf`'s, 812 in the everyday Rider's log of 2026-12-09, has
-  its context since 48b64a8. Left: `RenameSymbolTool.Rename`'s call of `RenameRefactoringService.CheckRenameAvailability`,
-  134 in one sandbox run of the specifications; `Signature.ParameterOf` decoding a compiled parameter's type, 4, with no
-  source file to take a context from; and about 800 more in that everyday log, from paths not yet traced. For a haigent:
-  trace each path from the stack the log gives it, and give it its file's context (`CompilationContexts.For`).
+  compilation context of its file, the cause of the old NREs in `GetRuntimeFeatures` ("Headless refactorings need a
+  CompilationContextCookie" in the airule `Fprojs/Royder/CLAUDE`). `Signature.DefaultValueOf`'s, 812 in the everyday
+  Rider's log of 2026-12-09, has its context since 48b64a8. Left: `RenameSymbolTool.Rename`'s call of
+  `RenameRefactoringService.CheckRenameAvailability`, 134 in one sandbox run of the specifications;
+  `Signature.ParameterOf` decoding a compiled parameter's type, 4, with no source file to take a context from; and about
+  800 more in that everyday log, from paths not yet traced. For a haigent: trace each path from the stack the log gives
+  it, and give it its file's context (`CompilationContexts.For`).
 - **Possibly: a dry run of `move_type_to_namespace` that empties a namespace declared in two or more files splits it in
   ReSharper's symbol cache** (royder-nested-namespace-move, 2026-12-10, unreproduced). The dry run runs Rider's Move to
   Another Namespace and rolls it back, as `rename_symbol`'s dry run of a namespace did until 2026-12-10. When the move
   leaves the old namespace with no declaration, as for a type declared in two files and alone in its namespace,
   ReSharper's rollback of its symbol cache can give the namespace's files two namespace objects, after which the
   namespace lists only some of its files, and repeated rollbacks break every refactoring until the solution is reopened
-  (CLAUDE.md, "Rolling back a transaction that empties a namespace"). To check: such a dry run, several times, then
-  `browse_namespace` of the old namespace.
+  ("Rolling back a transaction that empties a namespace" in the airule `Fprojs/Royder/CLAUDE`). To check: such a dry
+  run, several times, then `browse_namespace` of the old namespace.
 - **Possibly: a call that times out leaves ReSharper's search running** (royder-disposal-warnings, 2026-12-09). Every
   search in the tools gets a `NullProgressIndicator`, which nothing cancels. `NullProgressIndicator.CreateCancellable(lifetime)`
   with the call's lifetime might stop it. Unchecked: whether `McpToolExecution`'s interruption of a read already stops it.
@@ -255,7 +258,7 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   0.32.0-alpha, as the todo in `SandboxTurn.cs` asks. Royder references 0.33.2-alpha since 2026-12-21.
   **Ask it at the same time to read the tools builds from `%LOCALAPPDATA%\Royder\tools`** (its `EverydayRider.cs:27`),
   not the old `DotNetAnalysisAndRefactoringMcp\tools`, which is a junction to `%LOCALAPPDATA%\Royder` since 2026-12-08
-  (CLAUDE.md, "Royder's folders"). No aigent of the linker ran on 2026-12-08 to tell.
+  ("Royder's folders" in the airule `Fprojs/Royder/CLAUDE`). No aigent of the linker ran on 2026-12-08 to tell.
   The turn's folder, `%LOCALAPPDATA%\SandboxRiders`, moves under `%LOCALAPPDATA%\Royder` together with that port, in
   both suites at once: it stayed where it was when the rest of Royder's folders moved there (2026-12-08).
 - *Done 2026-12-07 (`ceede9b`):* **Closing one worktree's project in the private Rider cut the calls in flight to every
@@ -272,9 +275,10 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
     `Invalidate(true)`). It kept the worktree out of use for 130 s and then closed it. Every call meanwhile got
     "'…' has active calls or is closing.". The next call opened it again, cold.
 
-  So an edit that landed was answered as failed, which "An edit that runs out of time" in CLAUDE.md promises never
-  happens. The same cause gave the 2026-11-25 "Solution … not found" window (under "Finding what agents lack") and the
-  2026-12-02 refused window ("Coordinated Rider restarts"). The base port changed hands 12 times on 2026-12-07 alone.
+  So an edit that landed was answered as failed, which "An edit that runs out of time" in
+  the airule `Fprojs/Royder/CLAUDE` promises never happens. The same cause gave the 2026-11-25 "Solution … not found"
+  window (under "Finding what agents lack") and the 2026-12-02 refused window ("Coordinated Rider restarts"). The base
+  port changed hands 12 times on 2026-12-07 alone.
   - **The fix:** the standalone primary is the private Rider's cluster primary (`Hosting/PrivateRiderBasePort`). It
     holds the base port through http.sys, as the backends' servers listen, from before the private Rider starts until
     its process ends, and answers `internal/status`, `internal/register` and `internal/deregister`, so every backend
@@ -361,26 +365,27 @@ a header in its `.mcp.json`, which Claude Code sends with every request, if the 
   was the wrong way: from then on every close in that private Rider timed out at 180 s, the worktree's reopen waited
   behind them for 16 minutes, and only `stop.request` (21:10:37) cleared it, the new Rider opening it at once. A stuck
   backend is to be ended by stopping its private Rider, or by a close the primary makes able to end a stuck one.
-  **Since 2026-12-03 no agent is told such an edit failed, or went unanswered, while it can still land** (CLAUDE.md's
-  "An edit that runs out of time"): an edit Rider hasn't begun by the caller's deadline is cancelled, and one still
-  being applied at 120 seconds ends the private Rider at once (`abandon.request`, not `stop.request`, whose JVM exit
-  saves Rider's unsaved documents). In a desktop Rider the agent is told it may land at any time. Reproduced with a
-  main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file, which has the frontend ask
-  whether to make it writable, didn't hang the sandbox Rider. Since 2026-12-03 an edit doesn't begin after a rescan the
-  frontend didn't answer: it asks again each second until the frontend answers, and is cancelled, saying so, if it
-  hasn't by the time the edit must begin, 5 s before its caller's deadline (CLAUDE.md's "What an edit waits for before it begins"); not reproduced in
-  the sandbox, whose frontend answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above:
-  the files an edit saved count as changes on disk for the next call's sync.
+  **Since 2026-12-03 no agent is told such an edit failed, or went unanswered, while it can still land** ("An edit
+  that runs out of time" in the airule `Fprojs/Royder/CLAUDE`): an edit Rider hasn't begun by the caller's deadline is
+  cancelled, and one still being applied at 120 seconds ends the private Rider at once (`abandon.request`, not
+  `stop.request`, whose JVM exit saves Rider's unsaved documents). In a desktop Rider the agent is told it may land at
+  any time. Reproduced with a main thread held on purpose (`FaultsForSpecifications`): an edit of a read-only file,
+  which has the frontend ask whether to make it writable, didn't hang the sandbox Rider. Since 2026-12-03 an edit
+  doesn't begin after a rescan the frontend didn't answer: it asks again each second until the frontend answers, and is
+  cancelled, saying so, if it hasn't by the time the edit must begin, 5 s before its caller's deadline ("What an edit
+  waits for before it begins" in the airule `Fprojs/Royder/CLAUDE`); not reproduced in the sandbox, whose frontend
+  answered every rescan, 2,276 paths in 1.4 s. Still to do, from the first point above: the files an edit saved count as
+  changes on disk for the next call's sync.
   **Reproduced in the sandbox** on 2026-12-03 at 08:13 UTC, in a full run of the specifications on
   edits-after-large-changes (`backend.2026-12-03_0906.119276.log`): after
-  `When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_straight_after`'s rename of 583 files (a
-  specification removed on 2026-12-08 with the fixture's Compze), the sandbox's
-  frontend logged almost nothing for 12 minutes, and answered no rescan. The type rename right after was cancelled at
-  50 s, "Rider was still taking in 549 files changed on disk: it hadn't answered a request to rescan them", and that
-  specification failed. A later `move_type_to_namespace`, whose disk sync had asked the frontend nothing, began and hung
-  560 s on Rider's main thread. Next: before every edit, ask the frontend something it must answer, such as a rescan
-  of the solution file when the disk sync asked it nothing, so that such an edit is cancelled too. The 3 runs of that
-  specification before, and 2 of mine, didn't wedge the frontend.
+  `When_renaming_a_namespace_used_in_hundreds_of_files_and_a_type_straight_after`'s rename of 583 files (a specification
+  removed on 2026-12-08 with the fixture's Compze), the sandbox's frontend logged almost nothing for 12 minutes, and
+  answered no rescan. The type rename right after was cancelled at 50 s, "Rider was still taking in 549 files changed on
+  disk: it hadn't answered a request to rescan them", and that specification failed. A later `move_type_to_namespace`,
+  whose disk sync had asked the frontend nothing, began and hung 560 s on Rider's main thread. Next: before every edit,
+  ask the frontend something it must answer, such as a rescan of the solution file when the disk sync asked it nothing,
+  so that such an edit is cancelled too. The 3 runs of that specification before, and 2 of mine, didn't wedge the
+  frontend.
 - **A change to a file in a project's folder that the project doesn't compile costs the next call a 10 s wait**
   (edits-after-large-changes, 2026-12-03). The disk sync waits for an absent file in a project's folder as for a new
   one an SDK-style project will take in, and a file still absent after the wait is settled only until its disk time
@@ -769,7 +774,9 @@ that costs them. `optimize-royder`, the Claude session in this checkout, owns th
    Magnus passed the rule's part on to `optimize-royder` on 2026-11-24 and dropped it from his list: optimize-royder's
    change to the C# paragraph of `~/.claude/rules/030-proactive-tool-use.md` (c35aff8f), and cloyt-owner-rep's trim of
    `rules/claude-tooling/csharp-code-intelligence.md` (10bcc9bd). Judging them by this measurement is optimize-royder's.
-   A change to the rules themselves still goes through `cloyt-owner-rep`.
+   Magnus removed the first rule on 2026-12-12 (7afcc3c4). The second is the airule
+   `Machine/claude-tooling/csharp-code-intelligence` since 2026-12-26: propose a change to him with
+   `cloyt-command airules`.
 4. **Check each fix:** probes taken from the mined episodes, run by fresh agents with free choice, before and after;
    and the mined figures over the following days. The probes stay, as a guard against regressions.
 
@@ -1024,8 +1031,8 @@ maintains.
 
 ## The rename to Royder
 
-Magnus, 2026-11-19: Royder MCP is the preliminary name (see `CLAUDE.md`). When it is final, everything that isn't hard
-to change takes it. Two things keep what they have:
+Magnus, 2026-11-19: Royder MCP is the preliminary name (see the airule `Fprojs/Royder/CLAUDE`). When it is final,
+everything that isn't hard to change takes it. Two things keep what they have:
 
 - **The plugin id,** `dev.magnus.dotnet-analysis-and-refactoring-mcp`. The Marketplace knows the plugin by it: a new
   id would be a new listing, which installed copies don't update to.
@@ -1037,13 +1044,12 @@ The rest, in this order:
    included, the Kotlin package, the README, the Marketplace display name in `plugin.xml`, and the status-bar widget.
    The host's assembly name changes with it, so it takes a restart of Rider.
 2. **The plugin folder,** in step with the symbol linker's session, whose sandbox copies it (see "What the symbol
-   linker relies on" in `CLAUDE.md`). First check in the sandbox that Rider cleanly replaces a plugin whose zip has a
-   new root folder under the same id. *`%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp` moved to
-   `%LOCALAPPDATA%\Royder` on 2026-12-08* (CLAUDE.md, "Royder's folders"). What is left of that: **delete the
+   linker relies on" in the airule `Fprojs/Royder/CLAUDE`). First check in the sandbox that Rider cleanly replaces a
+   plugin whose zip has a new root folder under the same id. *`%LOCALAPPDATA%\DotNetAnalysisAndRefactoringMcp` moved to
+   `%LOCALAPPDATA%\Royder` on 2026-12-08* ("Royder's folders" in the same airule). What is left of that: **delete the
    junction the old folder became** once the symbol linker copies the tools builds from `%LOCALAPPDATA%\Royder\tools`
-   and every everyday Rider runs a host from 2026-12-08 or later, which read the primary's settings and the tools
-   builds in Royder's folder; and the check in `EverydayRider.InstallThePluginOf`, once the primary on this machine has
-   moved.
+   and every everyday Rider runs a host from 2026-12-08 or later, which read the primary's settings and the tools builds
+   in Royder's folder; and the check in `EverydayRider.InstallThePluginOf`, once the primary on this machine has moved.
 3. **The `.mcp.json` key,** `dotnet-analysis-and-refactoring` → `royder`, in every project. Both keys reach the same
    URL, so it can roll out project by project. It renames every tool prefix, to `mcp__royder__find_usages` and so on,
    so permission settings, rules and skills that name the tools change with it: cloyt-owner-rep's part.
@@ -1075,10 +1081,11 @@ nobody sees; git has it. What it means for Royder, talked over with its session,
   the standalone primary does, and calls each backend at its own port. The takeover concerns the desktop Riders only.
 - **Holding calls across a restart: not now.** A restart of Rider leaves no backend to hold them in: it would take a
   process outside Rider holding the port. Agents are told and call again; revisit if the failed calls turn out to cost.
-- **Revisit what a restart's cost decided.** The host stays minimal (the developing-the-plugin rule) and the tools are
-  swapped between calls (`dev_docs/swappable-tools.md`) because a restart was expensive. Once restarts are cheap,
-  measure one, from closing a Rider until its solutions answer indexed again, and see whether each still earns its
-  complexity. Swapping still saves the edit-and-test loop a restart per change, which is likely to keep it worth having.
+- **Revisit what a restart's cost decided.** The host stays minimal (the airule
+  `Fprojs/Royder/02-universal-local/developing-the-plugin`) and the tools are swapped between calls
+  (`dev_docs/swappable-tools.md`) because a restart was expensive. Once restarts are cheap, measure one, from closing a
+  Rider until its solutions answer indexed again, and see whether each still earns its complexity. Swapping still saves
+  the edit-and-test loop a restart per change, which is likely to keep it worth having.
 
 ## Headless Royder for agents' worktrees: a spike first
 
@@ -1464,9 +1471,9 @@ backend.
 
 ## Warnings: the rules off until fixed (done)
 
-Royder builds at `latest-all` since 2026-12-09 (CLAUDE.md, "Warnings"). The temporary exceptions for the 603 warnings
-across 38 rules went from `.editorconfig` as the warnings were fixed or Magnus decided against a rule. The last to go
-were the host's on 2026-12-17.
+Royder builds at `latest-all` since 2026-12-09 ("Warnings" in the airule `Fprojs/Royder/CLAUDE`). The temporary
+exceptions for the 603 warnings across 38 rules went from `.editorconfig` as the warnings were fixed or Magnus decided
+against a rule. The last to go were the host's on 2026-12-17.
 
 - **Done on 2026-12-09, outside the host: the disposal and async rules,** CA2000, CA2213, CA1001, CA2016, CA2027,
   CA1849 and CA1068. No `dispose_ownership_transfer_*` settings. The analyzer doesn't see a
